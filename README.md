@@ -17,6 +17,10 @@ produce clean, paginated notes in Arabic and English.
 
 > **Methodology.** Our Islamic methodology is to follow the Qur'an and Sunnah upon the understanding of the Salaf.
 
+<p align="center">
+  <img src="docs/screenshots/note-editor.png" width="860" alt="The Athar note editor with Arabic and English text, a Qur'an quotation and a ḥadīth quotation" />
+</p>
+
 ## Features
 
 **Library**
@@ -80,6 +84,10 @@ produce clean, paginated notes in Arabic and English.
 **Interface**
 - Black or white theme with a consistent light-blue accent. Poppins for the interface.
 - A short welcome on first launch; settings for themes, defaults, honorifics, shortcuts and backups.
+
+| A book and a note side by side | White theme |
+| --- | --- |
+| ![Side by side](docs/screenshots/side-by-side.png) | ![White theme](docs/screenshots/white-theme.png) |
 
 ## Install (Windows)
 
