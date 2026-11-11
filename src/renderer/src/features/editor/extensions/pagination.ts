@@ -146,7 +146,10 @@ function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult
   const root = view.dom as HTMLElement
   const doc = view.state.doc
   const rootRect = root.getBoundingClientRect()
-  const scale = rootRect.width / (root.offsetWidth || 1) || 1
+  // Ratio between on-screen and layout pixels (the page stack is zoomed with a CSS transform).
+  // The exact page width from the config is used: offsetWidth is rounded to whole pixels, and
+  // even a 0.04 % error would add up to several pixels over a long document.
+  const scale = rootRect.width / config.pageWidth || 1
   const localY = (clientY: number): number => (clientY - rootRect.top) / scale
 
   const step = config.pageHeight + config.gap
@@ -457,17 +460,24 @@ function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult
   }
 }
 
+/**
+ * Layout is deterministic, so two passes over an unchanged page agree to a tiny
+ * fraction of a pixel. The tolerance must stay that small: accepting larger
+ * differences page after page would let positions drift over a long document.
+ */
+const LAYOUT_TOLERANCE = 0.05
+
 function sameLayout(a: LayoutResult | null, b: LayoutResult): boolean {
   if (!a || a.spacers.length !== b.spacers.length || a.footnotes.length !== b.footnotes.length || a.pages.length !== b.pages.length) return false
   for (let i = 0; i < a.spacers.length; i++) {
     const x = a.spacers[i]
     const y = b.spacers[i]
-    if (x.pos !== y.pos || x.kind !== y.kind || Math.abs(x.height - y.height) > 0.75) return false
+    if (x.pos !== y.pos || x.kind !== y.kind || Math.abs(x.height - y.height) > LAYOUT_TOLERANCE) return false
   }
   for (let i = 0; i < a.footnotes.length; i++) {
     const x = a.footnotes[i]
     const y = b.footnotes[i]
-    if (x.pos !== y.pos || x.number !== y.number || Math.abs(x.top - y.top) > 0.75) return false
+    if (x.pos !== y.pos || x.number !== y.number || Math.abs(x.top - y.top) > LAYOUT_TOLERANCE) return false
   }
   return true
 }
@@ -546,7 +556,7 @@ class PaginationView {
         side: -1,
         marks: [],
         ignoreSelection: true,
-        key: `pg-${spacer.kind}-${Math.round(spacer.height * 4)}`
+        key: `pg-${spacer.kind}-${Math.round(spacer.height * 64)}`
       })
     )
     for (const note of layout.footnotes) {
