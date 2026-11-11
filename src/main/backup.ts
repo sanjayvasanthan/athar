@@ -1,0 +1,164 @@
+import type { BackupInfo, Settings } from '@shared/types'
+import { createWriteStream, promises as fs } from 'node:fs'
+import { dirname, join, relative, resolve, sep } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import yauzl from 'yauzl'
+import yazl from 'yazl'
+import { clearSearchCache } from './search'
+import { exists } from './storage/atomic'
+import { library } from './storage/library'
+import { ensureDataDirs, paths } from './storage/paths'
+import { getSettings, invalidateSettingsCache, saveSettings } from './storage/settings'
+
+/**
+ * Backups are ordinary zip archives (extension .atharbackup) containing a copy
+ * of the whole Library folder: the index, every note, every imported PDF with
+ * its annotations, templates and settings.
+ */
+export const BACKUP_EXTENSION = 'atharbackup'
+const MANIFEST = 'athar-backup.json'
+
+async function walk(dir: string): Promise<string[]> {
+  const out: string[] = []
+  for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...(await walk(full)))
+    else if (entry.isFile() && !entry.name.endsWith('.tmp')) out.push(full)
+  }
+  return out
+}
+
+export function backupFolder(settings: Settings): string {
+  return settings.backup.folder || paths.defaultBackupDir()
+}
+
+function timestamp(date = new Date()): string {
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+}
+
+export function defaultBackupName(): string {
+  return `Athar backup ${timestamp()}.${BACKUP_EXTENSION}`
+}
+
+export async function createBackupAt(destination: string): Promise<string> {
+  ensureDataDirs()
+  await fs.mkdir(dirname(destination), { recursive: true })
+  const root = paths.root()
+  const files = await walk(root)
+  const zip = new yazl.ZipFile()
+  for (const file of files) {
+    zip.addFile(file, relative(root, file).split(sep).join('/'))
+  }
+  zip.addBuffer(
+    Buffer.from(JSON.stringify({ app: 'Athar', createdAt: Date.now(), files: files.length })),
+    MANIFEST
+  )
+  zip.end()
+  const partial = `${destination}.partial`
+  await pipeline(zip.outputStream, createWriteStream(partial))
+  await fs.rename(partial, destination)
+
+  const settings = await getSettings()
+  await saveSettings({ ...settings, backup: { ...settings.backup, lastBackupAt: Date.now() } })
+  return destination
+}
+
+export async function listBackups(): Promise<BackupInfo[]> {
+  const folder = backupFolder(await getSettings())
+  let names: string[] = []
+  try {
+    names = await fs.readdir(folder)
+  } catch {
+    return []
+  }
+  const out: BackupInfo[] = []
+  for (const name of names) {
+    if (!name.endsWith(`.${BACKUP_EXTENSION}`)) continue
+    const file = join(folder, name)
+    const stat = await fs.stat(file)
+    out.push({ file, name, createdAt: stat.mtimeMs, sizeBytes: stat.size })
+  }
+  return out.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+/** Create the scheduled backup if one is due, then prune old automatic backups. */
+export async function runAutoBackupIfDue(): Promise<void> {
+  const settings = await getSettings()
+  if (settings.backup.auto === 'off') return
+  const items = await library.list()
+  if (items.length === 0) return
+  const interval = settings.backup.auto === 'daily' ? 24 * 3600_000 : 7 * 24 * 3600_000
+  if (Date.now() - settings.backup.lastBackupAt < interval) return
+  const folder = backupFolder(settings)
+  await createBackupAt(join(folder, defaultBackupName().replace('Athar backup', 'Athar auto-backup')))
+  const automatic = (await listBackups()).filter((backup) => backup.name.startsWith('Athar auto-backup'))
+  for (const old of automatic.slice(Math.max(1, settings.backup.keep))) {
+    await fs.rm(old.file, { force: true })
+  }
+}
+
+function openZip(file: string): Promise<yauzl.ZipFile> {
+  return new Promise((resolvePromise, reject) => {
+    yauzl.open(file, { lazyEntries: true }, (error, zip) => (error || !zip ? reject(error) : resolvePromise(zip)))
+  })
+}
+
+async function extractTo(file: string, target: string): Promise<void> {
+  const zip = await openZip(file)
+  const targetRoot = resolve(target)
+  await new Promise<void>((resolvePromise, reject) => {
+    zip.on('error', reject)
+    zip.on('end', () => resolvePromise())
+    zip.on('entry', (entry: yauzl.Entry) => {
+      const destination = resolve(targetRoot, entry.fileName)
+      // Refuse entries that would be written outside the target folder.
+      if (destination !== targetRoot && !destination.startsWith(targetRoot + sep)) {
+        reject(new Error('The backup contains an invalid file path.'))
+        return
+      }
+      if (entry.fileName.endsWith('/')) {
+        fs.mkdir(destination, { recursive: true }).then(() => zip.readEntry(), reject)
+        return
+      }
+      zip.openReadStream(entry, (error, stream) => {
+        if (error || !stream) {
+          reject(error)
+          return
+        }
+        fs.mkdir(dirname(destination), { recursive: true })
+          .then(() => pipeline(stream, createWriteStream(destination)))
+          .then(() => zip.readEntry(), reject)
+      })
+    })
+    zip.readEntry()
+  }).finally(() => zip.close())
+}
+
+/**
+ * Restore a backup. The current library is not deleted: it is moved aside to
+ * "Library (before restore …)" next to the data folder so nothing is lost if
+ * the wrong backup was chosen.
+ */
+export async function restoreBackupFrom(file: string): Promise<void> {
+  const root = paths.root()
+  const staging = `${root}.restoring`
+  await fs.rm(staging, { recursive: true, force: true })
+  try {
+    await extractTo(file, staging)
+    if (!(await exists(join(staging, MANIFEST))) || !(await exists(join(staging, 'index.json')))) {
+      throw new Error('This file is not an Athar backup.')
+    }
+    await fs.rm(join(staging, MANIFEST), { force: true })
+    if (await exists(root)) {
+      await fs.rename(root, `${root} (before restore ${timestamp()})`)
+    }
+    await fs.rename(staging, root)
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true })
+  }
+  library.reset()
+  invalidateSettingsCache()
+  clearSearchCache()
+  ensureDataDirs()
+}

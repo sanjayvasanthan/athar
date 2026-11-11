@@ -1,0 +1,170 @@
+import { API_METHODS, IPC_PREFIX, type AtharApi } from '@shared/ipc'
+import { app, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { join } from 'node:path'
+import { BACKUP_EXTENSION, backupFolder, createBackupAt, defaultBackupName, listBackups, restoreBackupFrom } from './backup'
+import { exportNotePdf, notifyPrintReady, saveFile } from './exporter'
+import { search } from './search'
+import { library } from './storage/library'
+import { paths } from './storage/paths'
+import {
+  deleteTemplate,
+  getSettings,
+  getWorkspace,
+  listTemplates,
+  saveSettings,
+  saveTemplate,
+  saveWorkspace
+} from './storage/settings'
+import { applyTheme, finishClosing, getMainWindow, sendEvent } from './windows'
+
+type Handlers = {
+  [K in keyof AtharApi]: (event: IpcMainInvokeEvent, ...args: Parameters<AtharApi[K]>) => ReturnType<AtharApi[K]>
+}
+
+const handlers: Handlers = {
+  // ── App ──
+  async getAppInfo() {
+    return { version: app.getVersion(), dataDir: paths.root(), backupDir: backupFolder(await getSettings()) }
+  },
+  async setTheme(_event, theme) {
+    applyTheme(theme)
+  },
+  async openExternal(_event, url) {
+    if (/^(https?|mailto):/i.test(url)) await shell.openExternal(url)
+  },
+  async openDataFolder() {
+    await shell.openPath(paths.root())
+  },
+  async showItemInFolder(_event, path) {
+    shell.showItemInFolder(path)
+  },
+  async flushed() {
+    finishClosing()
+  },
+
+  // ── Settings and workspace ──
+  getSettings: () => getSettings(),
+  async saveSettings(_event, settings) {
+    await saveSettings(settings)
+    session.defaultSession.setSpellCheckerEnabled(settings.spellcheck)
+  },
+  getWorkspace: () => getWorkspace(),
+  saveWorkspace: (_event, state) => saveWorkspace(state),
+
+  // ── Library ──
+  listItems: () => library.list(),
+  createFolder: (_event, parentId, name) => library.createFolder(parentId, name),
+  createNote: (_event, parentId, name, templateId) => library.createNote(parentId, name, templateId),
+  async importPdfs(_event, parentId, files) {
+    let chosen = files
+    if (!chosen) {
+      const win = getMainWindow()
+      const options: Electron.OpenDialogOptions = {
+        title: 'Import PDF books',
+        properties: ['openFile', 'multiSelections'],
+        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+      }
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+      if (result.canceled) return []
+      chosen = result.filePaths
+    }
+    return library.importPdfs(parentId, chosen)
+  },
+  renameItem: (_event, id, name) => library.rename(id, name),
+  moveItems: (_event, ids, parentId) => library.move(ids, parentId),
+  setPinned: (_event, id, pinned) => library.setPinned(id, pinned),
+  duplicateItem: (_event, id) => library.duplicate(id),
+  trashItems: (_event, ids) => library.trash(ids),
+  restoreItems: (_event, ids) => library.restore(ids),
+  deletePermanently: (_event, ids) => library.deletePermanently(ids),
+  emptyTrash: () => library.emptyTrash(),
+
+  // ── Notes ──
+  loadNote: (_event, id) => library.loadNote(id),
+  saveNote: (_event, doc, plainText) => library.saveNote(doc, plainText),
+
+  // ── PDFs ──
+  loadPdfState: (_event, id) => library.loadPdfState(id),
+  savePdfState: (_event, state) => library.savePdfState(state),
+  loadPdfText: (_event, id) => library.loadPdfText(id),
+  savePdfText: (_event, id, pages, pageCount) => library.savePdfText(id, pages, pageCount),
+  readPdf: (_event, id) => library.readPdf(id),
+
+  // ── Templates ──
+  listTemplates: () => listTemplates(),
+  saveTemplate: (_event, template) => saveTemplate(template),
+  deleteTemplate: (_event, id) => deleteTemplate(id),
+
+  // ── Search ──
+  search: (_event, query) => search(query),
+
+  // ── Export ──
+  exportNotePdf: (_event, id, suggestedName) => exportNotePdf(id, suggestedName),
+  saveFile: (_event, suggestedName, filters, data) => saveFile(suggestedName, filters, data),
+  async printReady(event, pageCount) {
+    notifyPrintReady(event.sender.id, pageCount)
+  },
+
+  // ── Backup ──
+  async createBackup(_event, chooseLocation) {
+    try {
+      const settings = await getSettings()
+      let target = join(backupFolder(settings), defaultBackupName())
+      if (chooseLocation) {
+        const win = getMainWindow()
+        const options: Electron.SaveDialogOptions = {
+          title: 'Export Athar data',
+          defaultPath: defaultBackupName(),
+          filters: [{ name: 'Athar backup', extensions: [BACKUP_EXTENSION] }]
+        }
+        const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+        if (result.canceled || !result.filePath) return { ok: false, canceled: true }
+        target = result.filePath
+      }
+      return { ok: true, path: await createBackupAt(target) }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  },
+  listBackups: () => listBackups(),
+  async restoreBackup(_event, file) {
+    try {
+      let source = file
+      if (!source) {
+        const win = getMainWindow()
+        const options: Electron.OpenDialogOptions = {
+          title: 'Restore an Athar backup',
+          properties: ['openFile'],
+          defaultPath: backupFolder(await getSettings()),
+          filters: [{ name: 'Athar backup', extensions: [BACKUP_EXTENSION, 'zip'] }]
+        }
+        const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+        if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true }
+        source = result.filePaths[0]
+      }
+      await restoreBackupFrom(source)
+      applyTheme((await getSettings()).theme)
+      sendEvent({ type: 'restored' })
+      return { ok: true, path: source }
+    } catch (error) {
+      return { ok: false, error: (error as Error).message }
+    }
+  },
+  async chooseBackupFolder() {
+    const win = getMainWindow()
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose a folder for backups',
+      properties: ['openDirectory', 'createDirectory']
+    }
+    const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  }
+}
+
+export function registerIpc(): void {
+  for (const method of API_METHODS) {
+    const handler = handlers[method] as (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown
+    ipcMain.handle(IPC_PREFIX + method, (event, ...args) => handler(event, ...args))
+  }
+  library.onChange(() => sendEvent({ type: 'library-changed' }))
+}
