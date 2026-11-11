@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <body>
+    <script>
+      const { ipcRenderer } = require('electron')
+      const fs = require('fs')
+      window.addEventListener('error', (event) => ipcRenderer.send('log', 'ERROR ' + event.message))
+      async function run() {
+        const query = new URLSearchParams(location.search)
+        const base = 'file:///' + query.get('pdfjs').split(String.fromCharCode(92)).join('/')
+        const pdfjs = await import(base + '/build/pdf.mjs')
+        pdfjs.GlobalWorkerOptions.workerSrc = base + '/build/pdf.worker.mjs'
+        const data = new Uint8Array(fs.readFileSync(query.get('pdf')))
+        const doc = await pdfjs.getDocument({ data, cMapUrl: base + '/cmaps/', cMapPacked: true, standardFontDataUrl: base + '/standard_fonts/' }).promise
+        ipcRenderer.send('log', 'pages: ' + doc.numPages)
+        const limit = Math.min(doc.numPages, Number(query.get('max')))
+        for (let number = 1; number <= limit; number++) {
+          const page = await doc.getPage(number)
+          const viewport = page.getViewport({ scale: 1.5 })
+          const canvas = document.createElement('canvas')
+          canvas.width = viewport.width
+          canvas.height = viewport.height
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+          const content = await page.getTextContent()
+          const size = page.getViewport({ scale: 1 })
+          if (number === 1) ipcRenderer.send('log', 'page size (pt): ' + size.width.toFixed(1) + ' x ' + size.height.toFixed(1))
+          const text = content.items.map((item) => item.str + (item.hasEOL ? String.fromCharCode(10) : '')).join('')
+          ipcRenderer.send('page', number, canvas.toDataURL('image/jpeg', 0.85), text)
+        }
+      }
+      run()
+        .catch((error) => ipcRenderer.send('log', 'ERROR ' + error.stack))
+        .finally(() => ipcRenderer.send('done'))
+    </script>
+  </body>
+</html>

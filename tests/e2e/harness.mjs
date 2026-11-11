@@ -1,0 +1,86 @@
+/**
+ * Shared helpers for the end-to-end checks. Each run launches the built app
+ * (run `npm run build` first) against a throw-away data folder, so the real
+ * library is never touched.
+ */
+import { mkdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { _electron as electron } from 'playwright-core'
+
+export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+export const outDir = join(root, 'test-output')
+
+export async function launch({ fresh = true, dataDir = join(outDir, 'user-data') } = {}) {
+  if (fresh) rmSync(dataDir, { recursive: true, force: true })
+  mkdirSync(dataDir, { recursive: true })
+  const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, ATHAR_DATA_DIR: dataDir } })
+  const page = await app.firstWindow()
+  page.on('console', (message) => {
+    if (message.type() === 'error') console.log('[renderer error]', message.text())
+  })
+  page.on('pageerror', (error) => console.log('[page error]', error.message))
+  await page.waitForLoadState('domcontentloaded')
+  return { app, page, dataDir }
+}
+
+export const shot = (page, name) => page.screenshot({ path: join(outDir, `${name}.png`) })
+
+let failures = 0
+export function check(label, condition, detail = '') {
+  if (condition) console.log(`  ok   ${label}`)
+  else {
+    failures++
+    console.log(`  FAIL ${label}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+export const failureCount = () => failures
+
+/** Complete the first-run welcome screens. */
+export async function passWelcome(page) {
+  await page.waitForSelector('.onboarding', { timeout: 20000 })
+  await page.click('.onboarding .btn.primary')
+  await page.click('.onboarding .btn.primary')
+  await page.click('.onboarding .btn.primary')
+  await page.waitForSelector('.onboarding', { state: 'detached' })
+}
+
+/** Make native save dialogs return a fixed path so exports can be tested unattended. */
+export async function stubSaveDialog(app, filePath) {
+  await app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: target })
+  }, filePath)
+}
+
+export async function stubOpenDialog(app, filePaths) {
+  await app.evaluate(({ dialog }, targets) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: targets })
+  }, filePaths)
+}
+
+/** Every visible line of text must sit inside the printable area of some page. */
+export async function textOutsidePages(page) {
+  return page.evaluate(() => {
+    const stack = document.querySelector('.page-stack')
+    const root = document.querySelector('.note-content')
+    const sheets = [...document.querySelectorAll('.page-sheet')].map((sheet) => sheet.getBoundingClientRect())
+    const style = getComputedStyle(stack)
+    const scale = stack.getBoundingClientRect().width / stack.offsetWidth
+    const top = parseFloat(style.getPropertyValue('--pg-mt')) * scale
+    const bottom = parseFloat(style.getPropertyValue('--pg-mb')) * scale
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const range = document.createRange()
+    let outside = 0
+    let total = 0
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      range.selectNodeContents(node)
+      for (const rect of range.getClientRects()) {
+        if (rect.height < 2) continue
+        total++
+        const ok = sheets.some((sheet) => rect.top >= sheet.top + top - 4 && rect.bottom <= sheet.bottom - bottom + 4)
+        if (!ok) outside++
+      }
+    }
+    return { outside, total, pages: sheets.length }
+  })
+}
