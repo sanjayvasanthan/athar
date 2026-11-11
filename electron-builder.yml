@@ -1,0 +1,57 @@
+# Packaging configuration for the Windows installer.
+# Build with:  npm run dist   →   release/Athar-Setup-<version>.exe
+
+appId: com.athar.app
+productName: Athar
+copyright: Copyright © 2026 sanjayvasanthan
+
+directories:
+  output: release
+  buildResources: build
+
+# Only the compiled app goes into the package; sources, tests and docs stay out.
+files:
+  - out/**
+  - package.json
+
+extraResources:
+  # Data files the PDF engine loads at run time (served through athar-pdf://assets/).
+  - from: node_modules/pdfjs-dist/cmaps
+    to: pdfjs/cmaps
+  - from: node_modules/pdfjs-dist/standard_fonts
+    to: pdfjs/standard_fonts
+  - from: build/icon.ico
+    to: icon.ico
+  # Licences of the bundled fonts and libraries.
+  - from: build/licenses
+    to: licenses
+  - from: THIRD-PARTY-NOTICES.md
+    to: THIRD-PARTY-NOTICES.md
+
+win:
+  icon: build/icon.ico
+  executableName: Athar
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  artifactName: Athar-Setup-${version}.${ext}
+  # A classic guided installer rather than a silent one-click install.
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
+  shortcutName: Athar
+  uninstallDisplayName: Athar
+  createStartMenuShortcut: true
+  # The desktop shortcut is offered as a choice by build/installer.nsh.
+  createDesktopShortcut: false
+  runAfterFinish: true
+  # User documents live in %APPDATA%\Athar and are never removed by the uninstaller.
+  deleteAppDataOnUninstall: false
+  include: build/installer.nsh

@@ -12,9 +12,11 @@
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
+    "test:e2e": "npm run build && node tests/e2e/run-all.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "pack": "npm run build && electron-builder --win --dir",
-    "dist": "npm run build && electron-builder --win nsis"
+    "licenses": "node scripts/collect-licenses.mjs",
+    "pack": "npm run build && npm run licenses && electron-builder --win --dir",
+    "dist": "npm run build && npm run licenses && electron-builder --win nsis"
   },
   "devDependencies": {
     "@fontsource/amiri": "^5.3.0",
@@ -52,7 +54,6 @@
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^6.3.0",
-    "dockview": "^8.9.0",
     "dockview-react": "^8.9.0",
     "docx": "^9.15.3",
     "electron": "^45.2.3",
@@ -74,5 +75,9 @@
   "dependencies": {
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
-  }
+  },
+  "allowScripts": {
+    "electron-winstaller": false
+  },
+  "homepage": "https://github.com/sanjayvasanthan/athar"
 }
