@@ -1,0 +1,121 @@
+/*
+ * Design tokens. The light-blue accent is identical in both themes; only the
+ * interface surfaces change. Document pages are always pure white (--page).
+ */
+:root {
+  --accent: #5bb8f5;
+  --accent-strong: #3a9fe6;
+  --accent-contrast: #04263d;
+  --accent-soft: rgba(91, 184, 245, 0.16);
+  --accent-softer: rgba(91, 184, 245, 0.08);
+  --page: #ffffff;
+  --page-ink: #000000;
+  --danger: #e5534b;
+  --success: #3fb27f;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --titlebar-h: 40px;
+  /* Inter supplies the few transliteration letters (ḥ ṣ ḍ ṭ ẓ ʿ ʾ) that Poppins does not contain. */
+  --font-ui: 'Poppins', 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --font-ar-ui: 'Athar Noto Naskh Arabic 100', 'Athar Amiri 100', 'Segoe UI', sans-serif;
+  --shadow-pop: 0 10px 34px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-theme='black'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #0b0b0c;
+  --surface-2: #141416;
+  --surface-3: #1d1e21;
+  --hover: rgba(255, 255, 255, 0.07);
+  --active: rgba(255, 255, 255, 0.11);
+  --border: #232428;
+  --border-strong: #34363b;
+  --text: #e9ebee;
+  --text-dim: #a0a5ad;
+  --text-faint: #6b7078;
+  --workspace: #050506;
+  --page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 6px 24px rgba(0, 0, 0, 0.6);
+  --scrollbar: #2c2e33;
+}
+
+:root[data-theme='white'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --surface-3: #eceef2;
+  --hover: rgba(15, 23, 42, 0.06);
+  --active: rgba(15, 23, 42, 0.1);
+  --border: #e3e6ea;
+  --border-strong: #cfd4da;
+  --text: #1c2126;
+  --text-dim: #5d6670;
+  --text-faint: #8f98a3;
+  --workspace: #edf0f3;
+  --page-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 4px 18px rgba(15, 23, 42, 0.1);
+  --scrollbar: #c9ced6;
+  --accent-contrast: #04263d;
+  --shadow-pop: 0 10px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-faint);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::selection {
+  background: rgba(91, 184, 245, 0.35);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+[lang='ar'],
+.arabic {
+  font-family: var(--font-ar-ui);
+}

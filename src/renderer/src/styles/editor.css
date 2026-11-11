@@ -1,0 +1,734 @@
+/* ───────── Note pane layout ───────── */
+.note-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.note-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--workspace);
+}
+.note-zoom {
+  position: relative;
+  margin: 22px auto 60px;
+}
+.page-stack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+/* Pages are always pure white, in both interface themes. */
+.page-sheet {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background-color: var(--page);
+  box-shadow: var(--page-shadow);
+}
+.page-sheet.lined {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), #cfe0f0 calc(100% - 1px));
+  background-size: 100% calc(var(--doc-size) * var(--doc-lh));
+  background-position: 0 var(--pg-mt);
+}
+.page-sheet.dotted {
+  background-image: radial-gradient(circle, #b4c2d0 1px, transparent 1.3px);
+  background-size: 19px 19px;
+  background-position: 9px 9px;
+}
+.page-sheet.grid {
+  background-image: linear-gradient(to right, #dbe6f0 1px, transparent 1px), linear-gradient(to bottom, #dbe6f0 1px, transparent 1px);
+  background-size: 19px 19px;
+}
+.page-sheet .fn-rule {
+  position: absolute;
+  left: var(--pg-ml);
+  right: var(--pg-mr);
+  border-top: 1px solid #8a8a8a;
+}
+.page-sheet .page-number {
+  position: absolute;
+  bottom: calc(var(--pg-mb) * 0.42);
+  font-family: var(--doc-font);
+  font-size: 10pt;
+  color: #000;
+  line-height: 1;
+}
+.page-sheet .page-number.bottom-right {
+  right: var(--pg-mr);
+}
+.page-sheet .page-number.bottom-center {
+  left: 0;
+  right: 0;
+  text-align: center;
+}
+.ink-page {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ink-layer.active {
+  pointer-events: auto;
+}
+.ink-layer svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.ink-text-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.ink-text {
+  position: absolute;
+  margin: 0;
+  padding: 2px 4px;
+  font-family: 'Athar Noto Naskh Arabic 100', 'Poppins', sans-serif;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: rgba(255, 251, 214, 0.85);
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+textarea.ink-text-edit {
+  pointer-events: auto;
+  resize: none;
+  overflow: hidden;
+  outline: 2px solid var(--accent);
+  border: 0;
+  user-select: text;
+}
+.ink-color-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.6);
+}
+
+/* ───────── Document content ───────── */
+.note-content {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  width: var(--pg-w);
+  min-height: var(--stack-h);
+  padding: var(--pg-mt) var(--pg-mr) var(--pg-mb) var(--pg-ml);
+  outline: none;
+  color: var(--page-ink);
+  caret-color: #000;
+  font-family: var(--doc-font);
+  font-size: var(--doc-size);
+  line-height: var(--doc-lh);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  text-align: start;
+  user-select: text;
+  -webkit-font-smoothing: auto;
+  font-variant-ligatures: common-ligatures contextual;
+  font-kerning: normal;
+  color-scheme: light;
+}
+.note-content ::selection {
+  background: rgba(91, 184, 245, 0.38);
+}
+.note-content p {
+  margin: 0 0 var(--doc-pspace);
+}
+.note-content h1,
+.note-content h2,
+.note-content h3,
+.note-content h4 {
+  margin: 12pt 0 3pt;
+  line-height: 1.35;
+}
+.note-content h1 {
+  margin-top: 0;
+  font-size: var(--h0-size);
+  font-weight: var(--h0-weight);
+  font-style: var(--h0-style);
+  text-decoration: var(--h0-deco);
+  color: var(--h0-color);
+  text-align: var(--h0-align);
+}
+.note-content h2 {
+  font-size: var(--h1-size);
+  font-weight: var(--h1-weight);
+  font-style: var(--h1-style);
+  text-decoration: var(--h1-deco);
+  color: var(--h1-color);
+  text-align: var(--h1-align);
+}
+.note-content h3 {
+  font-size: var(--h2-size);
+  font-weight: var(--h2-weight);
+  font-style: var(--h2-style);
+  text-decoration: var(--h2-deco);
+  color: var(--h2-color);
+  text-align: var(--h2-align);
+}
+.note-content h4 {
+  font-size: var(--h3-size);
+  font-weight: var(--h3-weight);
+  font-style: var(--h3-style);
+  text-decoration: var(--h3-deco);
+  color: var(--h3-color);
+  text-align: var(--h3-align);
+}
+.note-content ul,
+.note-content ol {
+  margin: 0;
+  padding-inline-start: 27pt;
+}
+.note-content ul {
+  list-style: disc;
+}
+.note-content ul ul {
+  list-style: circle;
+}
+.note-content ul ul ul {
+  list-style: square;
+}
+.note-content ol ol {
+  list-style: lower-alpha;
+}
+.note-content ol ol ol {
+  list-style: lower-roman;
+}
+.note-content li > p {
+  margin: 0;
+}
+.note-content li::marker {
+  font-family: var(--doc-en), var(--doc-fallback);
+}
+.note-content hr {
+  border: 0;
+  border-top: 1px solid #8a8a8a;
+  margin: 9pt 0;
+}
+.note-content hr.ProseMirror-selectednode,
+.note-content img.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.note-content blockquote {
+  margin: 6pt 0;
+  padding-inline-start: 11pt;
+  border-inline-start: 3px solid #b9c4cf;
+  color: #333;
+}
+.note-content a {
+  color: #1155cc;
+  text-decoration: underline;
+  cursor: text;
+}
+.note-content.ctrl-down a,
+.note-content[contenteditable='false'] a {
+  cursor: pointer;
+}
+.note-content mark {
+  border-radius: 2px;
+  color: inherit;
+}
+.note-content img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--content-h);
+  margin: 6pt auto;
+}
+.note-content table {
+  width: 100%;
+  margin: 6pt 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.note-content td,
+.note-content th {
+  border: 1px solid #b5b5b5;
+  padding: 3pt 6pt;
+  vertical-align: top;
+  text-align: start;
+  min-width: 1em;
+}
+.note-content th {
+  background: #f2f4f6;
+  font-weight: 600;
+}
+.note-content td > p,
+.note-content th > p {
+  margin: 0;
+}
+.note-content table[data-borderless] td,
+.note-content table[data-borderless] th {
+  border-color: transparent;
+  background: none;
+}
+.note-content[contenteditable='true'] table[data-borderless]:hover td,
+.note-content[contenteditable='true'] table[data-borderless]:hover th {
+  border: 1px dashed #c9d6e2;
+}
+.note-content .selectedCell {
+  background: rgba(91, 184, 245, 0.18);
+}
+.note-content .tableWrapper {
+  overflow: visible;
+}
+
+/* Honorifics */
+.note-content .honorific {
+  font-size: calc(1em * var(--honorific-scale));
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+
+/* Placeholders for empty component fields */
+.note-content .is-empty[data-placeholder]::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  color: #b3bac2;
+  pointer-events: none;
+  font-style: normal;
+}
+
+/* ───────── Footnotes ───────── */
+.note-content .fn::before {
+  content: var(--fn-num, '•');
+  font-size: 0.68em;
+  font-weight: 700;
+  vertical-align: super;
+  line-height: 0;
+  padding: 0 1px;
+  cursor: pointer;
+  font-style: normal;
+  text-decoration: none;
+  display: inline-block;
+}
+.note-content .fn-content {
+  position: absolute;
+  display: block;
+  top: var(--fn-top, 0);
+  left: var(--fn-left, 0);
+  width: var(--fn-width, 300px);
+  min-height: 1em;
+  margin: 0;
+  font-family: var(--doc-font);
+  font-size: var(--fn-size);
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-decoration: none;
+  text-align: start;
+  text-indent: 0;
+  color: #000;
+  background: none;
+  white-space: pre-wrap;
+  cursor: text;
+}
+/* Not yet positioned by the paginator. (Kept selectable: hiding it would push the caret out of a new footnote.) */
+.note-content .fn:not(.fn-placed) .fn-content {
+  opacity: 0;
+}
+.note-content .fn-content::before {
+  content: var(--fn-num, '') '\00a0';
+  font-size: 0.72em;
+  font-weight: 700;
+  vertical-align: super;
+  line-height: 0;
+  cursor: pointer;
+}
+.note-content .fn.ProseMirror-selectednode::before {
+  background: var(--accent);
+  color: #fff;
+  border-radius: 2px;
+}
+.note-content .fn.ProseMirror-selectednode .fn-content {
+  background: rgba(91, 184, 245, 0.18);
+}
+
+/* ───────── Qur'an / ḥadīth / scholar components ───────── */
+.note-content .ib {
+  margin: var(--c-space) 0;
+  --box-bleed: 0px;
+}
+.note-content .ib[data-islamic='quran'] {
+  --c-ar-font: var(--q-ar-font);
+  --c-ar-size: var(--q-ar-size);
+  --c-ar-color: var(--q-ar-color);
+  --c-ar-align: var(--q-ar-align);
+  --c-tr-color: var(--q-tr-color);
+  --c-tr-style: var(--q-tr-style);
+  --c-ref-color: var(--q-ref-color);
+  --c-ref-style: var(--q-ref-style);
+  --c-ref-display: var(--q-ref-display);
+  --c-accent: var(--q-accent);
+  --c-bg: var(--q-bg);
+  --c-space: var(--q-space);
+}
+.note-content .ib[data-islamic='hadith'] {
+  --c-ar-font: var(--h-ar-font);
+  --c-ar-size: var(--h-ar-size);
+  --c-ar-color: var(--h-ar-color);
+  --c-ar-align: var(--h-ar-align);
+  --c-tr-color: var(--h-tr-color);
+  --c-tr-style: var(--h-tr-style);
+  --c-ref-color: var(--h-ref-color);
+  --c-ref-style: var(--h-ref-style);
+  --c-ref-display: var(--h-ref-display);
+  --c-accent: var(--h-accent);
+  --c-bg: var(--h-bg);
+  --c-space: var(--h-space);
+}
+.note-content .ib[data-islamic='scholar'] {
+  --c-ar-font: var(--s-ar-font);
+  --c-ar-size: var(--s-ar-size);
+  --c-ar-color: var(--s-ar-color);
+  --c-ar-align: var(--s-ar-align);
+  --c-tr-color: var(--s-tr-color);
+  --c-tr-style: var(--s-tr-style);
+  --c-ref-color: var(--s-ref-color);
+  --c-ref-style: var(--s-ref-style);
+  --c-ref-display: var(--s-ref-display);
+  --c-accent: var(--s-accent);
+  --c-bg: var(--s-bg);
+  --c-space: var(--s-space);
+}
+.note-content .ib-arabic {
+  margin: 0 0 3pt;
+  font-family: var(--c-ar-font);
+  font-size: var(--c-ar-size);
+  color: var(--c-ar-color);
+  text-align: var(--c-ar-align);
+  line-height: 1.95;
+}
+.note-content .ib-translation {
+  display: var(--c-ref-display);
+  margin: 0;
+  color: var(--c-tr-color);
+  font-style: var(--c-tr-style);
+}
+.note-content .ib-ref {
+  display: var(--c-ref-display);
+  margin: 0;
+  color: var(--c-ref-color);
+  font-style: var(--c-ref-style);
+}
+.note-content .ib-ref:not(.is-empty)::before {
+  content: ' ';
+}
+/* An empty reference keeps a box of its own so the caret can be placed in it. */
+.note-content .ib-ref.is-empty,
+.note-content .ib-translation.is-empty {
+  display: inline-block;
+  min-width: 5em;
+}
+.note-content .ib-ref.is-empty {
+  margin-inline-start: 0.35em;
+}
+/* Frames: the note's default per component, or an explicit choice on one block */
+.page-stack[data-q-frame='bar'] .ib[data-islamic='quran']:not([data-frame]),
+.page-stack[data-h-frame='bar'] .ib[data-islamic='hadith']:not([data-frame]),
+.page-stack[data-s-frame='bar'] .ib[data-islamic='scholar']:not([data-frame]),
+.note-content .ib[data-frame='bar'] {
+  padding-inline-start: 10pt;
+  border-inline-start: 3px solid var(--c-accent);
+}
+.page-stack[data-q-frame='box'] .ib[data-islamic='quran']:not([data-frame]),
+.page-stack[data-h-frame='box'] .ib[data-islamic='hadith']:not([data-frame]),
+.page-stack[data-s-frame='box'] .ib[data-islamic='scholar']:not([data-frame]),
+.note-content .ib[data-frame='box'] {
+  padding: 7pt 10pt;
+  background: var(--c-bg);
+  border-radius: 3px;
+  --box-bleed: 10pt;
+}
+
+/* Shaded callout box */
+.note-content .callout {
+  margin: 6pt 0;
+  padding: 7pt 9pt;
+  background: var(--callout-bg, #f3f3f3);
+  --box-bleed: 9pt;
+}
+.note-content .callout > :last-child {
+  margin-bottom: 0;
+}
+
+/* ───────── Page breaks and pagination spacers ───────── */
+.note-content .page-break {
+  position: relative;
+  height: 0;
+}
+.note-content[contenteditable='true'] .page-break::after {
+  content: 'Page break';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3px;
+  padding-top: 2px;
+  border-top: 1px dashed #a9cdea;
+  color: #86b4d8;
+  font: 500 8px/1.2 'Poppins', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+}
+.note-content .page-break.ProseMirror-selectednode::after {
+  border-top: 2px solid var(--accent);
+  color: var(--accent-strong);
+}
+.note-content .pg-spacer {
+  display: block;
+  position: relative;
+  margin: 0 !important;
+  padding: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.note-content tr.pg-row > td {
+  border: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+}
+/* Inside shaded boxes, paint the page margins and the gap between sheets over the box background. */
+.note-content .pg-mask {
+  display: none;
+  position: absolute;
+  left: calc(var(--box-bleed, 0px) * -1);
+  right: calc(var(--box-bleed, 0px) * -1);
+  bottom: 0;
+  height: calc(var(--pg-mb) + var(--pg-gap) + var(--pg-mt));
+  background: linear-gradient(
+    to bottom,
+    var(--page) 0,
+    var(--page) var(--pg-mb),
+    var(--workspace) var(--pg-mb),
+    var(--workspace) calc(var(--pg-mb) + var(--pg-gap)),
+    var(--page) calc(var(--pg-mb) + var(--pg-gap))
+  );
+}
+.note-content .callout .pg-mask,
+.note-content .ib .pg-mask {
+  display: block;
+}
+
+.note-content .find-hit {
+  background: #ffe58a;
+  border-radius: 2px;
+}
+.note-content .find-hit.current {
+  background: #ffa726;
+}
+.ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+}
+.ProseMirror-gapcursor::after {
+  content: '';
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid #000;
+  animation: athar-blink 1.1s steps(2, start) infinite;
+}
+@keyframes athar-blink {
+  to {
+    visibility: hidden;
+  }
+}
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+/* ───────── Toolbars ───────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex: none;
+}
+.toolbar.secondary {
+  background: var(--surface-2);
+}
+.tb-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 5px;
+  background: var(--border-strong);
+  flex: none;
+}
+.tb-spacer {
+  flex: 1;
+}
+.tb-select {
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  max-width: 150px;
+}
+.tb-select:hover {
+  background: var(--hover);
+}
+.tb-select option {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.tb-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+}
+.tb-slider input[type='range'] {
+  width: 84px;
+}
+.tb-value {
+  min-width: 30px;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.tb-honorific {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-ar-ui);
+  font-size: 13.5px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb-honorific:hover {
+  border-color: var(--accent);
+  background: var(--accent-softer);
+}
+.tb-label {
+  font-size: 11px;
+  color: var(--text-faint);
+  padding: 0 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.tb-color-bar {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 1px;
+  margin-top: 1px;
+}
+.tb-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-faint);
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.find-bar {
+  position: absolute;
+  top: 8px;
+  right: 22px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+.find-bar .count {
+  min-width: 54px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  flex: none;
+}
+.status-bar .icon-btn {
+  height: 22px;
+  min-width: 22px;
+}
+.status-bar input.page-input {
+  width: 38px;
+  height: 20px;
+  text-align: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  user-select: text;
+}
+
+/* ───────── Printing (PDF export window) ───────── */
+html.print-mode,
+html.print-mode body,
+html.print-mode #root {
+  height: auto;
+  overflow: visible;
+  background: #fff;
+}
+html.print-mode .note-zoom {
+  margin: 0;
+  overflow: hidden;
+}
+html.print-mode .page-sheet {
+  box-shadow: none;
+}
+html.print-mode .note-content .is-empty[data-placeholder]::before,
+html.print-mode .note-content .ib .is-empty {
+  display: none;
+  content: none;
+}
+html.print-mode .note-content {
+  --workspace: #fff;
+}

@@ -1,0 +1,72 @@
+import type { ReactNode } from 'react'
+import { create } from 'zustand'
+
+export interface Toast {
+  id: number
+  kind: 'info' | 'success' | 'error'
+  message: string
+  action?: { label: string; run: () => void }
+}
+
+export type MenuEntry =
+  | {
+      label: string
+      icon?: ReactNode
+      shortcut?: string
+      danger?: boolean
+      disabled?: boolean
+      checked?: boolean
+      onSelect: () => void
+    }
+  | { separator: true }
+  | { heading: string }
+
+interface DialogEntry {
+  id: number
+  render: (close: () => void) => ReactNode
+}
+
+interface UIState {
+  toasts: Toast[]
+  dialogs: DialogEntry[]
+  contextMenu: { x: number; y: number; items: MenuEntry[] } | null
+}
+
+export const useUI = create<UIState>(() => ({ toasts: [], dialogs: [], contextMenu: null }))
+
+let nextId = 1
+
+export function toast(message: string, kind: Toast['kind'] = 'info', action?: Toast['action']): void {
+  const id = nextId++
+  useUI.setState((state) => ({ toasts: [...state.toasts, { id, kind, message, action }] }))
+  setTimeout(() => dismissToast(id), kind === 'error' ? 9000 : action ? 7000 : 3800)
+}
+
+export function dismissToast(id: number): void {
+  useUI.setState((state) => ({ toasts: state.toasts.filter((entry) => entry.id !== id) }))
+}
+
+/** Show an error from a failed operation in a consistent way. */
+export function reportError(error: unknown, context?: string): void {
+  const raw = error instanceof Error ? error.message : String(error)
+  // Strip Electron's IPC wrapper text so the user sees only the real message.
+  const message = raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  console.error(context ?? 'Error', error)
+  toast(context ? `${context}: ${message}` : message, 'error')
+}
+
+export function openDialog(render: (close: () => void) => ReactNode): () => void {
+  const id = nextId++
+  const close = (): void => useUI.setState((state) => ({ dialogs: state.dialogs.filter((entry) => entry.id !== id) }))
+  useUI.setState((state) => ({ dialogs: [...state.dialogs, { id, render }] }))
+  return close
+}
+
+export function openContextMenu(event: { clientX: number; clientY: number; preventDefault(): void }, items: MenuEntry[]): void {
+  event.preventDefault()
+  useUI.setState({ contextMenu: { x: event.clientX, y: event.clientY, items } })
+}
+
+export function closeContextMenu(): void {
+  useUI.setState({ contextMenu: null })
+}

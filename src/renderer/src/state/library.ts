@@ -1,0 +1,205 @@
+import type { LibraryItem, SortOrder } from '@shared/types'
+import { create } from 'zustand'
+import { useSettings } from './settings'
+import { reportError, toast } from './ui'
+
+interface LibraryState {
+  items: LibraryItem[]
+  byId: Map<string, LibraryItem>
+  loaded: boolean
+  expanded: Set<string>
+  selectedId: string | null
+  renamingId: string | null
+}
+
+export const useLibrary = create<LibraryState>(() => ({
+  items: [],
+  byId: new Map(),
+  loaded: false,
+  expanded: new Set(),
+  selectedId: null,
+  renamingId: null
+}))
+
+const api = (): typeof window.athar.api => window.athar.api
+
+export async function refreshLibrary(): Promise<void> {
+  const items = await api().listItems()
+  useLibrary.setState({ items, byId: new Map(items.map((item) => [item.id, item])), loaded: true })
+}
+
+// ───────────────────────── Queries ─────────────────────────
+
+export function getItem(id: string | null | undefined): LibraryItem | undefined {
+  return id ? useLibrary.getState().byId.get(id) : undefined
+}
+
+/** True when neither the item nor any of its ancestors is in the trash. */
+export function isLive(item: LibraryItem, byId = useLibrary.getState().byId): boolean {
+  let current: LibraryItem | undefined = item
+  while (current) {
+    if (current.deletedAt !== null) return false
+    if (current.parentId === null) return true
+    current = byId.get(current.parentId)
+  }
+  return false
+}
+
+export function folderPath(item: LibraryItem, byId = useLibrary.getState().byId): string[] {
+  const names: string[] = []
+  let current = item.parentId ? byId.get(item.parentId) : undefined
+  while (current) {
+    names.unshift(current.name)
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  }
+  return names
+}
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+
+export function sortItems(items: LibraryItem[], order: SortOrder): LibraryItem[] {
+  const direction = order.dir === 'asc' ? 1 : -1
+  return [...items].sort((a, b) => {
+    // Folders always come before documents.
+    if ((a.kind === 'folder') !== (b.kind === 'folder')) return a.kind === 'folder' ? -1 : 1
+    const primary = order.key === 'name' ? collator.compare(a.name, b.name) : a[order.key] - b[order.key]
+    return (primary || collator.compare(a.name, b.name)) * direction
+  })
+}
+
+export function childrenOf(parentId: string | null, items: LibraryItem[], order: SortOrder): LibraryItem[] {
+  return sortItems(
+    items.filter((item) => item.parentId === parentId && item.deletedAt === null),
+    order
+  )
+}
+
+/** The folder new items should be created in, based on the current selection. */
+export function targetFolderId(): string | null {
+  const { selectedId, byId } = useLibrary.getState()
+  const selected = selectedId ? byId.get(selectedId) : undefined
+  if (!selected || !isLive(selected)) return null
+  return selected.kind === 'folder' ? selected.id : selected.parentId
+}
+
+// ───────────────────────── Tree state ─────────────────────────
+
+let persistExpanded: (() => void) | null = null
+export function onExpandedChange(listener: () => void): void {
+  persistExpanded = listener
+}
+
+export function setExpanded(ids: Iterable<string>): void {
+  useLibrary.setState({ expanded: new Set(ids) })
+}
+
+export function toggleExpanded(id: string, force?: boolean): void {
+  const expanded = new Set(useLibrary.getState().expanded)
+  const open = force ?? !expanded.has(id)
+  if (open) expanded.add(id)
+  else expanded.delete(id)
+  useLibrary.setState({ expanded })
+  persistExpanded?.()
+}
+
+export function revealItem(id: string): void {
+  const { byId } = useLibrary.getState()
+  const expanded = new Set(useLibrary.getState().expanded)
+  let current = byId.get(id)
+  while (current?.parentId) {
+    expanded.add(current.parentId)
+    current = byId.get(current.parentId)
+  }
+  useLibrary.setState({ expanded, selectedId: id })
+  persistExpanded?.()
+}
+
+export function selectItem(id: string | null): void {
+  useLibrary.setState({ selectedId: id })
+}
+
+export function startRenaming(id: string | null): void {
+  useLibrary.setState({ renamingId: id })
+}
+
+// ───────────────────────── Mutations ─────────────────────────
+
+async function run<T>(context: string, job: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const result = await job()
+    await refreshLibrary()
+    return result
+  } catch (error) {
+    reportError(error, context)
+    await refreshLibrary().catch(() => undefined)
+    return undefined
+  }
+}
+
+export async function createFolder(parentId: string | null): Promise<void> {
+  const folder = await run('Could not create the folder', () => api().createFolder(parentId, 'New folder'))
+  if (!folder) return
+  if (parentId) toggleExpanded(parentId, true)
+  useLibrary.setState({ selectedId: folder.id, renamingId: folder.id })
+}
+
+export async function createNote(parentId: string | null, templateId: string | null = null, name = 'Untitled note'): Promise<LibraryItem | undefined> {
+  const note = await run('Could not create the note', () => api().createNote(parentId, name, templateId))
+  if (!note) return undefined
+  if (parentId) toggleExpanded(parentId, true)
+  useLibrary.setState({ selectedId: note.id })
+  return note
+}
+
+export async function importPdfs(parentId: string | null, paths: string[] | null = null): Promise<LibraryItem[]> {
+  const imported = (await run('Could not import the PDF', () => api().importPdfs(parentId, paths))) ?? []
+  if (imported.length) {
+    if (parentId) toggleExpanded(parentId, true)
+    useLibrary.setState({ selectedId: imported[0].id })
+    toast(imported.length === 1 ? `Imported “${imported[0].name}”` : `Imported ${imported.length} PDFs`, 'success')
+  }
+  return imported
+}
+
+export async function renameItem(id: string, name: string): Promise<void> {
+  await run('Could not rename', () => api().renameItem(id, name))
+}
+
+export async function moveItems(ids: string[], parentId: string | null): Promise<void> {
+  await run('Could not move', () => api().moveItems(ids, parentId))
+  if (parentId) toggleExpanded(parentId, true)
+}
+
+export async function setPinned(id: string, pinned: boolean): Promise<void> {
+  await run('Could not update the favourite', () => api().setPinned(id, pinned))
+}
+
+export async function duplicateItem(id: string): Promise<void> {
+  const copy = await run('Could not duplicate', () => api().duplicateItem(id))
+  if (copy) useLibrary.setState({ selectedId: copy.id })
+}
+
+export async function trashItems(ids: string[]): Promise<void> {
+  const names = ids.map((id) => getItem(id)?.name).filter(Boolean)
+  await run('Could not delete', () => api().trashItems(ids))
+  toast(names.length === 1 ? `“${names[0]}” moved to Trash` : `${names.length} items moved to Trash`, 'info', {
+    label: 'Undo',
+    run: () => void restoreItems(ids)
+  })
+}
+
+export async function restoreItems(ids: string[]): Promise<void> {
+  await run('Could not restore', () => api().restoreItems(ids))
+}
+
+export async function deletePermanently(ids: string[]): Promise<void> {
+  await run('Could not delete permanently', () => api().deletePermanently(ids))
+}
+
+export async function emptyTrash(): Promise<void> {
+  await run('Could not empty the Trash', () => api().emptyTrash())
+}
+
+export function currentSort(): SortOrder {
+  return useSettings.getState().settings.sort
+}
