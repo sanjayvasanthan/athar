@@ -144,7 +144,7 @@ More detail is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Requirements: Windows 10/11 (64-bit), [Node.js](https://nodejs.org) 22 or newer, Git.
 
 ```bash
-git clone https://github.com/<your-account>/athar.git
+git clone https://github.com/sanjayvasanthan/athar.git
 cd athar
 npm install
 ```
