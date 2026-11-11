@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output
+out/
+dist/
+release/
+*.tsbuildinfo
+
+# Generated at install/build time (see scripts/copy-pdfjs-assets.mjs)
+src/renderer/public/pdfjs/
+
+# Local user data, personal documents and test artefacts — never commit
+*.atharbackup
+user-data/
+test-output/
+/reference/
+*.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+
+# Logs
+*.log
+npm-debug.log*
