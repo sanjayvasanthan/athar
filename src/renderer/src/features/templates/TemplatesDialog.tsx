@@ -1,0 +1,129 @@
+import type { Template } from '@shared/types'
+import { Copy, Pencil, Trash2 } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Dialog, confirmDialog, promptDialog } from '../../components/ui'
+import { getItem } from '../../state/library'
+import { reportError, toast } from '../../state/ui'
+import { openTemplateEditor } from '../../state/workspace'
+import { newNoteAndOpen } from '../library/Sidebar'
+
+/**
+ * Choose a template for a new note, and manage custom templates.
+ * Templates are optional starting points: the note created from one is an
+ * ordinary note that can be restructured freely.
+ */
+export function TemplatesDialog({ parentId, onClose }: { parentId: string | null; onClose: () => void }): ReactNode {
+  const [templates, setTemplates] = useState<Template[] | null>(null)
+  const [selected, setSelected] = useState('builtin-blank')
+  const [name, setName] = useState('')
+
+  const reload = (): void => {
+    window.athar.api
+      .listTemplates()
+      .then(setTemplates)
+      .catch((error) => reportError(error, 'Could not load templates'))
+  }
+  useEffect(reload, [])
+
+  const chosen = templates?.find((template) => template.id === selected)
+  const folder = getItem(parentId)
+
+  const create = (): void => {
+    if (!chosen) return
+    void newNoteAndOpen(parentId, chosen.id, name.trim() || (chosen.id === 'builtin-blank' ? undefined : chosen.name))
+    onClose()
+  }
+
+  const duplicate = async (template: Template): Promise<void> => {
+    const copyName = await promptDialog({ title: 'New template', label: 'Template name', initial: template.builtin ? `My ${template.name.toLowerCase()}` : `${template.name} (copy)`, confirmLabel: 'Create' })
+    if (!copyName) return
+    try {
+      const id = crypto.randomUUID()
+      await window.athar.api.saveTemplate({ ...template, id, name: copyName, builtin: false, description: template.builtin ? template.description : template.description || 'Custom template', updatedAt: Date.now() })
+      toast(`Template “${copyName}” created`, 'success')
+      setSelected(id)
+      reload()
+    } catch (error) {
+      reportError(error, 'Could not create the template')
+    }
+  }
+
+  const remove = async (template: Template): Promise<void> => {
+    if (!(await confirmDialog({ title: 'Delete template?', message: `“${template.name}” will be deleted. Notes already created from it are not affected.`, confirmLabel: 'Delete', danger: true }))) return
+    try {
+      await window.athar.api.deleteTemplate(template.id)
+      setSelected('builtin-blank')
+      reload()
+    } catch (error) {
+      reportError(error, 'Could not delete the template')
+    }
+  }
+
+  return (
+    <Dialog
+      title="New note from template"
+      size="xwide"
+      onClose={onClose}
+      onSubmit={create}
+      footer={
+        <>
+          {chosen && (
+            <span className="left row">
+              <button className="btn ghost" onClick={() => void duplicate(chosen)} title="Make an editable copy of this template">
+                <Copy size={14} /> Duplicate
+              </button>
+              {!chosen.builtin && (
+                <>
+                  <button
+                    className="btn ghost"
+                    onClick={() => {
+                      openTemplateEditor(chosen.id, chosen.name)
+                      onClose()
+                    }}
+                  >
+                    <Pencil size={14} /> Edit template
+                  </button>
+                  <button className="btn ghost" onClick={() => void remove(chosen)}>
+                    <Trash2 size={14} /> Delete
+                  </button>
+                </>
+              )}
+            </span>
+          )}
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" disabled={!chosen} onClick={create}>
+            Create note
+          </button>
+        </>
+      }
+    >
+      <div className="field-row">
+        <label>Note name</label>
+        <input className="field" dir="auto" placeholder={chosen && chosen.id !== 'builtin-blank' ? chosen.name : 'Untitled note'} value={name} onChange={(event) => setName(event.target.value)} />
+        <span className="hint" style={{ flex: 'none' }}>
+          in {folder ? `“${folder.name}”` : 'Library'}
+        </span>
+      </div>
+      {!templates ? (
+        <div className="spinner" style={{ margin: 30 }} />
+      ) : (
+        <div className="template-grid">
+          {templates.map((template) => (
+            <button key={template.id} className={`template-card ${template.id === selected ? 'on' : ''}`} onClick={() => setSelected(template.id)} onDoubleClick={create}>
+              <span className="name" dir="auto">
+                {template.name}
+              </span>
+              <span className="desc">{template.description}</span>
+              <span className="tag">{template.builtin ? 'Built-in' : 'Custom'}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="hint" style={{ marginTop: 14 }}>
+        To make your own template, open any note and choose Export ▸ Save as template, or duplicate one here and edit it.
+      </p>
+    </Dialog>
+  )
+}

@@ -1,0 +1,252 @@
+import type { SearchResult, WorkspaceState } from '@shared/types'
+import { ChevronDown, PanelLeft, Search, Settings, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Logo } from './components/Logo'
+import { ContextMenuHost, DialogHost, Dropdown, MenuList, ToastHost } from './components/ui'
+import { insertHonorific } from './features/islamic/honorifics'
+import { Sidebar, importAndOpen, newNoteAndOpen, openTemplates } from './features/library/Sidebar'
+import { Welcome } from './features/onboarding/Welcome'
+import { SettingsDialog, type SettingsSection } from './features/settings/SettingsDialog'
+import { handleGlobalKey, setAppCommands } from './features/shortcuts'
+import { Workspace, saveWorkspaceNow } from './features/workspace/Workspace'
+import { createFolder, refreshLibrary, setExpanded, targetFolderId, useLibrary } from './state/library'
+import { flushSettings, loadSettings, updateSettings, useSettings } from './state/settings'
+import { openDialog, reportError, toast, type MenuEntry } from './state/ui'
+import { flushAllSessions, getDockApi, splitActive } from './state/workspace'
+
+export function App(): ReactNode {
+  const [ready, setReady] = useState(false)
+  const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
+  const [welcome, setWelcome] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<SearchResult[] | null>(null)
+  const [searching, setSearching] = useState(false)
+  const searchInput = useRef<HTMLInputElement>(null)
+  const settings = useSettings((state) => state.settings)
+  const libraryLoaded = useLibrary((state) => state.loaded)
+
+  // ───────────────────────── Start-up ─────────────────────────
+  useEffect(() => {
+    void (async () => {
+      try {
+        const [loadedSettings, loadedWorkspace] = await Promise.all([loadSettings(), window.athar.api.getWorkspace(), refreshLibrary()])
+        setExpanded(loadedWorkspace.expandedFolders)
+        setWorkspace(loadedWorkspace)
+        setWelcome(!loadedSettings.onboardingDone)
+        setReady(true)
+      } catch (error) {
+        reportError(error, 'Athar could not start')
+      }
+    })()
+  }, [])
+
+  const openSettings = useCallback((section: SettingsSection = 'appearance') => {
+    openDialog((close) => <SettingsDialog initial={section} onClose={close} onShowWelcome={() => setWelcome(true)} />)
+  }, [])
+
+  // Events from the main process, and requests from elsewhere in the interface.
+  useEffect(() => {
+    let refreshTimer: ReturnType<typeof setTimeout>
+    const unsubscribe = window.athar.onEvent((event) => {
+      if (event.type === 'library-changed') {
+        clearTimeout(refreshTimer)
+        refreshTimer = setTimeout(() => void refreshLibrary(), 120)
+      } else if (event.type === 'flush-saves') {
+        // The window is closing: write everything, then tell the main process it may close.
+        void (async () => {
+          await Promise.allSettled([flushAllSessions(), flushSettings(), saveWorkspaceNow(getDockApi())])
+          await window.athar.api.flushed()
+        })()
+      } else if (event.type === 'restored') {
+        location.reload()
+      }
+    })
+    const onOpenSettings = (event: Event): void => openSettings(((event as CustomEvent).detail as SettingsSection) ?? 'appearance')
+    window.addEventListener('athar:open-settings', onOpenSettings)
+    return () => {
+      unsubscribe()
+      clearTimeout(refreshTimer)
+      window.removeEventListener('athar:open-settings', onOpenSettings)
+    }
+  }, [openSettings])
+
+  // ───────────────────────── Keyboard shortcuts ─────────────────────────
+  useEffect(() => {
+    setAppCommands([
+      { id: 'new-note', title: 'New note', defaultChord: 'Ctrl+N', run: () => void newNoteAndOpen(targetFolderId()) },
+      { id: 'new-from-template', title: 'New note from template', defaultChord: 'Ctrl+Shift+T', run: () => openTemplates() },
+      { id: 'new-folder', title: 'New folder', defaultChord: 'Ctrl+Shift+N', run: () => void createFolder(targetFolderId()) },
+      { id: 'import-pdf', title: 'Import PDF books', defaultChord: 'Ctrl+O', run: () => void importAndOpen(targetFolderId()) },
+      {
+        id: 'search',
+        title: 'Search the whole library',
+        defaultChord: 'Ctrl+Shift+F',
+        run: () => {
+          setSidebarOpen(true)
+          searchInput.current?.focus()
+          searchInput.current?.select()
+        }
+      },
+      { id: 'toggle-sidebar', title: 'Show or hide the library panel', defaultChord: 'Ctrl+\\', run: () => setSidebarOpen((open) => !open) },
+      { id: 'close-tab', title: 'Close the current tab', defaultChord: 'Ctrl+W', run: () => getDockApi()?.activePanel?.api.close() },
+      { id: 'split-right', title: 'Move the current tab to a pane on the right', defaultChord: 'Ctrl+Alt+ArrowRight', run: () => splitActive('right') },
+      { id: 'split-down', title: 'Move the current tab to a pane below', defaultChord: 'Ctrl+Alt+ArrowDown', run: () => splitActive('below') },
+      { id: 'toggle-theme', title: 'Switch between the black and white theme', defaultChord: 'Ctrl+Shift+D', run: () => updateSettings((current) => ({ ...current, theme: current.theme === 'black' ? 'white' : 'black' })) },
+      { id: 'settings', title: 'Open settings', defaultChord: 'Ctrl+,', run: () => openSettings() }
+    ])
+    window.addEventListener('keydown', handleGlobalKey, true)
+    return () => window.removeEventListener('keydown', handleGlobalKey, true)
+  }, [openSettings])
+
+  // ───────────────────────── Library-wide search ─────────────────────────
+  useEffect(() => {
+    const text = query.trim()
+    if (text.length < 2) {
+      setResults(null)
+      setSearching(false)
+      return
+    }
+    let cancelled = false
+    setSearching(true)
+    const timer = setTimeout(() => {
+      window.athar.api
+        .search(text)
+        .then((found) => {
+          if (!cancelled) setResults(found)
+        })
+        .catch((error) => !cancelled && reportError(error, 'Search failed'))
+        .finally(() => !cancelled && setSearching(false))
+    }, 220)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query])
+
+  // ───────────────────────── Sidebar resizing ─────────────────────────
+  const [dragging, setDragging] = useState(false)
+  const startResize = (event: React.PointerEvent): void => {
+    event.preventDefault()
+    setDragging(true)
+    const onMove = (move: PointerEvent): void => updateSettings({ sidebarWidth: Math.max(200, Math.min(520, move.clientX)) })
+    const onUp = (): void => {
+      setDragging(false)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+
+  if (!ready || !workspace || !libraryLoaded) {
+    return (
+      <div className="app">
+        <div className="titlebar">
+          <span className="brand">
+            <Logo size={22} /> Athar
+          </span>
+        </div>
+        <div className="empty-state">
+          <Logo size={64} />
+          <div className="spinner" />
+        </div>
+        <ToastHost />
+      </div>
+    )
+  }
+
+  const honorificMenu: MenuEntry[] = [
+    { heading: 'Insert at the cursor' },
+    ...settings.honorifics.map((entry) => ({ label: `${entry.arabic}  —  ${entry.transliteration}`, shortcut: entry.shortcut || undefined, onSelect: () => void insertHonorific(entry) })),
+    { separator: true },
+    { label: 'Manage honorifics…', onSelect: () => openSettings('honorifics') }
+  ]
+
+  return (
+    <div className="app">
+      <div className="titlebar">
+        <button className={`icon-btn ${sidebarOpen ? 'active' : ''}`} title="Show or hide the library (Ctrl+\)" onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <PanelLeft size={16} />
+        </button>
+        <span className="brand">
+          <Logo size={22} /> Athar
+        </span>
+        <div className="search-box">
+          <Search size={14} />
+          <input
+            ref={searchInput}
+            dir="auto"
+            placeholder="Search folders, notes and books  (Ctrl+Shift+F)"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              if (event.target.value.trim().length >= 2) setSidebarOpen(true)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setQuery('')
+                ;(event.target as HTMLInputElement).blur()
+              }
+            }}
+          />
+          {query && (
+            <button className="icon-btn clear" title="Clear search (Esc)" onClick={() => setQuery('')}>
+              <X size={13} />
+            </button>
+          )}
+        </div>
+        {/* Keeping focus where it is lets the honorific go into whichever field the cursor is in. */}
+        <span className="no-drag" onMouseDown={(event) => event.preventDefault()}>
+          <Dropdown
+            align="end"
+            trigger={({ onClick }) => (
+              <button className="icon-btn" title="Insert an honorific at the cursor — works in notes and in any text field" onClick={onClick}>
+                <span className="arabic" style={{ fontSize: 16, lineHeight: 1 }}>
+                  ﷺ
+                </span>
+                <ChevronDown size={11} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div onMouseDown={(event) => event.preventDefault()}>
+                <MenuList items={honorificMenu} onDone={close} />
+              </div>
+            )}
+          </Dropdown>
+        </span>
+        <button className="icon-btn" title="Settings (Ctrl+,)" onClick={() => openSettings()}>
+          <Settings size={16} />
+        </button>
+      </div>
+
+      <div className="app-body">
+        {sidebarOpen && (
+          <>
+            <aside className="sidebar" style={{ width: settings.sidebarWidth }}>
+              <Sidebar searchQuery={query} results={results} searching={searching} />
+            </aside>
+            <div className={`sidebar-resizer ${dragging ? 'dragging' : ''}`} onPointerDown={startResize} />
+          </>
+        )}
+        <Workspace initialLayout={workspace.layout} />
+      </div>
+
+      {welcome && (
+        <Welcome
+          onDone={() => {
+            setWelcome(false)
+            if (!settings.onboardingDone) {
+              updateSettings({ onboardingDone: true })
+              toast('Welcome to Athar. Create a folder or a note to begin.', 'success')
+            }
+          }}
+        />
+      )}
+      <DialogHost />
+      <ContextMenuHost />
+      <ToastHost />
+    </div>
+  )
+}
