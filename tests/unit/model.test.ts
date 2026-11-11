@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest'
+import { METHODOLOGY_STATEMENT, defaultFormat, defaultHonorifics, defaultPage, defaultSettings, pagePixels, withDefaults } from '@shared/defaults'
+import { builtinTemplates } from '@shared/templates'
+import { hadithReference, quranReference, scholarReference, SURAHS, toArabicDigits } from '@/features/islamic/data'
+import { toMarkdown } from '@/features/export/markdown'
+
+describe('defaults', () => {
+  it('keeps the methodology statement word for word', () => {
+    expect(METHODOLOGY_STATEMENT).toBe("Our Islamic methodology is to follow the Qur'an and Sunnah upon the understanding of the Salaf.")
+  })
+
+  it('includes the four required honorifics', () => {
+    const arabic = defaultHonorifics().map((entry) => entry.arabic)
+    for (const phrase of ['رحمه الله', 'حفظه الله', 'صلى الله عليه وسلم', 'عليه السلام']) expect(arabic).toContain(phrase)
+  })
+
+  it('computes page sizes in CSS pixels and applies orientation', () => {
+    const a4 = pagePixels(defaultPage())
+    expect(Math.round(a4.width)).toBe(794)
+    expect(Math.round(a4.height)).toBe(1123)
+    const landscape = pagePixels({ ...defaultPage(), orientation: 'landscape' })
+    expect(Math.round(landscape.width)).toBe(1123)
+  })
+
+  it('fills in settings that are missing from an older file', () => {
+    const partial = { theme: 'white', backup: { auto: 'daily' } }
+    const merged = withDefaults(partial, defaultSettings())
+    expect(merged.theme).toBe('white')
+    expect(merged.backup.auto).toBe('daily')
+    expect(merged.backup.keep).toBe(defaultSettings().backup.keep)
+    expect(merged.honorifics.length).toBeGreaterThan(3)
+    expect(merged.defaultFormat.typography.enFont).toBe('Poppins')
+  })
+})
+
+describe('templates', () => {
+  it('provides built-in templates that cannot be confused with custom ones', () => {
+    const templates = builtinTemplates(defaultPage(), defaultFormat())
+    expect(templates.length).toBeGreaterThanOrEqual(5)
+    expect(templates.every((template) => template.builtin && template.id.startsWith('builtin-'))).toBe(true)
+  })
+})
+
+describe('Islamic references', () => {
+  it('lists all 114 sūrahs', () => {
+    expect(SURAHS).toHaveLength(114)
+    expect(SURAHS[24]).toBe('al-Furqān')
+  })
+
+  it('formats Qur’an references in each style', () => {
+    const base = { surah: 25, ayahFrom: 30, translator: 'The Noble Qur’an, al-Hilālī and Khān' }
+    expect(quranReference({ ...base, refStyle: 'numeric' })).toBe('(25:30; T: The Noble Qur’an, al-Hilālī and Khān)')
+    expect(quranReference({ surah: 96, ayahFrom: 3, ayahTo: 5, refStyle: 'named' })).toBe('(Sūrah al-ʿAlaq 96:3–5)')
+    expect(quranReference({ surah: 2, ayahFrom: 255, refStyle: 'bracket' })).toBe('[al-Baqarah: 255]')
+  })
+
+  it('formats ḥadīth and scholar references', () => {
+    expect(hadithReference({ collection: 'Ṣaḥīḥ Muslim', number: '35' })).toBe('(Ṣaḥīḥ Muslim 35)')
+    expect(hadithReference({ collection: 'Sunan Ibn Mājah', number: '1079', grade: 'Ṣaḥīḥ' })).toBe('(Sunan Ibn Mājah 1079; Ṣaḥīḥ)')
+    const reference = scholarReference({ scholar: 'Shaykh Ibn Bāz', honorific: 'رحمه الله', source: 'Majmūʿ al-Fatāwā 1/23' })
+    expect(reference.map((node) => node.text).join('')).toBe('— Shaykh Ibn Bāz رحمه الله, Majmūʿ al-Fatāwā 1/23')
+    expect(reference[2].marks).toEqual([{ type: 'honorific' }])
+  })
+
+  it('writes āyah numbers in Arabic-Indic digits', () => {
+    expect(toArabicDigits(30)).toBe('٣٠')
+    expect(toArabicDigits('65')).toBe('٦٥')
+  })
+})
+
+describe('Markdown export', () => {
+  it('converts headings, marks, lists, footnotes and quotation blocks', () => {
+    const doc = {
+      type: 'doc',
+      content: [
+        { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Introduction' }] },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Bold', marks: [{ type: 'bold' }] },
+            { type: 'text', text: ' and ' },
+            { type: 'text', text: 'a link', marks: [{ type: 'link', attrs: { href: 'https://example.org' } }] },
+            { type: 'footnote', attrs: { id: 'a' }, content: [{ type: 'text', text: 'A source' }] }
+          ]
+        },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                { type: 'paragraph', content: [{ type: 'text', text: 'Outer' }] },
+                { type: 'orderedList', content: [{ type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Inner' }] }] }] }
+              ]
+            }
+          ]
+        },
+        {
+          type: 'islamicBlock',
+          attrs: { kind: 'quran' },
+          content: [
+            { type: 'ibArabic', content: [{ type: 'text', text: 'ٱقْرَأْ' }] },
+            { type: 'ibTranslation', content: [{ type: 'text', text: 'Read!' }] },
+            { type: 'ibRef', content: [{ type: 'text', text: '(96:1)' }] }
+          ]
+        }
+      ]
+    }
+    const markdown = toMarkdown(doc)
+    expect(markdown).toContain('## Introduction')
+    expect(markdown).toContain('**Bold** and [a link](https://example.org)[^1]')
+    expect(markdown).toContain('- Outer\n    1. Inner')
+    expect(markdown).toContain('> ٱقْرَأْ\n>\n> Read!\n>\n> (96:1)')
+    expect(markdown).toContain('[^1]: A source')
+  })
+})

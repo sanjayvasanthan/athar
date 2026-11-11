@@ -61,9 +61,10 @@ export async function stubOpenDialog(app, filePaths) {
 /** Every visible line of text must sit inside the printable area of some page. */
 export async function textOutsidePages(page) {
   return page.evaluate(() => {
-    const stack = document.querySelector('.page-stack')
-    const root = document.querySelector('.note-content')
-    const sheets = [...document.querySelectorAll('.page-sheet')].map((sheet) => sheet.getBoundingClientRect())
+    // Use the note that is currently visible (other tabs may hold hidden editors).
+    const root = [...document.querySelectorAll('.note-content')].find((element) => element.checkVisibility({ visibilityProperty: true }))
+    const stack = root.closest('.page-stack')
+    const sheets = [...stack.querySelectorAll('.page-sheet')].map((sheet) => sheet.getBoundingClientRect())
     const style = getComputedStyle(stack)
     const scale = stack.getBoundingClientRect().width / stack.offsetWidth
     const top = parseFloat(style.getPropertyValue('--pg-mt')) * scale
