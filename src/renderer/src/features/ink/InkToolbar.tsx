@@ -1,0 +1,95 @@
+import { ArrowUpRight, Circle, Eraser, Hand, Highlighter, Minus, MousePointer2, PenLine, Pencil, Redo2, Square, Trash2, Type, Undo2 } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ColorGrid, Dropdown } from '../../components/ui'
+import type { ActiveTool, InkController } from './controller'
+
+const INK_COLORS = [
+  '#1a1a1a', '#4a4a4a', '#8a8a8a', '#ffffff', '#cc0000', '#e06666', '#e69138', '#f1c232',
+  '#38761d', '#6aa84f', '#134f5c', '#1155cc', '#3c78d8', '#5bb8f5', '#674ea7', '#a64d79',
+  '#ffe14d', '#b6f08a', '#8fe3ff', '#ffb3d1', '#ffc48a', '#d7b8ff', '#990000', '#274e13'
+]
+
+const TOOLS: { tool: ActiveTool; label: string; icon: ReactNode }[] = [
+  { tool: 'select', label: 'Select, move and resize', icon: <MousePointer2 size={16} /> },
+  { tool: 'pen', label: 'Pen', icon: <PenLine size={16} /> },
+  { tool: 'pencil', label: 'Pencil', icon: <Pencil size={16} /> },
+  { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter size={16} /> },
+  { tool: 'eraser', label: 'Eraser', icon: <Eraser size={16} /> },
+  { tool: 'line', label: 'Line (hold Shift to snap)', icon: <Minus size={16} /> },
+  { tool: 'arrow', label: 'Arrow (hold Shift to snap)', icon: <ArrowUpRight size={16} /> },
+  { tool: 'rect', label: 'Rectangle (hold Shift for a square)', icon: <Square size={16} /> },
+  { tool: 'ellipse', label: 'Ellipse (hold Shift for a circle)', icon: <Circle size={16} /> }
+]
+
+interface InkToolbarProps {
+  ctl: InkController
+  /** Offer the text-box tool (PDF annotation). */
+  withText?: boolean
+}
+
+/** Tool, colour, thickness and opacity controls shared by notes and the PDF reader. */
+export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
+  const tools = withText ? [...TOOLS, { tool: 'text' as const, label: 'Text note', icon: <Type size={16} /> }] : TOOLS
+  const { tool, style } = ctl
+  const showsColor = tool !== 'eraser' && tool !== 'select'
+  const widthRange = tool === 'highlighter' ? [6, 40] : tool === 'eraser' ? [6, 60] : tool === 'text' ? [9, 36] : [0.5, 12]
+  const hasOpacity = tool === 'pen' || tool === 'pencil' || tool === 'highlighter' || tool === 'rect' || tool === 'ellipse' || tool === 'line' || tool === 'arrow'
+
+  return (
+    <>
+      {tools.map((entry) => (
+        <button key={entry.tool} className={`icon-btn ${tool === entry.tool ? 'active' : ''}`} title={entry.label} onClick={() => ctl.setTool(entry.tool)}>
+          {entry.icon}
+        </button>
+      ))}
+      <span className="tb-sep" />
+      {showsColor && (
+        <Dropdown
+          trigger={({ onClick }) => (
+            <button className="icon-btn" title="Colour" onClick={onClick}>
+              <span className="ink-color-dot" style={{ background: style.color }} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <ColorGrid
+              colors={INK_COLORS}
+              value={style.color}
+              onPick={(color) => {
+                if (color) ctl.setStyle({ color })
+                close()
+              }}
+            />
+          )}
+        </Dropdown>
+      )}
+      {tool !== 'select' && (
+        <label className="tb-slider" title={tool === 'text' ? 'Text size' : tool === 'eraser' ? 'Eraser size' : 'Thickness'}>
+          <span className="hint">{tool === 'text' ? 'Size' : 'Width'}</span>
+          <input type="range" min={widthRange[0]} max={widthRange[1]} step={tool === 'pen' || tool === 'pencil' ? 0.1 : 0.5} value={style.width} onChange={(event) => ctl.setStyle({ width: Number(event.target.value) })} />
+          <span className="tb-value">{style.width.toFixed(style.width < 10 ? 1 : 0)}</span>
+        </label>
+      )}
+      {hasOpacity && (
+        <label className="tb-slider" title="Opacity">
+          <span className="hint">Opacity</span>
+          <input type="range" min={0.1} max={1} step={0.05} value={style.opacity} onChange={(event) => ctl.setStyle({ opacity: Number(event.target.value) })} />
+          <span className="tb-value">{Math.round(style.opacity * 100)}%</span>
+        </label>
+      )}
+      <span className="tb-sep" />
+      <button className="icon-btn" title="Undo drawing (Ctrl+Z)" disabled={!ctl.canUndo} onClick={ctl.undo}>
+        <Undo2 size={16} />
+      </button>
+      <button className="icon-btn" title="Redo drawing (Ctrl+Y)" disabled={!ctl.canRedo} onClick={ctl.redo}>
+        <Redo2 size={16} />
+      </button>
+      <button className="icon-btn" title="Delete selection (Delete)" disabled={!ctl.selection} onClick={ctl.deleteSelection}>
+        <Trash2 size={16} />
+      </button>
+      <button className={`icon-btn ${ctl.fingerDraws ? 'active' : ''}`} title={ctl.fingerDraws ? 'Touch draws — click so that touch scrolls instead (stylus still draws)' : 'Touch scrolls — click so that touch draws'} onClick={() => ctl.setFingerDraws(!ctl.fingerDraws)}>
+        <Hand size={16} />
+      </button>
+    </>
+  )
+}
