@@ -70,13 +70,18 @@ body,
   margin: 0;
 }
 
+/* The window itself never scrolls; only panes do. (clip also blocks scripted scrolling, e.g. scrollIntoView.) */
+html,
+body {
+  overflow: clip;
+}
+
 body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: 13px;
   line-height: 1.45;
-  overflow: hidden;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }

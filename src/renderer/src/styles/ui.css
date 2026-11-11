@@ -367,8 +367,9 @@ input[type='radio'] {
   display: flex;
   align-items: center;
   gap: 10px;
-  max-width: 460px;
+  max-width: 520px;
   padding: 10px 14px;
+  overflow-wrap: anywhere;
   border-radius: var(--radius);
   background: var(--surface-3);
   border: 1px solid var(--border-strong);
@@ -377,6 +378,9 @@ input[type='radio'] {
 }
 .toast.error {
   border-color: var(--danger);
+}
+.toast svg {
+  flex: none;
 }
 .toast.success svg {
   color: var(--success);
@@ -391,9 +395,17 @@ input[type='radio'] {
   cursor: pointer;
   font-weight: 600;
   padding: 0 2px;
+  white-space: nowrap;
+  flex: none;
 }
 
 /* ───────── Misc ───────── */
+.honorific-glyph {
+  font-family: 'Athar Amiri 100', 'Athar Noto Naskh Arabic 100', sans-serif;
+  font-size: 21px;
+  line-height: 1;
+  color: var(--accent);
+}
 .color-grid {
   display: grid;
   grid-template-columns: repeat(8, 22px);

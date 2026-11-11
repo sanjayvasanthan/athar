@@ -440,9 +440,7 @@ export function Toolbar({ editor, ink, drawMode, setDrawMode, saveState, onOpenS
             <Dropdown
               trigger={({ onClick }) => (
                 <button className="icon-btn" title="All honorifics" onClick={onClick}>
-                  <span className="arabic" style={{ fontSize: 15 }}>
-                    ﷺ
-                  </span>
+                  <span className="honorific-glyph">ﷺ</span>
                   <ChevronDown size={11} />
                 </button>
               )}

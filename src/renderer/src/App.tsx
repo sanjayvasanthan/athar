@@ -6,6 +6,7 @@ import { ContextMenuHost, DialogHost, Dropdown, MenuList, ToastHost } from './co
 import { insertHonorific } from './features/islamic/honorifics'
 import { Sidebar, importAndOpen, newNoteAndOpen, openTemplates } from './features/library/Sidebar'
 import { Welcome } from './features/onboarding/Welcome'
+import { indexUnindexedPdfs } from './features/pdf/indexer'
 import { SettingsDialog, type SettingsSection } from './features/settings/SettingsDialog'
 import { handleGlobalKey, setAppCommands } from './features/shortcuts'
 import { Workspace, saveWorkspaceNow } from './features/workspace/Workspace'
@@ -35,6 +36,8 @@ export function App(): ReactNode {
         setWorkspace(loadedWorkspace)
         setWelcome(!loadedSettings.onboardingDone)
         setReady(true)
+        // Catch up on any imported books that were never opened, so search covers them too.
+        setTimeout(indexUnindexedPdfs, 4000)
       } catch (error) {
         reportError(error, 'Athar could not start')
       }
@@ -202,9 +205,7 @@ export function App(): ReactNode {
             align="end"
             trigger={({ onClick }) => (
               <button className="icon-btn" title="Insert an honorific at the cursor — works in notes and in any text field" onClick={onClick}>
-                <span className="arabic" style={{ fontSize: 16, lineHeight: 1 }}>
-                  ﷺ
-                </span>
+                <span className="honorific-glyph">ﷺ</span>
                 <ChevronDown size={11} />
               </button>
             )}

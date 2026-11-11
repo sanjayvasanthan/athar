@@ -9,7 +9,11 @@ import { createMainWindow, getMainWindow } from './windows'
 
 app.setName('Athar')
 // Development and automated tests can point Athar at a throw-away data folder.
-if (process.env['ATHAR_DATA_DIR']) app.setPath('userData', process.env['ATHAR_DATA_DIR'])
+if (process.env['ATHAR_DATA_DIR']) {
+  app.setPath('userData', process.env['ATHAR_DATA_DIR'])
+  // Keep default backups inside the sandbox too, away from the real Documents folder.
+  app.setPath('documents', join(process.env['ATHAR_DATA_DIR'], 'Documents'))
+}
 if (process.platform === 'win32') app.setAppUserModelId('com.athar.app')
 
 registerPdfScheme()

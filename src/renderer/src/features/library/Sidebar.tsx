@@ -45,6 +45,7 @@ import { updateSettings, useSettings } from '../../state/settings'
 import { openContextMenu, openDialog, reportError, type MenuEntry } from '../../state/ui'
 import { closeItemPanels, openItem } from '../../state/workspace'
 import { copyLink } from '../links/links'
+import { queuePdfIndexing } from '../pdf/indexer'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { TemplatesDialog } from '../templates/TemplatesDialog'
 
@@ -73,6 +74,8 @@ export async function newNoteAndOpen(parentId: string | null, templateId: string
 export async function importAndOpen(parentId: string | null, paths: string[] | null = null): Promise<void> {
   const imported = await importPdfs(parentId, paths)
   if (imported.length === 1) openItem(imported[0].id)
+  // Books that are not opened straight away are indexed for search in the background.
+  else queuePdfIndexing(imported.map((item) => item.id))
 }
 
 export function openTemplates(parentId: string | null = targetFolderId()): void {

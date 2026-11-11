@@ -166,6 +166,20 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
     if (focusable instanceof HTMLInputElement) focusable.select()
     return () => previous?.focus?.()
   }, [])
+  // Escape closes the top-most dialog even when keyboard focus has wandered outside it.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      const backdrops = document.querySelectorAll('.dialog-backdrop')
+      if (backdrops[backdrops.length - 1] !== ref.current?.parentElement) return
+      if (document.querySelector('.popover')) return
+      onCloseRef.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div
       className="dialog-backdrop"
