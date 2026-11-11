@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Athar">
+  <defs>
+    <linearGradient id="athar-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ed4ff"/>
+      <stop offset="1" stop-color="#48a8f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#athar-tile)"/>
+  <!-- A pointed arch that reads as the letter A -->
+  <path d="M146 396V268c0-70 62-104 110-170 48 66 110 100 110 170v128" fill="none" stroke="#ffffff" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- An open book as the crossbar -->
+  <path d="M160 338q50-40 96-4q46-36 96 4" fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
