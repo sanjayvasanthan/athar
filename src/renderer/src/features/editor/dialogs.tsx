@@ -1,0 +1,450 @@
+import type { ComponentKind, NoteFormat, PageSetup } from '@shared/types'
+import { normalize } from '@shared/text'
+import { BookOpen, FileText } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Dialog } from '../../components/ui'
+import { folderPath, isLive, useLibrary } from '../../state/library'
+import { updateSettings, useSettings } from '../../state/settings'
+import { toast } from '../../state/ui'
+import {
+  HADITH_COLLECTIONS,
+  HADITH_GRADES,
+  SURAHS,
+  hadithReference,
+  quranReference,
+  scholarReference,
+  toArabicDigits,
+  type HadithMeta,
+  type QuranMeta,
+  type QuranRefStyle,
+  type ScholarMeta
+} from '../islamic/data'
+import { buildLink, parseLink, pendingLink } from '../links/links'
+import type { IslamicBlockContent } from './extensions/islamic'
+import { ComponentFields, FootnoteFields, HeadingFields, PageFields, TypographyFields } from './FormatFields'
+
+const remember = (key: string, fallback: string): string => {
+  try {
+    return localStorage.getItem(key) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+const store = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Preference only.
+  }
+}
+
+// ───────────────────────── Qur'an / ḥadīth / scholar details ─────────────────────────
+
+const TITLES: Record<ComponentKind, string> = { quran: 'Qur’an quotation', hadith: 'Ḥadīth quotation', scholar: 'Scholar quotation' }
+
+interface IslamicDialogProps {
+  kind: ComponentKind
+  /** Present when editing an existing block. */
+  existing?: { arabic: string; translation: string; meta: Record<string, unknown> }
+  onSubmit: (content: IslamicBlockContent) => void
+  onClose: () => void
+}
+
+export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: IslamicDialogProps): ReactNode {
+  const honorifics = useSettings((state) => state.settings.honorifics)
+  const meta = existing?.meta ?? {}
+  const [arabic, setArabic] = useState(existing?.arabic ?? '')
+  const [translation, setTranslation] = useState(existing?.translation ?? '')
+
+  // Qur'an
+  const [surah, setSurah] = useState(Number(meta.surah) || 1)
+  const [ayahFrom, setAyahFrom] = useState(String(meta.ayahFrom ?? ''))
+  const [ayahTo, setAyahTo] = useState(String(meta.ayahTo ?? ''))
+  const [translator, setTranslator] = useState(String(meta.translator ?? remember('athar.quran.translator', '')))
+  const [refStyle, setRefStyle] = useState<QuranRefStyle>((meta.refStyle as QuranRefStyle) ?? (remember('athar.quran.refStyle', 'numeric') as QuranRefStyle))
+  const [appendNumber, setAppendNumber] = useState(!existing && remember('athar.quran.appendNumber', '1') === '1')
+  // Ḥadīth
+  const [collection, setCollection] = useState(String(meta.collection ?? ''))
+  const [number, setNumber] = useState(String(meta.number ?? ''))
+  const [grade, setGrade] = useState(String(meta.grade ?? ''))
+  // Scholar
+  const [scholar, setScholar] = useState(String(meta.scholar ?? ''))
+  const [honorific, setHonorific] = useState(String(meta.honorific ?? ''))
+  const [source, setSource] = useState(String(meta.source ?? ''))
+
+  const submit = (): void => {
+    const content: IslamicBlockContent = {}
+    let arabicText = arabic.trim()
+    if (kind === 'quran') {
+      const from = Number(ayahFrom)
+      const quranMeta: QuranMeta = { surah, ayahFrom: from, ayahTo: Number(ayahTo) || undefined, translator: translator.trim(), refStyle }
+      if (appendNumber && from > 0 && arabicText && !/[٠-٩]\s*$/.test(arabicText)) arabicText += ` ${toArabicDigits(Number(ayahTo) > from ? Number(ayahTo) : from)}`
+      content.meta = { ...quranMeta }
+      if (from > 0) content.reference = [{ type: 'text', text: quranReference(quranMeta) }]
+      store('athar.quran.translator', translator.trim())
+      store('athar.quran.refStyle', refStyle)
+      store('athar.quran.appendNumber', appendNumber ? '1' : '0')
+    } else if (kind === 'hadith') {
+      const hadithMeta: HadithMeta = { collection: collection.trim(), number: number.trim(), grade: grade.trim() }
+      content.meta = { ...hadithMeta }
+      if (hadithMeta.collection) content.reference = [{ type: 'text', text: hadithReference(hadithMeta) }]
+    } else {
+      const scholarMeta: ScholarMeta = { scholar: scholar.trim(), honorific, source: source.trim() }
+      content.meta = { ...scholarMeta }
+      if (scholarMeta.scholar) content.reference = scholarReference(scholarMeta)
+    }
+    // When editing, leave parts whose text was not changed untouched so their formatting survives.
+    if (!existing || arabicText !== existing.arabic) content.arabic = arabicText
+    if (!existing || translation.trim() !== existing.translation) content.translation = translation.trim()
+    onSubmit(content)
+    onClose()
+  }
+
+  return (
+    <Dialog
+      title={existing ? `Edit ${TITLES[kind].toLowerCase()}` : TITLES[kind]}
+      size="wide"
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <>
+          {!existing && (
+            <button
+              className="btn ghost left"
+              onClick={() => {
+                onSubmit({})
+                onClose()
+              }}
+            >
+              Insert empty block
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" onClick={submit}>
+            {existing ? 'Update' : 'Insert'}
+          </button>
+        </>
+      }
+    >
+      {kind === 'quran' && (
+        <div className="field-row" style={{ flexWrap: 'wrap' }}>
+          <div className="grow">
+            <label className="form-label">Sūrah</label>
+            <select className="field" style={{ width: '100%' }} value={surah} onChange={(event) => setSurah(Number(event.target.value))}>
+              {SURAHS.map((name, index) => (
+                <option key={name} value={index + 1}>
+                  {index + 1}. {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="form-label">Āyah</label>
+            <input className="field" style={{ width: 80 }} inputMode="numeric" placeholder="e.g. 30" value={ayahFrom} onChange={(event) => setAyahFrom(event.target.value.replace(/\D/g, ''))} />
+          </div>
+          <div>
+            <label className="form-label">to (optional)</label>
+            <input className="field" style={{ width: 80 }} inputMode="numeric" value={ayahTo} onChange={(event) => setAyahTo(event.target.value.replace(/\D/g, ''))} />
+          </div>
+        </div>
+      )}
+      {kind === 'scholar' && (
+        <div className="field-row">
+          <div className="grow">
+            <label className="form-label">Scholar</label>
+            <input className="field" style={{ width: '100%' }} dir="auto" placeholder="e.g. Shaykh Ibn Bāz" value={scholar} onChange={(event) => setScholar(event.target.value)} />
+          </div>
+          <div>
+            <label className="form-label">Honorific</label>
+            <select className="field arabic" style={{ width: 190 }} value={honorific} onChange={(event) => setHonorific(event.target.value)}>
+              <option value="">None</option>
+              {honorifics.map((entry) => (
+                <option key={entry.id} value={entry.arabic}>
+                  {entry.arabic}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <label className="form-label">Arabic text</label>
+      <textarea className="field arabic" dir="rtl" lang="ar" rows={3} style={{ width: '100%', fontSize: 19, lineHeight: 1.9 }} value={arabic} onChange={(event) => setArabic(event.target.value)} />
+      {kind === 'quran' && !existing && (
+        <label className="row hint" style={{ margin: '4px 0 0' }}>
+          <input type="checkbox" checked={appendNumber} onChange={(event) => setAppendNumber(event.target.checked)} /> Add the āyah number after the verse ({toArabicDigits(Number(ayahFrom) || 30)})
+        </label>
+      )}
+
+      <label className="form-label" style={{ marginTop: 12 }}>
+        Translation
+      </label>
+      <textarea className="field" dir="auto" rows={3} style={{ width: '100%' }} value={translation} onChange={(event) => setTranslation(event.target.value)} />
+
+      {kind === 'quran' && (
+        <div className="field-row" style={{ marginTop: 12 }}>
+          <div className="grow">
+            <label className="form-label">Translation used (optional)</label>
+            <input className="field" style={{ width: '100%' }} placeholder="e.g. The Noble Qur’an, al-Hilālī and Khān" value={translator} onChange={(event) => setTranslator(event.target.value)} />
+          </div>
+          <div>
+            <label className="form-label">Reference style</label>
+            <select className="field" value={refStyle} onChange={(event) => setRefStyle(event.target.value as QuranRefStyle)}>
+              <option value="numeric">(25:30)</option>
+              <option value="named">(Sūrah al-Furqān 25:30)</option>
+              <option value="bracket">[al-Furqān: 30]</option>
+            </select>
+          </div>
+        </div>
+      )}
+      {kind === 'hadith' && (
+        <div className="field-row" style={{ marginTop: 12 }}>
+          <div className="grow">
+            <label className="form-label">Collection or source</label>
+            <input className="field" style={{ width: '100%' }} list="athar-hadith-collections" placeholder="e.g. Ṣaḥīḥ Muslim" value={collection} onChange={(event) => setCollection(event.target.value)} />
+            <datalist id="athar-hadith-collections">
+              {HADITH_COLLECTIONS.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+          <div>
+            <label className="form-label">Ḥadīth number</label>
+            <input className="field" style={{ width: 110 }} placeholder="e.g. 35" value={number} onChange={(event) => setNumber(event.target.value)} />
+          </div>
+          <div>
+            <label className="form-label">Grading (optional)</label>
+            <input className="field" style={{ width: 130 }} list="athar-hadith-grades" value={grade} onChange={(event) => setGrade(event.target.value)} />
+            <datalist id="athar-hadith-grades">
+              {HADITH_GRADES.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+        </div>
+      )}
+      {kind === 'scholar' && (
+        <>
+          <label className="form-label" style={{ marginTop: 12 }}>
+            Source or reference (optional)
+          </label>
+          <input className="field" dir="auto" style={{ width: '100%' }} placeholder="e.g. Majmūʿ al-Fatāwā 1/23" value={source} onChange={(event) => setSource(event.target.value)} />
+        </>
+      )}
+      <p className="hint" style={{ marginBottom: 0 }}>
+        Every part stays editable in the note after inserting. Leave a field blank to fill it in later.
+      </p>
+    </Dialog>
+  )
+}
+
+// ───────────────────────── Links ─────────────────────────
+
+interface LinkDialogProps {
+  initialHref: string
+  /** Shown when there is no selected text to turn into a link. */
+  needsText: boolean
+  onSubmit: (href: string, text: string) => void
+  onRemove?: () => void
+  onClose: () => void
+}
+
+export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose }: LinkDialogProps): ReactNode {
+  const items = useLibrary((state) => state.items)
+  const byId = useLibrary((state) => state.byId)
+  const copied = pendingLink()
+  const initial = parseLink(initialHref) ?? (initialHref ? null : copied ? parseLink(copied.href) : null)
+  const [mode, setMode] = useState<'library' | 'web'>(initialHref && !initial ? 'web' : 'library')
+  const [query, setQuery] = useState('')
+  const [targetId, setTargetId] = useState(initial?.itemId ?? '')
+  const [page, setPage] = useState(initial?.page ? String(initial.page) : '')
+  const [url, setUrl] = useState(initial ? '' : initialHref)
+  const [text, setText] = useState(!initialHref && copied ? copied.label : '')
+  const quote = initial?.quote
+
+  const documents = useMemo(() => {
+    const needle = normalize(query)
+    return items
+      .filter((item) => item.kind !== 'folder' && isLive(item, byId) && (!needle || normalize(item.name).includes(needle)))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 80)
+  }, [items, byId, query])
+  const target = byId.get(targetId)
+
+  const submit = (): void => {
+    let href: string
+    if (mode === 'library') {
+      if (!target) {
+        toast('Choose a document to link to.')
+        return
+      }
+      href = buildLink({ itemId: target.id, page: target.kind === 'pdf' && Number(page) > 0 ? Number(page) : undefined, quote: targetId === initial?.itemId ? quote : undefined })
+    } else {
+      const trimmed = url.trim()
+      if (!trimmed) return
+      href = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
+    }
+    const label = text.trim() || (mode === 'library' && target ? target.name + (target.kind === 'pdf' && Number(page) > 0 ? `, p. ${page}` : '') : href)
+    onSubmit(href, label)
+    onClose()
+  }
+
+  return (
+    <Dialog
+      title={initialHref ? 'Edit link' : 'Insert link'}
+      size="wide"
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <>
+          {onRemove && (
+            <button
+              className="btn ghost left"
+              onClick={() => {
+                onRemove()
+                onClose()
+              }}
+            >
+              Remove link
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" onClick={submit}>
+            {initialHref ? 'Update' : 'Insert'}
+          </button>
+        </>
+      }
+    >
+      <div className="segmented" style={{ marginBottom: 12 }}>
+        <button className={mode === 'library' ? 'on' : ''} onClick={() => setMode('library')}>
+          A note or PDF in Athar
+        </button>
+        <button className={mode === 'web' ? 'on' : ''} onClick={() => setMode('web')}>
+          Web address
+        </button>
+      </div>
+      {mode === 'library' ? (
+        <>
+          <input className="field" style={{ width: '100%' }} dir="auto" placeholder="Search your notes and books…" value={query} onChange={(event) => setQuery(event.target.value)} data-autofocus />
+          <div className="link-list">
+            {documents.map((item) => (
+              <button key={item.id} className={`menu-item ${item.id === targetId ? 'focused' : ''}`} onClick={() => setTargetId(item.id)}>
+                {item.kind === 'pdf' ? <BookOpen size={15} /> : <FileText size={15} />}
+                <span className="truncate" dir="auto">
+                  {item.name}
+                </span>
+                <span className="shortcut truncate" style={{ maxWidth: 220 }}>
+                  {folderPath(item, byId).join(' › ')}
+                </span>
+              </button>
+            ))}
+            {documents.length === 0 && <div className="hint" style={{ padding: 12 }}>No documents match.</div>}
+          </div>
+          {target?.kind === 'pdf' && (
+            <div className="field-row" style={{ marginTop: 10 }}>
+              <label>Open at page (optional)</label>
+              <input className="field" style={{ width: 90, flex: 'none' }} inputMode="numeric" value={page} onChange={(event) => setPage(event.target.value.replace(/\D/g, ''))} />
+              {target.pageCount ? <span className="hint">of {target.pageCount}</span> : null}
+            </div>
+          )}
+          {quote && targetId === initial?.itemId && (
+            <p className="hint" dir="auto">
+              Links to the passage: “{quote.slice(0, 120)}
+              {quote.length > 120 ? '…' : ''}”
+            </p>
+          )}
+        </>
+      ) : (
+        <input className="field" style={{ width: '100%' }} placeholder="https://…" value={url} onChange={(event) => setUrl(event.target.value)} data-autofocus />
+      )}
+      {needsText && (
+        <>
+          <label className="form-label" style={{ marginTop: 12 }}>
+            Text to display
+          </label>
+          <input className="field" style={{ width: '100%' }} dir="auto" placeholder="Leave blank to use the document name" value={text} onChange={(event) => setText(event.target.value)} />
+        </>
+      )}
+    </Dialog>
+  )
+}
+
+// ───────────────────────── Document setup ─────────────────────────
+
+type SetupTab = 'page' | 'text' | 'headings' | 'quran' | 'hadith' | 'scholar' | 'footnotes'
+
+const SETUP_TABS: { id: SetupTab; label: string }[] = [
+  { id: 'page', label: 'Page' },
+  { id: 'text', label: 'Text' },
+  { id: 'headings', label: 'Headings' },
+  { id: 'quran', label: 'Qur’an' },
+  { id: 'hadith', label: 'Ḥadīth' },
+  { id: 'scholar', label: 'Scholar quotes' },
+  { id: 'footnotes', label: 'Footnotes & numbering' }
+]
+
+interface DocumentSetupProps {
+  page: PageSetup
+  format: NoteFormat
+  initialTab?: SetupTab
+  /** Applies immediately so the note updates behind the dialog. */
+  onChange: (page: PageSetup, format: NoteFormat) => void
+  onClose: () => void
+}
+
+export function DocumentSetupDialog({ page: initialPage, format: initialFormat, initialTab = 'page', onChange, onClose }: DocumentSetupProps): ReactNode {
+  const [tab, setTab] = useState<SetupTab>(initialTab)
+  const [page, setPage] = useState(initialPage)
+  const [format, setFormat] = useState(initialFormat)
+  const changePage = (next: PageSetup): void => {
+    setPage(next)
+    onChange(next, format)
+  }
+  const changeFormat = (next: NoteFormat): void => {
+    setFormat(next)
+    onChange(page, next)
+  }
+  return (
+    <Dialog
+      title="Document setup"
+      size="wide"
+      onClose={onClose}
+      footer={
+        <>
+          <button
+            className="btn ghost left"
+            title="New notes will start with this page setup and formatting"
+            onClick={() => {
+              updateSettings({ defaultPage: structuredClone(page), defaultFormat: structuredClone(format) })
+              toast('Saved as the default for new notes', 'success')
+            }}
+          >
+            Use as default for new notes
+          </button>
+          <button className="btn primary" onClick={onClose}>
+            Done
+          </button>
+        </>
+      }
+    >
+      <div className="tab-strip">
+        {SETUP_TABS.map((entry) => (
+          <button key={entry.id} className={tab === entry.id ? 'on' : ''} onClick={() => setTab(entry.id)}>
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      <div style={{ minHeight: 330 }}>
+        {tab === 'page' && <PageFields page={page} onChange={changePage} />}
+        {tab === 'text' && <TypographyFields format={format} onChange={changeFormat} />}
+        {tab === 'headings' && <HeadingFields format={format} onChange={changeFormat} />}
+        {(tab === 'quran' || tab === 'hadith' || tab === 'scholar') && <ComponentFields format={format} kind={tab} onChange={changeFormat} />}
+        {tab === 'footnotes' && <FootnoteFields format={format} onChange={changeFormat} />}
+      </div>
+    </Dialog>
+  )
+}
