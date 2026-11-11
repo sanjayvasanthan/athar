@@ -284,15 +284,16 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, container.w, container.h])
 
+  // Always read the newest layout, so a jump requested before the pane has been measured still lands correctly.
+  const layoutRef = useRef(layout)
+  layoutRef.current = layout
   const goToPage = useCallback(
     (number: number, smooth = false) => {
-      const element = scrollRef.current
-      if (!element) return
       const index = Math.max(0, Math.min(pageCount - 1, number - 1))
       anchor.current = { page: index, fraction: 0 }
-      element.scrollTo({ top: layout.tops[index] - 6, behavior: smooth ? 'smooth' : 'auto' })
+      scrollRef.current?.scrollTo({ top: layoutRef.current.tops[index] - 6, behavior: smooth ? 'smooth' : 'auto' })
     },
-    [layout.tops, pageCount]
+    [pageCount]
   )
 
   const onSize = useCallback((number: number, w: number, h: number) => {
