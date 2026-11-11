@@ -1,0 +1,276 @@
+/**
+ * Types shared by the main process, the preload bridge and the renderer.
+ * Everything that is persisted to disk is described here.
+ */
+
+// ───────────────────────── Library ─────────────────────────
+
+export type ItemKind = 'folder' | 'note' | 'pdf'
+
+export interface LibraryItem {
+  id: string
+  kind: ItemKind
+  name: string
+  /** null = top level of the library */
+  parentId: string | null
+  createdAt: number
+  updatedAt: number
+  pinned: boolean
+  /** Timestamp when moved to the trash, or null when live. */
+  deletedAt: number | null
+  /** PDF only */
+  pageCount?: number
+  sizeBytes?: number
+}
+
+export type SortKey = 'name' | 'createdAt' | 'updatedAt'
+export interface SortOrder {
+  key: SortKey
+  dir: 'asc' | 'desc'
+}
+
+// ───────────────────────── Page setup ─────────────────────────
+
+export type PageSizeName = 'A4' | 'Letter' | 'Custom'
+export type PageOrientation = 'portrait' | 'landscape'
+export type PageStyle = 'blank' | 'lined' | 'dotted' | 'grid'
+
+export interface PageSetup {
+  size: PageSizeName
+  /** Portrait dimensions in millimetres (orientation is applied on top). */
+  widthMm: number
+  heightMm: number
+  orientation: PageOrientation
+  margins: { top: number; right: number; bottom: number; left: number }
+  style: PageStyle
+}
+
+// ───────────────────────── Note formatting ─────────────────────────
+
+export interface Typography {
+  enFont: string
+  arFont: string
+  fontSizePt: number
+  /** Arabic glyph scale relative to the Latin size (1 = same size). */
+  arScale: number
+  lineHeight: number
+  paragraphSpacingPt: number
+  /** Honorific size relative to surrounding text. */
+  honorificScale: number
+}
+
+export interface HeadingStyle {
+  sizePt: number
+  bold: boolean
+  italic: boolean
+  underline: boolean
+  color: string
+  align: 'start' | 'center' | 'end'
+}
+
+export type ComponentKind = 'quran' | 'hadith' | 'scholar'
+export type ComponentFrame = 'plain' | 'bar' | 'box'
+
+export interface ComponentStyle {
+  /** Empty string = use the note's Arabic font. */
+  arabicFont: string
+  arabicSizePt: number
+  arabicColor: string
+  arabicAlign: 'start' | 'center' | 'justify'
+  translationColor: string
+  translationItalic: boolean
+  referenceColor: string
+  referenceItalic: boolean
+  /** Show the reference on the same line as the translation, as in running notes. */
+  referenceInline: boolean
+  frame: ComponentFrame
+  accentColor: string
+  background: string
+  spacingPt: number
+}
+
+export interface NoteFormat {
+  typography: Typography
+  /** Index 0 = Title, 1..3 = Heading 1..3 */
+  headings: [HeadingStyle, HeadingStyle, HeadingStyle, HeadingStyle]
+  components: Record<ComponentKind, ComponentStyle>
+  footnoteNumbering: 'page' | 'continuous'
+  footnoteSizePt: number
+  pageNumbers: 'none' | 'bottom-right' | 'bottom-center'
+}
+
+// ───────────────────────── Ink (handwriting / drawing) ─────────────────────────
+
+export type InkTool = 'pen' | 'pencil' | 'highlighter'
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'arrow'
+
+export interface InkStroke {
+  id: string
+  type: 'stroke'
+  tool: InkTool
+  color: string
+  width: number
+  opacity: number
+  /** [x, y, pressure] in page coordinates (CSS px at 100 % zoom). */
+  points: [number, number, number][]
+}
+
+export interface InkShape {
+  id: string
+  type: 'shape'
+  shape: ShapeKind
+  color: string
+  width: number
+  opacity: number
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+export interface InkText {
+  id: string
+  type: 'text'
+  x: number
+  y: number
+  w: number
+  /** Rendered height, measured after layout (used for selection and export). */
+  h: number
+  text: string
+  color: string
+  fontSize: number
+}
+
+/** Text markup made from a PDF text selection. */
+export interface InkMarkup {
+  id: string
+  type: 'markup'
+  markup: 'highlight' | 'underline' | 'strike'
+  color: string
+  rects: { x: number; y: number; w: number; h: number }[]
+  text: string
+}
+
+export type InkElement = InkStroke | InkShape | InkText | InkMarkup
+/** Elements keyed by zero-based page index. */
+export type InkPages = Record<number, InkElement[]>
+
+// ───────────────────────── Documents on disk ─────────────────────────
+
+export interface NoteDoc {
+  schemaVersion: number
+  id: string
+  /** ProseMirror JSON document. */
+  content: unknown
+  page: PageSetup
+  format: NoteFormat
+  ink: InkPages
+  updatedAt: number
+}
+
+export interface PdfBookmark {
+  id: string
+  page: number
+  title: string
+  createdAt: number
+}
+
+export interface PdfState {
+  schemaVersion: number
+  id: string
+  annotations: InkPages
+  bookmarks: PdfBookmark[]
+  lastPage: number
+  zoom: number
+  fitMode: 'width' | 'page' | 'custom'
+  updatedAt: number
+}
+
+export interface Template {
+  id: string
+  name: string
+  description: string
+  builtin: boolean
+  content: unknown
+  page: PageSetup
+  format: NoteFormat
+  updatedAt: number
+}
+
+// ───────────────────────── Settings ─────────────────────────
+
+export interface Honorific {
+  id: string
+  arabic: string
+  transliteration: string
+  /** Shown as a quick-access button in the editor toolbar. */
+  quick: boolean
+  /** Keyboard shortcut such as "Ctrl+Alt+1" (empty = none). */
+  shortcut: string
+}
+
+export type ThemeName = 'black' | 'white'
+
+export interface Settings {
+  schemaVersion: number
+  onboardingDone: boolean
+  theme: ThemeName
+  defaultPage: PageSetup
+  defaultFormat: NoteFormat
+  honorifics: Honorific[]
+  /** Command id → chord; overrides the built-in defaults. */
+  shortcuts: Record<string, string>
+  sort: SortOrder
+  sidebarWidth: number
+  backup: {
+    auto: 'off' | 'daily' | 'weekly'
+    keep: number
+    /** Empty string = default folder inside the Athar data directory. */
+    folder: string
+    lastBackupAt: number
+  }
+  spellcheck: boolean
+  autosaveDelayMs: number
+}
+
+export interface WorkspaceState {
+  /** Serialized dockview layout (opaque to the main process). */
+  layout: unknown | null
+  expandedFolders: string[]
+}
+
+// ───────────────────────── Search ─────────────────────────
+
+export interface SearchMatch {
+  snippet: string
+  /** Offsets of the matched text inside the snippet. */
+  start: number
+  end: number
+  /** 1-based page for PDFs. */
+  page?: number
+}
+
+export interface SearchResult {
+  item: LibraryItem
+  /** Folder names from the library root down to the item's parent. */
+  path: string[]
+  nameMatch: boolean
+  matches: SearchMatch[]
+  totalMatches: number
+}
+
+// ───────────────────────── Backup ─────────────────────────
+
+export interface BackupInfo {
+  file: string
+  name: string
+  createdAt: number
+  sizeBytes: number
+}
+
+export interface ExportResult {
+  ok: boolean
+  path?: string
+  canceled?: boolean
+  error?: string
+}
