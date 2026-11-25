@@ -1,5 +1,6 @@
-# Packaging configuration for the Windows installer.
-# Build with:  npm run dist   →   release/Athar-Setup-<version>.exe
+# Packaging configuration.
+#   Windows:  npm run dist       →  release/Athar-Setup-<version>.exe
+#   macOS:    npm run dist:mac   →  release/Athar-<version>-<arch>.dmg   (must run on a Mac; see .github/workflows)
 
 appId: com.athar.app
 productName: Athar
@@ -22,6 +23,8 @@ extraResources:
     to: pdfjs/standard_fonts
   - from: build/icon.ico
     to: icon.ico
+  - from: build/icon.png
+    to: icon.png
   # Licences of the bundled fonts and libraries.
   - from: build/licenses
     to: licenses
@@ -55,3 +58,29 @@ nsis:
   # User documents live in %APPDATA%\Athar and are never removed by the uninstaller.
   deleteAppDataOnUninstall: false
   include: build/installer.nsh
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.education
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+  artifactName: Athar-${version}-${arch}.${ext}
+  # Ad-hoc signature: Apple Silicon refuses to start an app with none. It is not an Apple Developer ID,
+  # so macOS asks for confirmation the first time (see README).
+  identity: "-"
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  darkModeSupport: true
+
+dmg:
+  title: Athar ${version}
+  contents:
+    - x: 140
+      y: 190
+    - x: 400
+      y: 190
+      type: link
+      path: /Applications

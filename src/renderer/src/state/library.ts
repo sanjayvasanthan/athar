@@ -1,7 +1,8 @@
-import type { LibraryItem, SortOrder } from '@shared/types'
+import type { CopyOptions, LibraryItem, SortOrder } from '@shared/types'
 import { create } from 'zustand'
 import { useSettings } from './settings'
 import { reportError, toast } from './ui'
+import { t } from '../i18n'
 
 interface LibraryState {
   items: LibraryItem[]
@@ -137,14 +138,14 @@ async function run<T>(context: string, job: () => Promise<T>): Promise<T | undef
 }
 
 export async function createFolder(parentId: string | null): Promise<void> {
-  const folder = await run('Could not create the folder', () => api().createFolder(parentId, 'New folder'))
+  const folder = await run(t('Could not create the folder'), () => api().createFolder(parentId, 'New folder'))
   if (!folder) return
   if (parentId) toggleExpanded(parentId, true)
   useLibrary.setState({ selectedId: folder.id, renamingId: folder.id })
 }
 
 export async function createNote(parentId: string | null, templateId: string | null = null, name = 'Untitled note'): Promise<LibraryItem | undefined> {
-  const note = await run('Could not create the note', () => api().createNote(parentId, name, templateId))
+  const note = await run(t('Could not create the note'), () => api().createNote(parentId, name, templateId))
   if (!note) return undefined
   if (parentId) toggleExpanded(parentId, true)
   useLibrary.setState({ selectedId: note.id })
@@ -152,52 +153,62 @@ export async function createNote(parentId: string | null, templateId: string | n
 }
 
 export async function importPdfs(parentId: string | null, paths: string[] | null = null): Promise<LibraryItem[]> {
-  const imported = (await run('Could not import the PDF', () => api().importPdfs(parentId, paths))) ?? []
+  const imported = (await run(t('Could not import the PDF'), () => api().importPdfs(parentId, paths))) ?? []
   if (imported.length) {
     if (parentId) toggleExpanded(parentId, true)
     useLibrary.setState({ selectedId: imported[0].id })
-    toast(imported.length === 1 ? `Imported “${imported[0].name}”` : `Imported ${imported.length} PDFs`, 'success')
+    toast(imported.length === 1 ? t('Imported “{name}”', { name: imported[0].name }) : t('Imported {count} PDFs', { count: imported.length }), 'success')
   }
   return imported
 }
 
 export async function renameItem(id: string, name: string): Promise<void> {
-  await run('Could not rename', () => api().renameItem(id, name))
+  await run(t('Could not rename'), () => api().renameItem(id, name))
 }
 
 export async function moveItems(ids: string[], parentId: string | null): Promise<void> {
-  await run('Could not move', () => api().moveItems(ids, parentId))
+  await run(t('Could not move'), () => api().moveItems(ids, parentId))
   if (parentId) toggleExpanded(parentId, true)
 }
 
 export async function setPinned(id: string, pinned: boolean): Promise<void> {
-  await run('Could not update the favourite', () => api().setPinned(id, pinned))
+  await run(t('Could not update the favourite'), () => api().setPinned(id, pinned))
 }
 
 export async function duplicateItem(id: string): Promise<void> {
-  const copy = await run('Could not duplicate', () => api().duplicateItem(id))
+  const copy = await run(t('Could not duplicate'), () => api().duplicateItem(id))
   if (copy) useLibrary.setState({ selectedId: copy.id })
+}
+
+export async function makeCopy(id: string, options: CopyOptions): Promise<LibraryItem | undefined> {
+  const copy = await run(t('Could not make a copy'), () => api().makeCopy(id, options))
+  if (copy) {
+    if (copy.parentId) toggleExpanded(copy.parentId, true)
+    useLibrary.setState({ selectedId: copy.id })
+    toast(t('Copied as “{name}”', { name: copy.name }), 'success')
+  }
+  return copy
 }
 
 export async function trashItems(ids: string[]): Promise<void> {
   const names = ids.map((id) => getItem(id)?.name).filter(Boolean)
-  await run('Could not delete', () => api().trashItems(ids))
-  toast(names.length === 1 ? `“${names[0]}” moved to Trash` : `${names.length} items moved to Trash`, 'info', {
-    label: 'Undo',
+  await run(t('Could not delete'), () => api().trashItems(ids))
+  toast(names.length === 1 ? t('“{name}” moved to Trash', { name: names[0] ?? '' }) : t('{count} items moved to Trash', { count: names.length }), 'info', {
+    label: t('Undo'),
     run: () => void restoreItems(ids)
   })
 }
 
 export async function restoreItems(ids: string[]): Promise<void> {
-  await run('Could not restore', () => api().restoreItems(ids))
+  await run(t('Could not restore'), () => api().restoreItems(ids))
 }
 
 export async function deletePermanently(ids: string[]): Promise<void> {
-  await run('Could not delete permanently', () => api().deletePermanently(ids))
+  await run(t('Could not delete permanently'), () => api().deletePermanently(ids))
 }
 
 export async function emptyTrash(): Promise<void> {
-  await run('Could not empty the Trash', () => api().emptyTrash())
+  await run(t('Could not empty the Trash'), () => api().emptyTrash())
 }
 
 export function currentSort(): SortOrder {

@@ -5,7 +5,7 @@
  *
  * Each script launches Athar with a throw-away data folder (test-output/),
  * drives the real interface and prints one line per check.
- * 07-installed.mjs is not part of this run: it needs the path of an installed copy.
+ * 07-installed.mjs and 10-upgrade.mjs are not part of this run: they need the path of a packaged app.
  */
 import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const scripts = readdirSync(here)
-  .filter((name) => /^\d\d-.*\.mjs$/.test(name) && !name.startsWith('07-'))
+  .filter((name) => /^\d\d-.*\.mjs$/.test(name) && !/^(07|10)-/.test(name))
   .sort()
 
 let failed = 0

@@ -1,21 +1,23 @@
 import type { SearchResult, WorkspaceState } from '@shared/types'
-import { ChevronDown, PanelLeft, Search, Settings, X } from 'lucide-react'
+import { PanelLeft, Search, Settings, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Logo } from './components/Logo'
-import { ContextMenuHost, DialogHost, Dropdown, MenuList, ToastHost } from './components/ui'
-import { insertHonorific } from './features/islamic/honorifics'
+import { ContextMenuHost, DialogHost, ToastHost } from './components/ui'
+import { showContextMenu } from './features/editor/contextMenu'
 import { Sidebar, importAndOpen, newNoteAndOpen, openTemplates } from './features/library/Sidebar'
 import { Welcome } from './features/onboarding/Welcome'
 import { indexUnindexedPdfs } from './features/pdf/indexer'
 import { SettingsDialog, type SettingsSection } from './features/settings/SettingsDialog'
 import { handleGlobalKey, setAppCommands } from './features/shortcuts'
 import { Workspace, saveWorkspaceNow } from './features/workspace/Workspace'
+import { IS_MAC, keyLabel, resolveLanguage, setUiLanguage, t, useT } from './i18n'
 import { createFolder, refreshLibrary, setExpanded, targetFolderId, useLibrary } from './state/library'
 import { flushSettings, loadSettings, updateSettings, useSettings } from './state/settings'
-import { openDialog, reportError, toast, type MenuEntry } from './state/ui'
+import { openDialog, reportError, toast } from './state/ui'
 import { flushAllSessions, getDockApi, splitActive } from './state/workspace'
 
 export function App(): ReactNode {
+  const tr = useT()
   const [ready, setReady] = useState(false)
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
   const [welcome, setWelcome] = useState(false)
@@ -31,7 +33,8 @@ export function App(): ReactNode {
   useEffect(() => {
     void (async () => {
       try {
-        const [loadedSettings, loadedWorkspace] = await Promise.all([loadSettings(), window.athar.api.getWorkspace(), refreshLibrary()])
+        const [loadedSettings, loadedWorkspace, info] = await Promise.all([loadSettings(), window.athar.api.getWorkspace(), window.athar.api.getAppInfo(), refreshLibrary()])
+        await setUiLanguage(resolveLanguage(loadedSettings.uiLanguage, info.locale))
         setExpanded(loadedWorkspace.expandedFolders)
         setWorkspace(loadedWorkspace)
         setWelcome(!loadedSettings.onboardingDone)
@@ -39,10 +42,26 @@ export function App(): ReactNode {
         // Catch up on any imported books that were never opened, so search covers them too.
         setTimeout(indexUnindexedPdfs, 4000)
       } catch (error) {
-        reportError(error, 'Athar could not start')
+        reportError(error, t('Athar could not start'))
       }
     })()
   }, [])
+
+  // Changing the interface language saves everything and reloads the window, so every label switches over.
+  const shownLanguage = useRef<string | null>(null)
+  useEffect(() => {
+    if (!ready) return
+    if (shownLanguage.current === null) {
+      shownLanguage.current = settings.uiLanguage
+      return
+    }
+    if (shownLanguage.current === settings.uiLanguage) return
+    shownLanguage.current = settings.uiLanguage
+    void (async () => {
+      await Promise.allSettled([flushAllSessions(), flushSettings(), saveWorkspaceNow(getDockApi())])
+      location.reload()
+    })()
+  }, [settings.uiLanguage, ready])
 
   const openSettings = useCallback((section: SettingsSection = 'appearance') => {
     openDialog((close) => <SettingsDialog initial={section} onClose={close} onShowWelcome={() => setWelcome(true)} />)
@@ -63,6 +82,8 @@ export function App(): ReactNode {
         })()
       } else if (event.type === 'restored') {
         location.reload()
+      } else if (event.type === 'context-menu') {
+        showContextMenu(event)
       }
     })
     const onOpenSettings = (event: Event): void => openSettings(((event as CustomEvent).detail as SettingsSection) ?? 'appearance')
@@ -77,13 +98,13 @@ export function App(): ReactNode {
   // ───────────────────────── Keyboard shortcuts ─────────────────────────
   useEffect(() => {
     setAppCommands([
-      { id: 'new-note', title: 'New note', defaultChord: 'Ctrl+N', run: () => void newNoteAndOpen(targetFolderId()) },
-      { id: 'new-from-template', title: 'New note from template', defaultChord: 'Ctrl+Shift+T', run: () => openTemplates() },
-      { id: 'new-folder', title: 'New folder', defaultChord: 'Ctrl+Shift+N', run: () => void createFolder(targetFolderId()) },
-      { id: 'import-pdf', title: 'Import PDF books', defaultChord: 'Ctrl+O', run: () => void importAndOpen(targetFolderId()) },
+      { id: 'new-note', title: t('New note'), defaultChord: 'Ctrl+N', run: () => void newNoteAndOpen(targetFolderId()) },
+      { id: 'new-from-template', title: t('New note from template'), defaultChord: 'Ctrl+Shift+T', run: () => openTemplates() },
+      { id: 'new-folder', title: t('New folder'), defaultChord: 'Ctrl+Shift+N', run: () => void createFolder(targetFolderId()) },
+      { id: 'import-pdf', title: t('Import PDF books'), defaultChord: 'Ctrl+O', run: () => void importAndOpen(targetFolderId()) },
       {
         id: 'search',
-        title: 'Search the whole library',
+        title: t('Search the whole library'),
         defaultChord: 'Ctrl+Shift+F',
         run: () => {
           setSidebarOpen(true)
@@ -91,12 +112,12 @@ export function App(): ReactNode {
           searchInput.current?.select()
         }
       },
-      { id: 'toggle-sidebar', title: 'Show or hide the library panel', defaultChord: 'Ctrl+\\', run: () => setSidebarOpen((open) => !open) },
-      { id: 'close-tab', title: 'Close the current tab', defaultChord: 'Ctrl+W', run: () => getDockApi()?.activePanel?.api.close() },
-      { id: 'split-right', title: 'Move the current tab to a pane on the right', defaultChord: 'Ctrl+Alt+ArrowRight', run: () => splitActive('right') },
-      { id: 'split-down', title: 'Move the current tab to a pane below', defaultChord: 'Ctrl+Alt+ArrowDown', run: () => splitActive('below') },
-      { id: 'toggle-theme', title: 'Switch between the black and white theme', defaultChord: 'Ctrl+Shift+D', run: () => updateSettings((current) => ({ ...current, theme: current.theme === 'black' ? 'white' : 'black' })) },
-      { id: 'settings', title: 'Open settings', defaultChord: 'Ctrl+,', run: () => openSettings() }
+      { id: 'toggle-sidebar', title: t('Show or hide the library panel'), defaultChord: 'Ctrl+\\', run: () => setSidebarOpen((open) => !open) },
+      { id: 'close-tab', title: t('Close the current tab'), defaultChord: 'Ctrl+W', run: () => getDockApi()?.activePanel?.api.close() },
+      { id: 'split-right', title: t('Move the current tab to a pane on the right'), defaultChord: 'Ctrl+Alt+ArrowRight', run: () => splitActive('right') },
+      { id: 'split-down', title: t('Move the current tab to a pane below'), defaultChord: 'Ctrl+Alt+ArrowDown', run: () => splitActive('below') },
+      { id: 'toggle-theme', title: t('Switch between the black and white theme'), defaultChord: 'Ctrl+Shift+D', run: () => updateSettings((current) => ({ ...current, theme: current.theme === 'black' ? 'white' : 'black' })) },
+      { id: 'settings', title: t('Open settings'), defaultChord: 'Ctrl+,', run: () => openSettings() }
     ])
     window.addEventListener('keydown', handleGlobalKey, true)
     return () => window.removeEventListener('keydown', handleGlobalKey, true)
@@ -118,7 +139,7 @@ export function App(): ReactNode {
         .then((found) => {
           if (!cancelled) setResults(found)
         })
-        .catch((error) => !cancelled && reportError(error, 'Search failed'))
+        .catch((error) => !cancelled && reportError(error, t('Search failed')))
         .finally(() => !cancelled && setSearching(false))
     }, 220)
     return () => {
@@ -132,7 +153,8 @@ export function App(): ReactNode {
   const startResize = (event: React.PointerEvent): void => {
     event.preventDefault()
     setDragging(true)
-    const onMove = (move: PointerEvent): void => updateSettings({ sidebarWidth: Math.max(200, Math.min(520, move.clientX)) })
+    const rtl = document.documentElement.dir === 'rtl'
+    const onMove = (move: PointerEvent): void => updateSettings({ sidebarWidth: Math.max(200, Math.min(520, rtl ? window.innerWidth - move.clientX : move.clientX)) })
     const onUp = (): void => {
       setDragging(false)
       window.removeEventListener('pointermove', onMove)
@@ -142,9 +164,11 @@ export function App(): ReactNode {
     window.addEventListener('pointerup', onUp)
   }
 
+  const platformClass = IS_MAC ? 'platform-mac' : 'platform-win'
+
   if (!ready || !workspace || !libraryLoaded) {
     return (
-      <div className="app">
+      <div className={`app ${platformClass}`}>
         <div className="titlebar">
           <span className="brand">
             <Logo size={22} /> Athar
@@ -159,17 +183,10 @@ export function App(): ReactNode {
     )
   }
 
-  const honorificMenu: MenuEntry[] = [
-    { heading: 'Insert at the cursor' },
-    ...settings.honorifics.map((entry) => ({ label: `${entry.arabic}  —  ${entry.transliteration}`, shortcut: entry.shortcut || undefined, onSelect: () => void insertHonorific(entry) })),
-    { separator: true },
-    { label: 'Manage honorifics…', onSelect: () => openSettings('honorifics') }
-  ]
-
   return (
-    <div className="app">
+    <div className={`app ${platformClass}`}>
       <div className="titlebar">
-        <button className={`icon-btn ${sidebarOpen ? 'active' : ''}`} title="Show or hide the library (Ctrl+\)" onClick={() => setSidebarOpen(!sidebarOpen)}>
+        <button className={`icon-btn ${sidebarOpen ? 'active' : ''}`} title={`${tr('Show or hide the library')} (${keyLabel('Ctrl+\\')})`} onClick={() => setSidebarOpen(!sidebarOpen)}>
           <PanelLeft size={16} />
         </button>
         <span className="brand">
@@ -180,7 +197,7 @@ export function App(): ReactNode {
           <input
             ref={searchInput}
             dir="auto"
-            placeholder="Search folders, notes and books  (Ctrl+Shift+F)"
+            placeholder={`${tr('Search folders, notes and books')}  (${keyLabel('Ctrl+Shift+F')})`}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value)
@@ -194,30 +211,12 @@ export function App(): ReactNode {
             }}
           />
           {query && (
-            <button className="icon-btn clear" title="Clear search (Esc)" onClick={() => setQuery('')}>
+            <button className="icon-btn clear" title={tr('Clear search (Esc)')} onClick={() => setQuery('')}>
               <X size={13} />
             </button>
           )}
         </div>
-        {/* Keeping focus where it is lets the honorific go into whichever field the cursor is in. */}
-        <span className="no-drag" onMouseDown={(event) => event.preventDefault()}>
-          <Dropdown
-            align="end"
-            trigger={({ onClick }) => (
-              <button className="icon-btn" title="Insert an honorific at the cursor — works in notes and in any text field" onClick={onClick}>
-                <span className="honorific-glyph">ﷺ</span>
-                <ChevronDown size={11} />
-              </button>
-            )}
-          >
-            {(close) => (
-              <div onMouseDown={(event) => event.preventDefault()}>
-                <MenuList items={honorificMenu} onDone={close} />
-              </div>
-            )}
-          </Dropdown>
-        </span>
-        <button className="icon-btn" title="Settings (Ctrl+,)" onClick={() => openSettings()}>
+        <button className="icon-btn" title={`${tr('Settings')} (${keyLabel('Ctrl+,')})`} onClick={() => openSettings()}>
           <Settings size={16} />
         </button>
       </div>
@@ -240,7 +239,7 @@ export function App(): ReactNode {
             setWelcome(false)
             if (!settings.onboardingDone) {
               updateSettings({ onboardingDone: true })
-              toast('Welcome to Athar. Create a folder or a note to begin.', 'success')
+              toast(t('Welcome to Athar. Create a folder or a note to begin.'), 'success')
             }
           }}
         />

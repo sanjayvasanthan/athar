@@ -18,22 +18,40 @@ if (process.platform === 'win32') app.setAppUserModelId('com.athar.app')
 
 registerPdfScheme()
 
-const iconPath = (): string =>
-  app.isPackaged ? join(process.resourcesPath, 'icon.ico') : join(__dirname, '../../build/icon.ico')
+const iconPath = (): string => {
+  const file = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
+  return app.isPackaged ? join(process.resourcesPath, file) : join(__dirname, '../../build', file)
+}
 
 async function start(): Promise<void> {
   ensureDataDirs()
   handlePdfRequests()
   registerIpc()
-  // Athar has its own in-window menus; the native menu bar is not used.
-  Menu.setApplicationMenu(null)
+  // Athar has its own in-window menus. On Windows the native menu bar is hidden; macOS
+  // always shows a menu bar, so it gets the standard application, edit and window menus.
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: 'appMenu' },
+        { role: 'editMenu' },
+        { label: 'View', submenu: [{ role: 'togglefullscreen' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] },
+        { role: 'windowMenu' }
+      ])
+    )
+  } else {
+    Menu.setApplicationMenu(null)
+  }
 
   const settings = await getSettings()
   session.defaultSession.setSpellCheckerEnabled(settings.spellcheck)
   // The app is fully offline: refuse any permission request from web content.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'fullscreen' || permission === 'clipboard-sanitized-write')
+    callback(permission === 'fullscreen' || permission === 'clipboard-sanitized-write' || (permission as string) === 'local-fonts')
   })
+  // "More fonts" lists the fonts installed on this computer.
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'fullscreen' || (permission as string) === 'local-fonts' || permission === 'clipboard-sanitized-write')
+  // Spell checking only uses dictionaries already on the computer; nothing is downloaded.
+  session.defaultSession.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
 
   createMainWindow(settings.theme, iconPath())
 
@@ -53,7 +71,10 @@ if (!app.requestSingleInstanceLock()) {
     }
   })
   app.whenReady().then(start)
-  app.on('window-all-closed', () => app.quit())
+  app.on('window-all-closed', () => {
+    // On macOS, apps conventionally stay open with no windows until the user quits.
+    if (process.platform !== 'darwin') app.quit()
+  })
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) void start()
   })

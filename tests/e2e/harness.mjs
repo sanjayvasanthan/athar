@@ -85,3 +85,33 @@ export async function textOutsidePages(page) {
     return { outside, total, pages: sheets.length }
   })
 }
+
+const STYLE_LABELS = { p: 'Normal text', h1: 'Title', h2: 'Heading 1', h3: 'Heading 2', h4: 'Heading 3' }
+
+/** Choose a paragraph style from the toolbar's style menu (p, h1 = Title, h2 = Heading 1 …). */
+export async function setStyle(page, style) {
+  await page.locator('.note-pane:visible .tb-style').first().click()
+  await page.locator('.popover .menu-item', { hasText: new RegExp(`^${STYLE_LABELS[style]}$`) }).first().click()
+}
+
+/** Open the File menu and choose an entry; pass two labels for a submenu (e.g. 'Download', 'PDF'). */
+export async function fileMenu(page, ...labels) {
+  await page.locator('.note-pane:visible .tb-file').first().click()
+  for (const [index, label] of labels.entries()) {
+    const item = page.locator('.popover .menu-item', { hasText: label }).last()
+    if (index < labels.length - 1) await item.hover()
+    else await item.click()
+    await page.waitForTimeout(160)
+  }
+}
+
+/** Open the + (Insert) menu and choose an entry, optionally inside a submenu. */
+export async function insertMenu(page, ...labels) {
+  await page.locator('.note-pane:visible .tb-insert').first().click()
+  for (const [index, label] of labels.entries()) {
+    const item = page.locator('.popover .menu-item', { hasText: label }).last()
+    if (index < labels.length - 1) await item.hover()
+    else await item.click()
+    await page.waitForTimeout(160)
+  }
+}

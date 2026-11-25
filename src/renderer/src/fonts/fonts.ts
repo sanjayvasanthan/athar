@@ -1,15 +1,21 @@
 /**
- * Bundled fonts.
+ * Fonts.
  *
- * English fonts are registered through their @fontsource stylesheets. Arabic
- * fonts are registered by hand under an alias restricted to the Arabic Unicode
- * blocks: placing that alias first in a font stack makes the browser pick the
- * Arabic font for Arabic letters and the English font for everything else, so
- * the two can be chosen independently. The alias also carries a `size-adjust`
- * so Arabic can be scaled relative to the Latin text around it.
+ * Three kinds of font are offered, as in Google Docs:
+ *  - bundled fonts that ship inside Athar (free licences), always available;
+ *  - common system fonts such as Calibri, Arial and Times New Roman, shown when
+ *    the computer has them (Calibri falls back to Carlito, which has identical
+ *    letter widths, so layout never changes);
+ *  - any other installed font, added through "More fonts".
+ *
+ * A note has an English font and an Arabic font. Each Arabic font is registered
+ * under an alias restricted to the Arabic Unicode blocks and placed first in the
+ * font stack, so Arabic letters come from the Arabic font and everything else
+ * from the English font. The alias also carries a `size-adjust`, which is how
+ * the Arabic size relative to English is applied.
  */
 
-// ── English / Latin ──
+// ── Bundled English / Latin ──
 import '@fontsource/poppins/400.css'
 import '@fontsource/poppins/400-italic.css'
 import '@fontsource/poppins/500.css'
@@ -37,7 +43,17 @@ import '@fontsource/lora/400-italic.css'
 import '@fontsource/lora/700.css'
 import '@fontsource/lora/700-italic.css'
 
-// ── Arabic ──
+// Carlito files, used as the fallback inside the "Calibri" family.
+import carlitoLatin400 from '@fontsource/carlito/files/carlito-latin-400-normal.woff2?url'
+import carlitoLatin400i from '@fontsource/carlito/files/carlito-latin-400-italic.woff2?url'
+import carlitoLatin700 from '@fontsource/carlito/files/carlito-latin-700-normal.woff2?url'
+import carlitoLatin700i from '@fontsource/carlito/files/carlito-latin-700-italic.woff2?url'
+import carlitoExt400 from '@fontsource/carlito/files/carlito-latin-ext-400-normal.woff2?url'
+import carlitoExt400i from '@fontsource/carlito/files/carlito-latin-ext-400-italic.woff2?url'
+import carlitoExt700 from '@fontsource/carlito/files/carlito-latin-ext-700-normal.woff2?url'
+import carlitoExt700i from '@fontsource/carlito/files/carlito-latin-ext-700-italic.woff2?url'
+
+// ── Bundled Arabic ──
 import amiri400 from '@fontsource/amiri/files/amiri-arabic-400-normal.woff2?url'
 import amiri400i from '@fontsource/amiri/files/amiri-arabic-400-italic.woff2?url'
 import amiri700 from '@fontsource/amiri/files/amiri-arabic-700-normal.woff2?url'
@@ -49,113 +65,249 @@ import scheherazade700 from '@fontsource/scheherazade-new/files/scheherazade-new
 import kufi400 from '@fontsource/noto-kufi-arabic/files/noto-kufi-arabic-arabic-400-normal.woff2?url'
 import kufi700 from '@fontsource/noto-kufi-arabic/files/noto-kufi-arabic-arabic-700-normal.woff2?url'
 
-export interface EnglishFont {
-  name: string
-  kind: 'sans' | 'serif'
-}
-
-export const ENGLISH_FONTS: EnglishFont[] = [
-  { name: 'Poppins', kind: 'sans' },
-  { name: 'Carlito', kind: 'sans' },
-  { name: 'Inter', kind: 'sans' },
-  { name: 'Noto Serif', kind: 'serif' },
-  { name: 'EB Garamond', kind: 'serif' },
-  { name: 'Lora', kind: 'serif' }
-]
-
-interface ArabicFace {
-  url: string
+interface Face {
+  /** CSS `src` value, e.g. url("…") format("woff2") or local("Calibri Bold"). */
+  src: string
   weight: number
   style: 'normal' | 'italic'
 }
 
-export interface ArabicFont {
+export interface FontInfo {
   name: string
-  faces: ArabicFace[]
+  kind: 'sans' | 'serif' | 'mono'
+  source: 'bundled' | 'system'
+  /** Can draw Arabic letters. */
+  arabic: boolean
+  /** Can draw Latin letters. */
+  latin: boolean
+  /** Faces used when the font is an Arabic font (system fonts: local() names). */
+  arabicFaces: Face[]
 }
 
-export const ARABIC_FONTS: ArabicFont[] = [
+const url = (file: string): string => `url("${file}") format("woff2")`
+const local = (...names: string[]): string => names.map((name) => `local("${name}")`).join(', ')
+
+const systemFaces = (regular: string, bold?: string, italic?: string): Face[] => [
+  { src: local(regular), weight: 400, style: 'normal' },
+  ...(bold ? [{ src: local(bold), weight: 700, style: 'normal' as const }] : []),
+  ...(italic ? [{ src: local(italic), weight: 400, style: 'italic' as const }] : [])
+]
+
+const bundledArabic = (faces: [string, number, 'normal' | 'italic'][]): Face[] => faces.map(([file, weight, style]) => ({ src: url(file), weight, style }))
+
+/** The standard font list (Google Docs' everyday fonts that exist offline, plus Athar's bundled fonts). */
+export const FONTS: FontInfo[] = [
+  { name: 'Calibri', kind: 'sans', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Calibri', 'Calibri Bold', 'Calibri Italic') },
+  { name: 'Arial', kind: 'sans', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Arial', 'Arial Bold', 'Arial Italic') },
+  { name: 'Times New Roman', kind: 'serif', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Times New Roman', 'Times New Roman Bold', 'Times New Roman Italic') },
+  { name: 'Cambria', kind: 'serif', source: 'system', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Georgia', kind: 'serif', source: 'system', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Verdana', kind: 'sans', source: 'system', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Tahoma', kind: 'sans', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Tahoma', 'Tahoma Bold') },
+  { name: 'Segoe UI', kind: 'sans', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Segoe UI', 'Segoe UI Bold', 'Segoe UI Italic') },
+  { name: 'Trebuchet MS', kind: 'sans', source: 'system', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Courier New', kind: 'mono', source: 'system', latin: true, arabic: true, arabicFaces: systemFaces('Courier New', 'Courier New Bold') },
+  { name: 'Comic Sans MS', kind: 'sans', source: 'system', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Carlito', kind: 'sans', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Poppins', kind: 'sans', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Inter', kind: 'sans', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Noto Serif', kind: 'serif', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'EB Garamond', kind: 'serif', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
+  { name: 'Lora', kind: 'serif', source: 'bundled', latin: true, arabic: false, arabicFaces: [] },
   {
     name: 'Amiri',
-    faces: [
-      { url: amiri400, weight: 400, style: 'normal' },
-      { url: amiri400i, weight: 400, style: 'italic' },
-      { url: amiri700, weight: 700, style: 'normal' }
-    ]
+    kind: 'serif',
+    source: 'bundled',
+    latin: false,
+    arabic: true,
+    arabicFaces: bundledArabic([
+      [amiri400, 400, 'normal'],
+      [amiri400i, 400, 'italic'],
+      [amiri700, 700, 'normal']
+    ])
   },
-  { name: 'Amiri Quran', faces: [{ url: amiriQuran400, weight: 400, style: 'normal' }] },
+  { name: 'Amiri Quran', kind: 'serif', source: 'bundled', latin: false, arabic: true, arabicFaces: bundledArabic([[amiriQuran400, 400, 'normal']]) },
   {
     name: 'Scheherazade New',
-    faces: [
-      { url: scheherazade400, weight: 400, style: 'normal' },
-      { url: scheherazade700, weight: 700, style: 'normal' }
-    ]
+    kind: 'serif',
+    source: 'bundled',
+    latin: false,
+    arabic: true,
+    arabicFaces: bundledArabic([
+      [scheherazade400, 400, 'normal'],
+      [scheherazade700, 700, 'normal']
+    ])
   },
   {
     name: 'Noto Naskh Arabic',
-    faces: [
-      { url: naskh400, weight: 400, style: 'normal' },
-      { url: naskh700, weight: 700, style: 'normal' }
-    ]
+    kind: 'serif',
+    source: 'bundled',
+    latin: false,
+    arabic: true,
+    arabicFaces: bundledArabic([
+      [naskh400, 400, 'normal'],
+      [naskh700, 700, 'normal']
+    ])
   },
   {
     name: 'Noto Kufi Arabic',
-    faces: [
-      { url: kufi400, weight: 400, style: 'normal' },
-      { url: kufi700, weight: 700, style: 'normal' }
-    ]
+    kind: 'sans',
+    source: 'bundled',
+    latin: false,
+    arabic: true,
+    arabicFaces: bundledArabic([
+      [kufi400, 400, 'normal'],
+      [kufi700, 700, 'normal']
+    ])
   }
 ]
 
 /** Arabic, Arabic Supplement, Arabic Extended-A/B and both presentation-form blocks. */
-const ARABIC_RANGE =
-  'U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+10E60-10E7F, U+1EE00-1EEFF'
+const ARABIC_RANGE = 'U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+10E60-10E7F, U+1EE00-1EEFF'
+const LATIN_RANGE = 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD'
+const LATIN_EXT_RANGE = 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF'
 
-const registered = new Set<string>()
 let sheet: HTMLStyleElement | null = null
+const registered = new Set<string>()
+
+function addCss(key: string, css: string): void {
+  if (registered.has(key)) return
+  registered.add(key)
+  if (!sheet) {
+    sheet = document.createElement('style')
+    sheet.dataset.athar = 'fonts'
+    document.head.appendChild(sheet)
+  }
+  sheet.appendChild(document.createTextNode(css))
+}
 
 /**
- * Returns the CSS family name of an Arabic font at a given scale, registering
- * the alias on first use. Scale 1 = same size as the surrounding Latin text.
+ * "Athar Calibri": the installed Calibri, with Carlito standing in for any
+ * style the computer does not have. Both have the same letter widths.
  */
-export function arabicFamily(name: string, scale = 1): string {
-  const font = ARABIC_FONTS.find((candidate) => candidate.name === name) ?? ARABIC_FONTS[0]
+function registerCalibri(): string {
+  const family = 'Athar Calibri'
+  const faces: [string, string, number, 'normal' | 'italic', string][] = [
+    ['Calibri', carlitoLatin400, 400, 'normal', LATIN_RANGE],
+    ['Calibri Italic', carlitoLatin400i, 400, 'italic', LATIN_RANGE],
+    ['Calibri Bold', carlitoLatin700, 700, 'normal', LATIN_RANGE],
+    ['Calibri Bold Italic', carlitoLatin700i, 700, 'italic', LATIN_RANGE],
+    ['Calibri', carlitoExt400, 400, 'normal', LATIN_EXT_RANGE],
+    ['Calibri Italic', carlitoExt400i, 400, 'italic', LATIN_EXT_RANGE],
+    ['Calibri Bold', carlitoExt700, 700, 'normal', LATIN_EXT_RANGE],
+    ['Calibri Bold Italic', carlitoExt700i, 700, 'italic', LATIN_EXT_RANGE]
+  ]
+  addCss(
+    family,
+    faces
+      .map(([localName, file, weight, style, range]) => `@font-face{font-family:"${family}";src:${local(localName, localName.replace(/ /g, '-'))}, ${url(file)};font-weight:${weight};font-style:${style};font-display:block;unicode-range:${range};}`)
+      .join('\n')
+  )
+  return family
+}
+
+/** Fonts added from "More fonts" are not known in advance: describe them on the fly. */
+export function fontInfo(name: string): FontInfo {
+  return (
+    FONTS.find((font) => font.name === name) ?? {
+      name,
+      kind: 'sans',
+      source: 'system',
+      latin: true,
+      arabic: true,
+      arabicFaces: systemFaces(name, `${name} Bold`, `${name} Italic`)
+    }
+  )
+}
+
+/** CSS family name that draws Latin text in `name`. */
+export function latinFamily(name: string): string {
+  return name === 'Calibri' ? registerCalibri() : name
+}
+
+/**
+ * CSS family name of the Arabic alias of a font at a given scale, registering it
+ * on first use. Returns null for fonts that cannot draw Arabic.
+ */
+export function arabicFamily(name: string, scale = 1): string | null {
+  const font = fontInfo(name)
+  if (!font.arabic || !font.arabicFaces.length) return null
   const percent = Math.round(Math.min(2.5, Math.max(0.5, scale)) * 100)
   const alias = `Athar ${font.name} ${percent}`
-  if (!registered.has(alias)) {
-    registered.add(alias)
-    if (!sheet) {
-      sheet = document.createElement('style')
-      sheet.dataset.athar = 'arabic-fonts'
-      document.head.appendChild(sheet)
-    }
-    sheet.appendChild(
-      document.createTextNode(
-        font.faces
-          .map(
-            (face) =>
-              `@font-face{font-family:"${alias}";src:url("${face.url}") format("woff2");font-weight:${face.weight};` +
-              `font-style:${face.style};font-display:block;size-adjust:${percent}%;unicode-range:${ARABIC_RANGE};}`
-          )
-          .join('\n')
-      )
-    )
-  }
+  addCss(
+    alias,
+    font.arabicFaces
+      .map((face) => `@font-face{font-family:"${alias}";src:${face.src};font-weight:${face.weight};font-style:${face.style};font-display:block;size-adjust:${percent}%;unicode-range:${ARABIC_RANGE};}`)
+      .join('\n')
+  )
   return alias
 }
 
-const FALLBACK_SANS = '"Inter", "Segoe UI", system-ui, sans-serif'
-const FALLBACK_SERIF = '"Noto Serif", "Times New Roman", serif'
+const GENERIC: Record<FontInfo['kind'], string> = {
+  sans: '"Inter", "Segoe UI", system-ui, sans-serif',
+  serif: '"Noto Serif", "Times New Roman", serif',
+  mono: '"Courier New", monospace'
+}
+
+/** Arabic that no chosen font can draw falls back to this bundled font, so it never shows as boxes. */
+export const ARABIC_SAFETY = (): string => arabicFamily('Noto Naskh Arabic', 1)!
 
 /** Full font stack for body text: Arabic alias first, then the English font, then fallbacks. */
 export function fontStack(enFont: string, arFont: string, arScale = 1): string {
-  const english = ENGLISH_FONTS.find((font) => font.name === enFont) ?? ENGLISH_FONTS[0]
-  const fallback = english.kind === 'serif' ? FALLBACK_SERIF : FALLBACK_SANS
-  return `"${arabicFamily(arFont, arScale)}", "${english.name}", ${fallback}`
+  const english = fontInfo(enFont)
+  const arabic = arabicFamily(arFont, arScale)
+  return [arabic && `"${arabic}"`, `"${latinFamily(english.name)}"`, `"${ARABIC_SAFETY()}"`, GENERIC[english.kind]].filter(Boolean).join(', ')
 }
 
-export function isArabicFont(name: string): boolean {
-  return ARABIC_FONTS.some((font) => font.name === name)
+/**
+ * Font stack for a run of text given a font from the toolbar: the chosen font
+ * draws whatever it can (Arabic and Latin), and the note's own fonts fill in the rest.
+ */
+export function runFontStack(name: string): string {
+  const arabic = arabicFamily(name, 1)
+  return [arabic && `"${arabic}"`, `"${latinFamily(name)}"`, 'var(--doc-ar)', 'var(--doc-en)', 'var(--doc-fallback)'].filter(Boolean).join(', ')
+}
+
+// ───────────────────────── Availability ─────────────────────────
+
+let installed: Set<string> | null = null
+
+/**
+ * Names of the font families installed on this computer, via the Local Font
+ * Access API. Falls back to measuring text when the API is unavailable.
+ */
+export async function installedFonts(): Promise<string[]> {
+  if (installed) return [...installed].sort((a, b) => a.localeCompare(b))
+  const names = new Set<string>()
+  try {
+    const query = (window as unknown as { queryLocalFonts?: () => Promise<{ family: string }[]> }).queryLocalFonts
+    if (query) for (const font of await query()) names.add(font.family)
+  } catch {
+    // Permission refused or API missing: fall through to the measurement check.
+  }
+  if (!names.size) for (const font of FONTS) if (font.source === 'system' && measureAvailable(font.name)) names.add(font.name)
+  installed = names
+  return [...names].sort((a, b) => a.localeCompare(b))
+}
+
+function measureAvailable(name: string): boolean {
+  const context = document.createElement('canvas').getContext('2d')
+  if (!context) return false
+  const sample = 'mmmmmmmmmmlli1WQ@#'
+  return ['monospace', 'serif', 'sans-serif'].some((generic) => {
+    context.font = `48px ${generic}`
+    const base = context.measureText(sample).width
+    context.font = `48px "${name}", ${generic}`
+    return context.measureText(sample).width !== base
+  })
+}
+
+/** Is a system font usable here? Bundled fonts always are; Calibri always is (Carlito stands in). */
+export function isFontAvailable(name: string): boolean {
+  const font = fontInfo(name)
+  if (font.source === 'bundled' || name === 'Calibri') return true
+  if (installed) return installed.has(name)
+  return measureAvailable(name)
 }
 
 /** Wait until every font needed by currently rendered text has loaded. */
@@ -165,4 +317,10 @@ export async function fontsReady(): Promise<void> {
   } catch {
     // Layout will simply be re-measured when fonts arrive.
   }
+}
+
+// Kept for code that only needs to know whether a name is one of the Arabic-only fonts.
+export function isArabicOnlyFont(name: string): boolean {
+  const font = fontInfo(name)
+  return font.arabic && !font.latin
 }

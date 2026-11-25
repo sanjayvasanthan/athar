@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeSamplePdf } from './fixtures.mjs'
-import { check, failureCount, launch, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
+import { check, failureCount, fileMenu, launch, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
 
 const samplePdf = await makeSamplePdf(join(outDir, 'sample-book.pdf'), 12)
 let { app, page, dataDir } = await launch()
@@ -17,7 +17,7 @@ const renameTo = async (name) => {
 }
 const toastSeen = (text, timeout = 30000) =>
   page.waitForFunction((needle) => [...document.querySelectorAll('.toast')].some((toast) => toast.textContent.includes(needle)), text, { timeout }).then(() => true, () => false)
-const waitSaved = () => page.waitForFunction(() => [...document.querySelectorAll('.save-state')].every((element) => element.textContent === 'Saved'), null, { timeout: 10000 })
+const waitSaved = () => page.waitForFunction(() => [...document.querySelectorAll('.save-state')].every((element) => element.textContent .startsWith('Saved')), null, { timeout: 10000 })
 
 // ── A note created from a template ──
 await page.click('.sidebar-head button[title^="New note from template"]')
@@ -85,9 +85,8 @@ await waitSaved()
 // Handwriting survives PDF export
 const pdfPath = join(outDir, 'ink-export.pdf')
 await stubSaveDialog(app, pdfPath)
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Export as PDF")')
-check('note with handwriting exported to PDF', (await toastSeen('Exported to', 90000)) && existsSync(pdfPath) && statSync(pdfPath).size > 15000)
+await fileMenu(page, 'Download', 'PDF document')
+check('note with handwriting exported to PDF', (await toastSeen('Saved to', 90000)) && existsSync(pdfPath) && statSync(pdfPath).size > 15000)
 
 // ── A second note, a folder, and a PDF ──
 await page.click('.sidebar-scroll', { position: { x: 100, y: 400 } }) // clear selection → top level
@@ -185,7 +184,11 @@ await shot(page, '43-white-theme')
 await page.keyboard.press('Control+,')
 await page.click('.settings-nav button:has-text("Backup")')
 await page.click('.settings-page .btn.primary')
-check('backup created', await toastSeen('Backup created', 60000))
+const tb = Date.now()
+await page.evaluate(() => { window.__t = []; new MutationObserver(() => { for (const e of document.querySelectorAll('.toast')) { const s = e.textContent + ' ' + document.visibilityState; if (!window.__t.includes(s)) window.__t.push(s) } }).observe(document.body, { childList: true, subtree: true }) })
+const backupToast = await toastSeen('Backup created', 60000)
+console.log('  backup took', Date.now() - tb)
+check('backup created', backupToast, JSON.stringify(await page.evaluate(() => [[...document.querySelectorAll('.toast')].map((e) => e.textContent), document.querySelector('.settings-page .btn.primary')?.disabled, window.__t])))
 const backupDir = join(dataDir, 'Documents', 'Athar Backups')
 check('backup file exists on disk', existsSync(backupDir) && readdirSync(backupDir).some((name) => name.endsWith('.atharbackup')))
 await page.click('.dialog-head .icon-btn')

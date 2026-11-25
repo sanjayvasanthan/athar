@@ -487,6 +487,7 @@ class PaginationView {
   private passes = 0
   private destroyed = false
   private observer: ResizeObserver
+  private forcePublish = false
   private onFonts = (): void => this.schedule()
 
   constructor(
@@ -495,6 +496,9 @@ class PaginationView {
   ) {
     storage.schedule = () => {
       this.passes = 0
+      // Whoever asked for a layout pass may have started listening after the last one,
+      // so the next result is delivered even if it has not changed.
+      this.forcePublish = true
       this.schedule()
     }
     this.observer = new ResizeObserver(() => this.schedule())
@@ -581,9 +585,13 @@ class PaginationView {
     const changed =
       before.length !== pages.length ||
       pages.some((page, index) => page.startPos !== before[index].startPos || page.footnoteTop !== before[index].footnoteTop || page.cleanStart !== before[index].cleanStart)
-    if (!changed) return
+    const force = this.forcePublish && this.storage.onLayout !== null
+    if (!changed && !force) return
     this.storage.pages = pages
-    this.storage.onLayout?.(pages)
+    if (this.storage.onLayout) {
+      this.forcePublish = false
+      this.storage.onLayout(pages)
+    }
   }
 }
 

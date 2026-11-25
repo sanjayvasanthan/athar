@@ -1,6 +1,7 @@
 import type { BackupInfo, Settings } from '@shared/types'
 import { createWriteStream, promises as fs } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import yauzl from 'yauzl'
 import yazl from 'yazl'
@@ -47,8 +48,23 @@ export async function createBackupAt(destination: string): Promise<string> {
   const root = paths.root()
   const files = await walk(root)
   const zip = new yazl.ZipFile()
+  // yazl reports a file it could not read on the archive object, not on the output stream.
+  const failed = new Promise<never>((_resolve, reject) => zip.on('error', reject))
+  failed.catch(() => undefined)
   for (const file of files) {
-    zip.addFile(file, relative(root, file).split(sep).join('/'))
+    const name = relative(root, file).split(sep).join('/')
+    if (name.toLowerCase().endsWith('.pdf')) {
+      // Imported books never change, so they can be streamed from disk.
+      zip.addFile(file, name)
+      continue
+    }
+    // Everything else may be saved again while the archive is written, so take a copy of it first.
+    try {
+      zip.addBuffer(await fs.readFile(file), name)
+    } catch (error) {
+      // Removed or replaced since the folder was listed.
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    }
   }
   zip.addBuffer(
     Buffer.from(JSON.stringify({ app: 'Athar', createdAt: Date.now(), files: files.length })),
@@ -56,7 +72,14 @@ export async function createBackupAt(destination: string): Promise<string> {
   )
   zip.end()
   const partial = `${destination}.partial`
-  await pipeline(zip.outputStream, createWriteStream(partial))
+  const output = zip.outputStream as unknown as Readable
+  try {
+    await Promise.race([pipeline(output, createWriteStream(partial)), failed])
+  } catch (error) {
+    output.destroy()
+    await fs.rm(partial, { force: true })
+    throw error
+  }
   await fs.rename(partial, destination)
 
   const settings = await getSettings()

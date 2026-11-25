@@ -48,6 +48,7 @@ import { copyLink } from '../links/links'
 import { queuePdfIndexing } from '../pdf/indexer'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { TemplatesDialog } from '../templates/TemplatesDialog'
+import { t } from '../../i18n'
 
 const DRAG_TYPE = 'application/x-athar-item'
 
@@ -107,25 +108,25 @@ function itemMenu(item: LibraryItem): MenuEntry[] {
   return [
     ...(isFolder
       ? ([
-          { label: 'New note here', icon: <FilePlus2 size={15} />, onSelect: () => void newNoteAndOpen(item.id) },
-          { label: 'New note from template…', icon: <LayoutTemplate size={15} />, onSelect: () => openTemplates(item.id) },
-          { label: 'New folder here', icon: <FolderPlus size={15} />, onSelect: () => void createFolder(item.id) },
-          { label: 'Import PDFs here…', icon: <FileUp size={15} />, onSelect: () => void importAndOpen(item.id) }
+          { label: t('New note here'), icon: <FilePlus2 size={15} />, onSelect: () => void newNoteAndOpen(item.id) },
+          { label: t('New note from template…'), icon: <LayoutTemplate size={15} />, onSelect: () => openTemplates(item.id) },
+          { label: t('New folder here'), icon: <FolderPlus size={15} />, onSelect: () => void createFolder(item.id) },
+          { label: t('Import PDFs here…'), icon: <FileUp size={15} />, onSelect: () => void importAndOpen(item.id) }
         ] as MenuEntry[])
       : ([
-          { label: 'Open', icon: kindIcon(item), onSelect: () => openItem(item.id) },
-          { label: 'Open to the side', icon: <SquareSplitHorizontal size={15} />, onSelect: () => openItem(item.id, { split: 'right' }) }
+          { label: t('Open'), icon: kindIcon(item), onSelect: () => openItem(item.id) },
+          { label: t('Open to the side'), icon: <SquareSplitHorizontal size={15} />, onSelect: () => openItem(item.id, { split: 'right' }) }
         ] as MenuEntry[])),
     { separator: true },
-    { label: 'Rename', icon: <Pencil size={15} />, shortcut: 'F2', onSelect: () => startRenaming(item.id) },
-    { label: 'Move to…', icon: <FolderInput size={15} />, onSelect: () => openDialog((close) => <MoveDialog item={item} onClose={close} />) },
-    ...(isFolder ? [] : ([{ label: 'Duplicate', icon: <Copy size={15} />, onSelect: () => void duplicateItem(item.id) }] as MenuEntry[])),
+    { label: t('Rename'), icon: <Pencil size={15} />, shortcut: 'F2', onSelect: () => startRenaming(item.id) },
+    { label: t('Move to…'), icon: <FolderInput size={15} />, onSelect: () => openDialog((close) => <MoveDialog item={item} onClose={close} />) },
+    ...(isFolder ? [] : ([{ label: t('Duplicate'), icon: <Copy size={15} />, onSelect: () => void duplicateItem(item.id) }] as MenuEntry[])),
     item.pinned
-      ? { label: 'Remove from favourites', icon: <StarOff size={15} />, onSelect: () => void setPinned(item.id, false) }
-      : { label: 'Add to favourites', icon: <Star size={15} />, onSelect: () => void setPinned(item.id, true) },
-    ...(isFolder ? [] : ([{ label: 'Copy link', icon: <Link2 size={15} />, onSelect: () => void copyLink({ itemId: item.id }) }] as MenuEntry[])),
+      ? { label: t('Remove from favourites'), icon: <StarOff size={15} />, onSelect: () => void setPinned(item.id, false) }
+      : { label: t('Add to favourites'), icon: <Star size={15} />, onSelect: () => void setPinned(item.id, true) },
+    ...(isFolder ? [] : ([{ label: t('Copy link'), icon: <Link2 size={15} />, onSelect: () => void copyLink({ itemId: item.id }) }] as MenuEntry[])),
     { separator: true },
-    { label: 'Delete', icon: <Trash2 size={15} />, danger: true, shortcut: 'Del', onSelect: () => void trashWithPanels(item) }
+    { label: t('Delete'), icon: <Trash2 size={15} />, danger: true, shortcut: 'Del', onSelect: () => void trashWithPanels(item) }
   ]
 }
 
@@ -214,7 +215,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
         {!renaming && (
           <button
             className="icon-btn more"
-            title="More actions"
+            title={t('More actions')}
             onClick={(event) => {
               event.stopPropagation()
               selectItem(item.id)
@@ -233,7 +234,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
           ))}
           {children.length === 0 && (
             <div className="tree-empty" style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
-              Empty folder
+              {t('Empty folder')}
             </div>
           )}
         </>
@@ -288,11 +289,11 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
   const trashCount = useMemo(() => items.filter((item) => item.deletedAt !== null).length, [items])
 
   const sortMenu: MenuEntry[] = [
-    { heading: 'Sort by' },
+    { heading: t('Sort by') },
     ...(Object.keys(SORT_LABELS) as SortKey[]).map((key) => ({ label: SORT_LABELS[key], checked: sort.key === key, onSelect: () => updateSettings({ sort: { ...sort, key } }) })),
     { separator: true },
-    { label: 'Ascending', checked: sort.dir === 'asc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'asc' } }) },
-    { label: 'Descending', checked: sort.dir === 'desc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'desc' } }) }
+    { label: t('Ascending'), checked: sort.dir === 'asc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'asc' } }) },
+    { label: t('Descending'), checked: sort.dir === 'desc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'desc' } }) }
   ]
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
@@ -310,23 +311,23 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
   return (
     <>
       <div className="sidebar-head">
-        <span className="title">{searchingNow ? 'Search results' : 'Library'}</span>
-        <button className="icon-btn" title="New note (Ctrl+N)" onClick={() => void newNoteAndOpen(targetFolderId())}>
+        <span className="title">{searchingNow ? t('Search results') : t('Library')}</span>
+        <button className="icon-btn" title={t('New note (Ctrl+N)')} onClick={() => void newNoteAndOpen(targetFolderId())}>
           <FilePlus2 size={16} />
         </button>
-        <button className="icon-btn" title="New note from template (Ctrl+Shift+T)" onClick={() => openTemplates()}>
+        <button className="icon-btn" title={t('New note from template (Ctrl+Shift+T)')} onClick={() => openTemplates()}>
           <LayoutTemplate size={16} />
         </button>
-        <button className="icon-btn" title="New folder (Ctrl+Shift+N)" onClick={() => void createFolder(targetFolderId())}>
+        <button className="icon-btn" title={t('New folder (Ctrl+Shift+N)')} onClick={() => void createFolder(targetFolderId())}>
           <FolderPlus size={16} />
         </button>
-        <button className="icon-btn" title="Import PDF books (Ctrl+O)" onClick={() => void importAndOpen(targetFolderId())}>
+        <button className="icon-btn" title={t('Import PDF books (Ctrl+O)')} onClick={() => void importAndOpen(targetFolderId())}>
           <FileUp size={16} />
         </button>
         <Dropdown
           align="end"
           trigger={({ onClick }) => (
-            <button className="icon-btn" title="Sort" onClick={onClick}>
+            <button className="icon-btn" title={t('Sort')} onClick={onClick}>
               <ArrowUpDown size={15} />
             </button>
           )}
@@ -349,10 +350,10 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
             if (event.target !== event.currentTarget) return
             selectItem(null)
             openContextMenu(event, [
-              { label: 'New note', icon: <FilePlus2 size={15} />, onSelect: () => void newNoteAndOpen(null) },
-              { label: 'New note from template…', icon: <LayoutTemplate size={15} />, onSelect: () => openTemplates(null) },
-              { label: 'New folder', icon: <FolderPlus size={15} />, onSelect: () => void createFolder(null) },
-              { label: 'Import PDFs…', icon: <FileUp size={15} />, onSelect: () => void importAndOpen(null) }
+              { label: t('New note'), icon: <FilePlus2 size={15} />, onSelect: () => void newNoteAndOpen(null) },
+              { label: t('New note from template…'), icon: <LayoutTemplate size={15} />, onSelect: () => openTemplates(null) },
+              { label: t('New folder'), icon: <FolderPlus size={15} />, onSelect: () => void createFolder(null) },
+              { label: t('Import PDFs…'), icon: <FileUp size={15} />, onSelect: () => void importAndOpen(null) }
             ])
           }}
           onDragOver={(event) => {
@@ -367,7 +368,7 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
         >
           {pinned.length > 0 && (
             <>
-              <div className="sidebar-section">Favourites</div>
+              <div className="sidebar-section">{t('Favourites')}</div>
               {pinned.map((item) => (
                 <div
                   key={item.id}
@@ -383,7 +384,7 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
                   </span>
                 </div>
               ))}
-              <div className="sidebar-section">All documents</div>
+              <div className="sidebar-section">{t('All documents')}</div>
             </>
           )}
           {roots.map((item) => (
@@ -391,8 +392,8 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
           ))}
           {loaded && roots.length === 0 && (
             <div className="empty-state" style={{ height: 'auto', padding: '36px 14px' }}>
-              <p>Your library is empty.</p>
-              <p className="hint">Create a folder or a note, or import a PDF book to begin. You decide how everything is organised.</p>
+              <p>{t('Your library is empty.')}</p>
+              <p className="hint">{t('Create a folder or a note, or import a PDF book to begin. You decide how everything is organised.')}</p>
             </div>
           )}
         </div>
@@ -400,7 +401,7 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
 
       <div className="sidebar-foot">
         <button className="btn ghost small" onClick={() => openDialog((close) => <TrashDialog onClose={close} />)}>
-          <Trash2 size={14} /> Trash{trashCount ? ` (${trashCount})` : ''}
+          <Trash2 size={14} /> {t('Trash')}{trashCount ? ` (${trashCount})` : ''}
         </button>
       </div>
     </>
@@ -422,8 +423,8 @@ function SearchResults({ query, results, searching }: { query: string; results: 
   if (results.length === 0) {
     return (
       <div className="empty-state" style={{ height: 'auto', padding: '30px 14px' }}>
-        <p>No results for “{query}”.</p>
-        <p className="hint">Search looks in folder names, note titles and text, PDF names and PDF text. Diacritics are ignored, so “hadith” also finds “ḥadīth”.</p>
+        <p>{t('No results for “')}{query}”.</p>
+        <p className="hint">{t('Search looks in folder names, note titles and text, PDF names and PDF text. Diacritics are ignored, so “hadith” also finds “ḥadīth”.')}</p>
       </div>
     )
   }
@@ -438,7 +439,7 @@ function SearchResults({ query, results, searching }: { query: string; results: 
             </span>
             {result.totalMatches > 0 && <span className="hint" style={{ marginLeft: 'auto', flex: 'none' }}>{result.totalMatches}</span>}
           </div>
-          <div className="path">{result.path.length ? result.path.join(' › ') : 'Library'}</div>
+          <div className="path">{result.path.length ? result.path.join(' › ') : t('Library')}</div>
           {result.matches.map((match, index) => (
             <div
               key={index}

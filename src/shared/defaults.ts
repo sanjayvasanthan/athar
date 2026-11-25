@@ -1,6 +1,7 @@
 import type {
   ComponentStyle,
   HeadingStyle,
+  HeaderFooter,
   Honorific,
   NoteFormat,
   PageSetup,
@@ -8,26 +9,53 @@ import type {
   Settings
 } from './types'
 
-export const SCHEMA_VERSION = 1
+/** Version 2 (Athar 1.1): Google Docs page sizes, headers and footers, comments, document languages. */
+export const SCHEMA_VERSION = 2
 export const APP_NAME = 'Athar'
 export const METHODOLOGY_STATEMENT =
   "Our Islamic methodology is to follow the Qur'an and Sunnah upon the understanding of the Salaf."
 
-/** Portrait dimensions in millimetres. */
-export const PAGE_SIZES: Record<Exclude<PageSizeName, 'Custom'>, { widthMm: number; heightMm: number }> = {
-  A4: { widthMm: 210, heightMm: 297 },
-  Letter: { widthMm: 215.9, heightMm: 279.4 }
+export type Platform = 'win32' | 'darwin' | 'linux' | string
+
+/** Detect the platform in either process. */
+export function currentPlatform(): Platform {
+  if (typeof process !== 'undefined' && process.platform) return process.platform
+  if (typeof navigator !== 'undefined') {
+    const ua = navigator.userAgent
+    if (/Mac/i.test(ua)) return 'darwin'
+    if (/Win/i.test(ua)) return 'win32'
+  }
+  return 'linux'
+}
+
+const INCH = 25.4
+
+/** Portrait dimensions in millimetres: exactly the sizes offered by Google Docs' Page setup. */
+export const PAGE_SIZES: Record<Exclude<PageSizeName, 'Custom'>, { widthMm: number; heightMm: number; label: string }> = {
+  Letter: { widthMm: 8.5 * INCH, heightMm: 11 * INCH, label: 'Letter (8.5" x 11")' },
+  Tabloid: { widthMm: 11 * INCH, heightMm: 17 * INCH, label: 'Tabloid (11" x 17")' },
+  Legal: { widthMm: 8.5 * INCH, heightMm: 14 * INCH, label: 'Legal (8.5" x 14")' },
+  Statement: { widthMm: 5.5 * INCH, heightMm: 8.5 * INCH, label: 'Statement (5.5" x 8.5")' },
+  Executive: { widthMm: 7.25 * INCH, heightMm: 10.5 * INCH, label: 'Executive (7.25" x 10.5")' },
+  Folio: { widthMm: 8.5 * INCH, heightMm: 13 * INCH, label: 'Folio (8.5" x 13")' },
+  A3: { widthMm: 297, heightMm: 420, label: 'A3 (29.7 cm x 42 cm)' },
+  A4: { widthMm: 210, heightMm: 297, label: 'A4 (21 cm x 29.7 cm)' },
+  A5: { widthMm: 148, heightMm: 210, label: 'A5 (14.8 cm x 21 cm)' },
+  B4: { widthMm: 250, heightMm: 353, label: 'B4 (25 cm x 35.3 cm)' },
+  B5: { widthMm: 176, heightMm: 250, label: 'B5 (17.6 cm x 25 cm)' }
 }
 
 export const MM_TO_PX = 96 / 25.4
 export const PT_TO_PX = 96 / 72
 
+/** Google Docs' default: US Letter, portrait, 1-inch margins. */
 export function defaultPage(): PageSetup {
   return {
-    size: 'A4',
-    ...PAGE_SIZES.A4,
+    size: 'Letter',
+    widthMm: PAGE_SIZES.Letter.widthMm,
+    heightMm: PAGE_SIZES.Letter.heightMm,
     orientation: 'portrait',
-    margins: { top: 25.4, right: 25.4, bottom: 25.4, left: 25.4 },
+    margins: { top: INCH, right: INCH, bottom: INCH, left: INCH },
     style: 'blank'
   }
 }
@@ -66,16 +94,25 @@ const component = (extra: Partial<ComponentStyle> = {}): ComponentStyle => ({
   ...extra
 })
 
-export function defaultFormat(): NoteFormat {
+/**
+ * Default fonts per platform. Windows ships Calibri (including its Arabic
+ * letters), as used in Google Docs. macOS does not, so it uses Carlito, which
+ * has identical letter widths, with Noto Naskh Arabic.
+ */
+export function defaultFonts(platform: Platform = currentPlatform()): { enFont: string; arFont: string } {
+  return platform === 'win32' ? { enFont: 'Calibri', arFont: 'Calibri' } : { enFont: 'Carlito', arFont: 'Noto Naskh Arabic' }
+}
+
+export function defaultFormat(platform: Platform = currentPlatform()): NoteFormat {
   return {
     typography: {
-      enFont: 'Poppins',
-      arFont: 'Amiri',
+      ...defaultFonts(platform),
       fontSizePt: 11,
-      arScale: 1.25,
-      lineHeight: 1.5,
+      arScale: 1,
+      lineHeight: 1.15,
       paragraphSpacingPt: 0,
-      honorificScale: 0.9
+      honorificScale: 0.9,
+      honorificFont: ''
     },
     headings: [
       heading(14, { align: 'center' }),
@@ -90,44 +127,55 @@ export function defaultFormat(): NoteFormat {
     },
     footnoteNumbering: 'page',
     footnoteSizePt: 10,
-    pageNumbers: 'bottom-right'
+    // Page numbers now live in the footer (see defaultHeaderFooter); this setting is kept for old files.
+    pageNumbers: 'none'
   }
 }
 
+/** A footer with the page number on the right, as in the reference study notes. */
+export function defaultHeaderFooter(pageNumbers: NoteFormat['pageNumbers'] = 'bottom-right'): HeaderFooter {
+  const footer =
+    pageNumbers === 'none'
+      ? null
+      : { type: 'doc', content: [{ type: 'paragraph', attrs: { textAlign: pageNumbers === 'bottom-center' ? 'center' : 'right' }, content: [{ type: 'pageNumber' }] }] }
+  return { header: null, footer, firstHeader: null, firstFooter: null, differentFirst: false }
+}
+
+/** "Allah" written with its shadda and superscript alif, so every font shows the marks. */
+export const ALLAH = 'اللّٰه'
+
 export function defaultHonorifics(): Honorific[] {
   return [
-    { id: 'rahimahullah', arabic: 'رحمه الله', transliteration: 'Raḥimahullāh', quick: true, shortcut: 'Alt+1' },
-    { id: 'hafizahullah', arabic: 'حفظه الله', transliteration: 'Ḥafiẓahullāh', quick: true, shortcut: 'Alt+2' },
-    {
-      id: 'sallallahu',
-      arabic: 'صلى الله عليه وسلم',
-      transliteration: 'Ṣallallāhu ʿalayhi wa sallam',
-      quick: true,
-      shortcut: 'Alt+3'
-    },
+    { id: 'rahimahullah', arabic: `رحمه ${ALLAH}`, transliteration: 'Raḥimahullāh', quick: true, shortcut: 'Alt+1' },
+    { id: 'hafizahullah', arabic: `حفظه ${ALLAH}`, transliteration: 'Ḥafiẓahullāh', quick: true, shortcut: 'Alt+2' },
+    { id: 'sallallahu', arabic: `صلى ${ALLAH} عليه وسلم`, transliteration: 'Ṣallallāhu ʿalayhi wa sallam', quick: true, shortcut: 'Alt+3' },
     { id: 'alayhissalam', arabic: 'عليه السلام', transliteration: 'ʿAlayhis-salām', quick: true, shortcut: 'Alt+4' },
     { id: 'salla-glyph', arabic: 'ﷺ', transliteration: 'Ṣallallāhu ʿalayhi wa sallam (symbol)', quick: false, shortcut: '' },
     { id: 'subhanahu', arabic: 'سبحانه وتعالى', transliteration: 'Subḥānahu wa taʿālā', quick: false, shortcut: '' },
-    { id: 'radiyallahu-anhu', arabic: 'رضي الله عنه', transliteration: 'Raḍiyallāhu ʿanhu', quick: false, shortcut: '' },
-    { id: 'radiyallahu-anha', arabic: 'رضي الله عنها', transliteration: 'Raḍiyallāhu ʿanhā', quick: false, shortcut: '' },
-    { id: 'radiyallahu-anhum', arabic: 'رضي الله عنهم', transliteration: 'Raḍiyallāhu ʿanhum', quick: false, shortcut: '' }
+    { id: 'radiyallahu-anhu', arabic: `رضي ${ALLAH} عنه`, transliteration: 'Raḍiyallāhu ʿanhu', quick: false, shortcut: '' },
+    { id: 'radiyallahu-anha', arabic: `رضي ${ALLAH} عنها`, transliteration: 'Raḍiyallāhu ʿanhā', quick: false, shortcut: '' },
+    { id: 'radiyallahu-anhum', arabic: `رضي ${ALLAH} عنهم`, transliteration: 'Raḍiyallāhu ʿanhum', quick: false, shortcut: '' }
   ]
 }
 
-export function defaultSettings(): Settings {
+export function defaultSettings(platform: Platform = currentPlatform()): Settings {
   return {
     schemaVersion: SCHEMA_VERSION,
     onboardingDone: false,
     theme: 'black',
     defaultPage: defaultPage(),
-    defaultFormat: defaultFormat(),
+    defaultFormat: defaultFormat(platform),
     honorifics: defaultHonorifics(),
     shortcuts: {},
     sort: { key: 'name', dir: 'asc' },
     sidebarWidth: 280,
     backup: { auto: 'weekly', keep: 5, folder: '', lastBackupAt: 0 },
-    spellcheck: false,
-    autosaveDelayMs: 800
+    spellcheck: true,
+    autosaveDelayMs: 800,
+    uiLanguage: 'auto',
+    defaultLanguages: ['en', 'ar'],
+    drawing: { cursor: 'dot', cursorSize: 6 },
+    myFonts: []
   }
 }
 
@@ -142,6 +190,7 @@ export function withDefaults<T>(value: unknown, fallback: T): T {
     }
     return out as T
   }
+  if (fallback === null) return (value === undefined ? null : value) as T
   return (value === undefined || value === null || typeof value !== typeof fallback ? fallback : value) as T
 }
 

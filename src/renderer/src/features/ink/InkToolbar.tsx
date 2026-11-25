@@ -2,6 +2,7 @@ import { ArrowUpRight, Circle, Eraser, Hand, Highlighter, Minus, MousePointer2, 
 import type { ReactNode } from 'react'
 import { ColorGrid, Dropdown } from '../../components/ui'
 import type { ActiveTool, InkController } from './controller'
+import { t } from '../../i18n'
 
 const INK_COLORS = [
   '#1a1a1a', '#4a4a4a', '#8a8a8a', '#ffffff', '#cc0000', '#e06666', '#e69138', '#f1c232',
@@ -38,7 +39,7 @@ export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
   return (
     <>
       {tools.map((entry) => (
-        <button key={entry.tool} className={`icon-btn ${tool === entry.tool ? 'active' : ''}`} title={entry.label} onClick={() => ctl.setTool(entry.tool)}>
+        <button key={entry.tool} className={`icon-btn ${tool === entry.tool ? 'active' : ''}`} title={t(entry.label)} onClick={() => ctl.setTool(entry.tool)}>
           {entry.icon}
         </button>
       ))}
@@ -46,7 +47,7 @@ export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
       {showsColor && (
         <Dropdown
           trigger={({ onClick }) => (
-            <button className="icon-btn" title="Colour" onClick={onClick}>
+            <button className="icon-btn" title={t('Colour')} onClick={onClick}>
               <span className="ink-color-dot" style={{ background: style.color }} />
             </button>
           )}
@@ -64,30 +65,30 @@ export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
         </Dropdown>
       )}
       {tool !== 'select' && (
-        <label className="tb-slider" title={tool === 'text' ? 'Text size' : tool === 'eraser' ? 'Eraser size' : 'Thickness'}>
-          <span className="hint">{tool === 'text' ? 'Size' : 'Width'}</span>
+        <label className="tb-slider" title={tool === 'text' ? t('Text size') : tool === 'eraser' ? t('Eraser size') : t('Thickness')}>
+          <span className="hint">{tool === 'text' ? t('Size') : t('Width')}</span>
           <input type="range" min={widthRange[0]} max={widthRange[1]} step={tool === 'pen' || tool === 'pencil' ? 0.1 : 0.5} value={style.width} onChange={(event) => ctl.setStyle({ width: Number(event.target.value) })} />
           <span className="tb-value">{style.width.toFixed(style.width < 10 ? 1 : 0)}</span>
         </label>
       )}
       {hasOpacity && (
-        <label className="tb-slider" title="Opacity">
-          <span className="hint">Opacity</span>
+        <label className="tb-slider" title={t('Opacity')}>
+          <span className="hint">{t('Opacity')}</span>
           <input type="range" min={0.1} max={1} step={0.05} value={style.opacity} onChange={(event) => ctl.setStyle({ opacity: Number(event.target.value) })} />
           <span className="tb-value">{Math.round(style.opacity * 100)}%</span>
         </label>
       )}
       <span className="tb-sep" />
-      <button className="icon-btn" title="Undo drawing (Ctrl+Z)" disabled={!ctl.canUndo} onClick={ctl.undo}>
+      <button className="icon-btn" title={t('Undo drawing (Ctrl+Z)')} disabled={!ctl.canUndo} onClick={ctl.undo}>
         <Undo2 size={16} />
       </button>
-      <button className="icon-btn" title="Redo drawing (Ctrl+Y)" disabled={!ctl.canRedo} onClick={ctl.redo}>
+      <button className="icon-btn" title={t('Redo drawing (Ctrl+Y)')} disabled={!ctl.canRedo} onClick={ctl.redo}>
         <Redo2 size={16} />
       </button>
-      <button className="icon-btn" title="Delete selection (Delete)" disabled={!ctl.selection} onClick={ctl.deleteSelection}>
+      <button className="icon-btn" title={t('Delete selection (Delete)')} disabled={!ctl.selection} onClick={ctl.deleteSelection}>
         <Trash2 size={16} />
       </button>
-      <button className={`icon-btn ${ctl.fingerDraws ? 'active' : ''}`} title={ctl.fingerDraws ? 'Touch draws — click so that touch scrolls instead (stylus still draws)' : 'Touch scrolls — click so that touch draws'} onClick={() => ctl.setFingerDraws(!ctl.fingerDraws)}>
+      <button className={`icon-btn ${ctl.fingerDraws ? 'active' : ''}`} title={ctl.fingerDraws ? t('Touch draws — click so that touch scrolls instead (stylus still draws)') : t('Touch scrolls — click so that touch draws')} onClick={() => ctl.setFingerDraws(!ctl.fingerDraws)}>
         <Hand size={16} />
       </button>
     </>

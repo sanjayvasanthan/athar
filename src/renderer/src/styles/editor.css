@@ -294,6 +294,8 @@ textarea.ink-text-edit {
 /* Honorifics */
 .note-content .honorific {
   font-size: calc(1em * var(--honorific-scale));
+  /* Unset (inherits the surrounding font) unless the note pins honorifics to a font. */
+  font-family: var(--honorific-font);
   unicode-bidi: isolate;
   white-space: nowrap;
 }

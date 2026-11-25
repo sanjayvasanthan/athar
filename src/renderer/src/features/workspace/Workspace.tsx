@@ -1,10 +1,11 @@
-import { SCHEMA_VERSION } from '@shared/defaults'
+import { SCHEMA_VERSION, defaultHeaderFooter } from '@shared/defaults'
 import type { NoteDoc, Template } from '@shared/types'
 import { DockviewReact, themeLight, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { BookOpen, FilePlus2, FileText, FileUp, FolderPlus, LayoutTemplate, SquareSplitHorizontal, SquareSplitVertical, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Logo } from '../../components/Logo'
+import { t, useT } from '../../i18n'
 import { createFolder, isLive, onExpandedChange, revealItem, targetFolderId, useLibrary } from '../../state/library'
 import { openContextMenu } from '../../state/ui'
 import { PANEL_PREFIX, setDockApi, splitActive } from '../../state/workspace'
@@ -54,18 +55,18 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
   const source = useMemo<DocSource>(
     () => ({
       key: `template:${templateId}`,
-      title: 'Template',
+      title: t('Template'),
       itemId: null,
       load: async () => {
         const found = (await window.athar.api.listTemplates()).find((entry) => entry.id === templateId)
         if (!found) throw new Error('This template no longer exists.')
         template.current = found
         api.setTitle(`Template: ${found.name}`)
-        return { schemaVersion: SCHEMA_VERSION, id: found.id, content: found.content, page: found.page, format: found.format, ink: {}, updatedAt: found.updatedAt } satisfies NoteDoc
+        return { schemaVersion: SCHEMA_VERSION, id: found.id, content: found.content, page: found.page, format: found.format, ink: {}, headerFooter: found.headerFooter ?? defaultHeaderFooter(), comments: [], languages: ['en', 'ar'], updatedAt: found.updatedAt } satisfies NoteDoc
       },
       save: async (doc) => {
         if (!template.current) return
-        template.current = { ...template.current, content: doc.content, page: doc.page, format: doc.format }
+        template.current = { ...template.current, content: doc.content, page: doc.page, format: doc.format, headerFooter: doc.headerFooter }
         await window.athar.api.saveTemplate(template.current)
       }
     }),
@@ -97,18 +98,18 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
       onAuxClick={(event) => event.button === 1 && close()}
       onContextMenu={(event) =>
         openContextMenu(event, [
-          { label: 'Close', shortcut: 'Ctrl+W', onSelect: close },
+          { label: t('Close'), shortcut: 'Ctrl+W', onSelect: close },
           {
-            label: 'Close other tabs',
+            label: t('Close other tabs'),
             onSelect: () => {
               for (const panel of [...api.group.panels]) if (panel.id !== api.id) panel.api.close()
             }
           },
-          { label: 'Close all tabs', onSelect: () => [...containerApi.panels].forEach((panel) => panel.api.close()) },
+          { label: t('Close all tabs'), onSelect: () => [...containerApi.panels].forEach((panel) => panel.api.close()) },
           { separator: true },
-          { label: 'Split right', icon: <SquareSplitHorizontal size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'right' }) },
-          { label: 'Split down', icon: <SquareSplitVertical size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'bottom' }) },
-          ...(params.itemId ? [{ separator: true } as const, { label: 'Show in library', onSelect: () => revealItem(params.itemId!) }] : [])
+          { label: t('Split right'), icon: <SquareSplitHorizontal size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'right' }) },
+          { label: t('Split down'), icon: <SquareSplitVertical size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'bottom' }) },
+          ...(params.itemId ? [{ separator: true } as const, { label: t('Show in library'), onSelect: () => revealItem(params.itemId!) }] : [])
         ])
       }
     >
@@ -118,7 +119,7 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
       </span>
       <button
         className="icon-btn close"
-        title="Close (Ctrl+W)"
+        title={t('Close (Ctrl+W)')}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation()
@@ -132,6 +133,7 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
 }
 
 function GroupActions({ group }: IDockviewHeaderActionsProps): ReactNode {
+  const tr = useT()
   const [count, setCount] = useState(group.panels.length)
   useEffect(() => {
     const update = (): void => setCount(group.panels.length)
@@ -141,10 +143,10 @@ function GroupActions({ group }: IDockviewHeaderActionsProps): ReactNode {
   }, [group])
   return (
     <div className="dock-actions">
-      <button className="icon-btn" title="Move this tab to a new pane on the right (view two documents side by side)" disabled={count < 2} onClick={() => splitActive('right')}>
+      <button className="icon-btn" title={tr('Move this tab to a new pane on the right (view two documents side by side)')} disabled={count < 2} onClick={() => splitActive('right')}>
         <SquareSplitHorizontal size={14} />
       </button>
-      <button className="icon-btn" title="Move this tab to a new pane below" disabled={count < 2} onClick={() => splitActive('below')}>
+      <button className="icon-btn" title={tr('Move this tab to a new pane below')} disabled={count < 2} onClick={() => splitActive('below')}>
         <SquareSplitVertical size={14} />
       </button>
     </div>
@@ -152,24 +154,25 @@ function GroupActions({ group }: IDockviewHeaderActionsProps): ReactNode {
 }
 
 function EmptyWorkspace(): ReactNode {
+  const tr = useT()
   return (
     <div className="welcome-pane">
       <div className="empty-state">
         <Logo size={72} variant="mark" />
         <h2>Athar</h2>
-        <p>Open a note or a book from the library, or start something new. Drag a tab to the edge of the workspace to view two documents side by side.</p>
+        <p>{tr('Open a note or a book from the library, or start something new. Drag a tab onto a document to view two side by side.')}</p>
         <div className="quick">
           <button className="btn primary" onClick={() => void newNoteAndOpen(targetFolderId())}>
-            <FilePlus2 size={15} /> New note
+            <FilePlus2 size={15} /> {tr('New note')}
           </button>
           <button className="btn" onClick={() => openTemplates()}>
-            <LayoutTemplate size={15} /> From template
+            <LayoutTemplate size={15} /> {tr('From template')}
           </button>
           <button className="btn" onClick={() => void importAndOpen(targetFolderId())}>
-            <FileUp size={15} /> Import PDF
+            <FileUp size={15} /> {tr('Import PDF')}
           </button>
           <button className="btn" onClick={() => void createFolder(targetFolderId())}>
-            <FolderPlus size={15} /> New folder
+            <FolderPlus size={15} /> {tr('New folder')}
           </button>
         </div>
       </div>
@@ -247,8 +250,11 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
     []
   )
 
+  const tr = useT()
+  const dropLabels = `.athar-dock{--athar-drop-move:${JSON.stringify(tr('Move here'))};--athar-drop-left:${JSON.stringify(tr('Split left'))};--athar-drop-right:${JSON.stringify(tr('Split right'))};--athar-drop-top:${JSON.stringify(tr('Split above'))};--athar-drop-bottom:${JSON.stringify(tr('Split below'))}}`
   return (
     <div className="workspace athar-dock">
+      <style>{dropLabels}</style>
       <DockviewReact
         theme={themeLight}
         components={components}
@@ -258,6 +264,10 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
         onReady={onReady}
         disableFloatingGroups
         defaultRenderer="always"
+        // Dragging a tab: no thin strips along the outer edges of the window, and the preview
+        // always covers the half of the pane the document will take (or the whole pane for "move here").
+        dndEdges={false}
+        dropOverlayModel={() => ({ size: { value: 50, type: 'percentage' }, activationSize: { value: 30, type: 'percentage' }, smallWidthBoundary: 0, smallHeightBoundary: 0 })}
       />
     </div>
   )

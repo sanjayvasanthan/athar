@@ -1,4 +1,4 @@
-import { AlertCircle, Check, CheckCircle2, Info, X } from 'lucide-react'
+import { AlertCircle, Check, CheckCircle2, ChevronRight, Info, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { closeContextMenu, dismissToast, openDialog, useUI, type MenuEntry } from '../state/ui'
+import { t } from '../i18n'
 
 // ───────────────────────── Popover ─────────────────────────
 
@@ -44,7 +45,8 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
 
   useEffect(() => {
     const onDown = (event: MouseEvent): void => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose()
+      // Clicks inside any popover (for example an open submenu) do not close this one.
+      if (ref.current && !ref.current.contains(event.target as Node) && !(event.target as Element).closest?.('.popover')) onClose()
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
@@ -55,9 +57,12 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
     // Capture phase so the popover closes even if something stops propagation.
     document.addEventListener('mousedown', onDown, true)
     document.addEventListener('keydown', onKey, true)
+    // Close when Athar loses focus (switching to another window), like native menus.
+    window.addEventListener('blur', onClose)
     return () => {
       document.removeEventListener('mousedown', onDown, true)
       document.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('blur', onClose)
     }
   }, [onClose])
 
@@ -101,8 +106,11 @@ export function Dropdown({ trigger, children, className, align }: DropdownProps)
 // ───────────────────────── Menus ─────────────────────────
 
 export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => void }): ReactNode {
+  const [open, setOpen] = useState<{ index: number; rect: DOMRect } | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <div className="menu" role="menu">
+    <div className="menu" role="menu" onMouseLeave={() => clearTimeout(timer.current)}>
       {items.map((item, index) => {
         if ('separator' in item) return <div key={index} className="menu-sep" />
         if ('heading' in item) {
@@ -112,19 +120,53 @@ export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => 
             </div>
           )
         }
+        if ('submenu' in item) {
+          const show = (element: HTMLElement): void => setOpen({ index, rect: element.getBoundingClientRect() })
+          return (
+            <div key={index}>
+              <button
+                role="menuitem"
+                aria-haspopup="menu"
+                className={`menu-item ${open?.index === index ? 'focused' : ''}`}
+                disabled={item.disabled}
+                onMouseEnter={(event) => {
+                  const element = event.currentTarget
+                  clearTimeout(timer.current)
+                  timer.current = setTimeout(() => show(element), 120)
+                }}
+                onClick={(event) => show(event.currentTarget)}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+                <ChevronRight size={14} className="submenu-arrow" />
+              </button>
+              {open?.index === index && (
+                <Popover anchor={{ left: open.rect.right - 4, right: open.rect.right - 4, top: open.rect.top - 6, bottom: open.rect.top - 10 }} onClose={() => setOpen(null)}>
+                  <MenuList items={item.submenu} onDone={onDone} />
+                </Popover>
+              )}
+            </div>
+          )
+        }
         return (
           <button
             key={index}
             role="menuitem"
             className={`menu-item ${item.danger ? 'danger' : ''}`}
             disabled={item.disabled}
+            onMouseEnter={() => {
+              clearTimeout(timer.current)
+              timer.current = setTimeout(() => setOpen(null), 150)
+            }}
             onClick={() => {
               onDone()
               item.onSelect()
             }}
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span className={item.arabic ? 'arabic' : undefined} dir={item.arabic ? 'auto' : undefined}>
+              {item.label}
+            </span>
             {item.checked && <Check size={14} className="check" />}
             {item.shortcut && <span className="shortcut">{item.shortcut}</span>}
           </button>
@@ -161,8 +203,9 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const focusable = ref.current?.querySelector<HTMLElement>('[data-autofocus], input, textarea, select, button.primary')
-    focusable?.focus()
+    const focusable = ref.current?.querySelector<HTMLElement>('[data-autofocus], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button.primary:not(:disabled)')
+    // With nothing to focus yet, the dialog itself takes it, so keys never reach the note underneath.
+    ;(focusable ?? ref.current)?.focus()
     if (focusable instanceof HTMLInputElement) focusable.select()
     return () => previous?.focus?.()
   }, [])
@@ -199,11 +242,11 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
         event.stopPropagation()
       }}
     >
-      <div ref={ref} className={`dialog ${size === 'normal' ? '' : size}`} role="dialog" aria-modal="true">
+      <div ref={ref} className={`dialog ${size === 'normal' ? '' : size}`} role="dialog" aria-modal="true" tabIndex={-1} style={{ outline: 'none' }}>
         <div className="dialog-head">
           <span>{title}</span>
           <span className="spacer" />
-          <button className="icon-btn" onClick={onClose} title="Close">
+          <button className="icon-btn" onClick={onClose} title={t('Close')}>
             <X size={16} />
           </button>
         </div>
@@ -246,7 +289,7 @@ export function confirmDialog(options: {
           footer={
             <>
               <button className="btn" onClick={() => finish(false)}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button className={`btn ${options.danger ? 'danger' : 'primary'}`} data-autofocus onClick={() => finish(true)}>
                 {options.confirmLabel ?? 'OK'}
@@ -292,7 +335,7 @@ function PromptBody({
       footer={
         <>
           <button className="btn" onClick={() => done(null)}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" disabled={!value.trim()} onClick={submit}>
             {options.confirmLabel ?? 'OK'}
@@ -412,7 +455,7 @@ export function ColorGrid({
           <span />
         )}
         <label className="row hint" style={{ gap: 6 }}>
-          Custom
+          {t('Custom')}
           <input type="color" className="swatch-input" value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onChange={(event) => onPick(event.target.value)} />
         </label>
       </div>

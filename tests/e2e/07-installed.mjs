@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { _electron as electron } from 'playwright-core'
 import { makeSamplePdf } from './fixtures.mjs'
-import { check, failureCount, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
+import { check, failureCount, fileMenu, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
 
 const executablePath = process.argv[2]
 if (!executablePath || !existsSync(executablePath)) {
@@ -47,17 +47,16 @@ const fonts = await page.evaluate(async () => {
   return { poppins: document.fonts.check('16px "Poppins"'), arabic: [...document.fonts].some((font) => font.family.includes('Athar Amiri') && font.status === 'loaded') }
 })
 check('bundled fonts load (Poppins and Arabic)', fonts.poppins && fonts.arabic, JSON.stringify(fonts))
-await page.waitForFunction(() => document.querySelector('.save-state')?.textContent === 'Saved', null, { timeout: 8000 })
+await page.waitForFunction(() => document.querySelector('.save-state')?.textContent .startsWith('Saved'), null, { timeout: 8000 })
 check('note saved to the data folder', existsSync(join(dataDir, 'Library', 'index.json')))
 
 // PDF export through the hidden print window
 const pdfPath = join(outDir, 'installed-export.pdf')
 rmSync(pdfPath, { force: true })
 await stubSaveDialog(app, pdfPath)
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Export as PDF")')
+await fileMenu(page, 'Download', 'PDF document')
 const exported = await page
-  .waitForFunction(() => [...document.querySelectorAll('.toast')].some((toast) => toast.textContent.includes('Exported to')), null, { timeout: 90000 })
+  .waitForFunction(() => [...document.querySelectorAll('.toast')].some((toast) => toast.textContent.includes('Saved to')), null, { timeout: 90000 })
   .then(() => true, () => false)
 check('PDF export works in the installed app', exported && existsSync(pdfPath) && statSync(pdfPath).size > 8000)
 

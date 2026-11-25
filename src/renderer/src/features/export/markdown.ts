@@ -22,6 +22,7 @@ function inline(nodes: PMJson[] | undefined, context: Context): string {
       out += '  \n'
       continue
     }
+    if (node.type === 'pageNumber') continue
     if (node.type === 'footnote') {
       context.footnotes.push(inline(node.content, context))
       out += `[^${context.footnotes.length}]`
@@ -90,6 +91,10 @@ function block(node: PMJson, context: Context): string {
     case 'bulletList':
     case 'orderedList':
       return list(node, context, 0)
+    case 'taskList':
+      return (node.content ?? []).map((item) => `- [${item.attrs?.checked ? 'x' : ' '}] ${blocks(item.content, context).replace(/\n+/g, ' ')}`).join('\n')
+    case 'tableOfContents':
+      return ''
     case 'blockquote':
     case 'callout':
       return quote(blocks(node.content, context))

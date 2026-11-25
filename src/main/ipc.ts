@@ -2,7 +2,7 @@ import { API_METHODS, IPC_PREFIX, type AtharApi } from '@shared/ipc'
 import { app, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { join } from 'node:path'
 import { BACKUP_EXTENSION, backupFolder, createBackupAt, defaultBackupName, listBackups, restoreBackupFrom } from './backup'
-import { exportNotePdf, notifyPrintReady, saveFile } from './exporter'
+import { exportNotePdf, notifyPrintReady, printNote, saveFile } from './exporter'
 import { search } from './search'
 import { library } from './storage/library'
 import { paths } from './storage/paths'
@@ -24,7 +24,7 @@ type Handlers = {
 const handlers: Handlers = {
   // ── App ──
   async getAppInfo() {
-    return { version: app.getVersion(), dataDir: paths.root(), backupDir: backupFolder(await getSettings()) }
+    return { version: app.getVersion(), dataDir: paths.root(), backupDir: backupFolder(await getSettings()), platform: process.platform, locale: app.getLocale() }
   },
   async setTheme(_event, theme) {
     applyTheme(theme)
@@ -40,6 +40,36 @@ const handlers: Handlers = {
   },
   async flushed() {
     finishClosing()
+  },
+
+  // ── Spelling (uses the operating system's own dictionaries, offline) ──
+  async spellcheckLanguages() {
+    return process.platform === 'darwin' ? [] : session.defaultSession.availableSpellCheckerLanguages
+  },
+  async setSpellcheckLanguages(_event, codes) {
+    if (process.platform === 'darwin') return [] // macOS detects the language itself
+    const available = session.defaultSession.availableSpellCheckerLanguages
+    const chosen: string[] = []
+    for (const code of codes) {
+      const match = available.find((entry) => entry.toLowerCase() === code.toLowerCase()) ?? available.find((entry) => entry.toLowerCase().split('-')[0] === code.toLowerCase().split('-')[0])
+      if (match && !chosen.includes(match)) chosen.push(match)
+    }
+    if (chosen.length) session.defaultSession.setSpellCheckerLanguages(chosen)
+    return chosen
+  },
+  async replaceMisspelling(event, word) {
+    event.sender.replaceMisspelling(word)
+  },
+  async addToDictionary(_event, word) {
+    session.defaultSession.addWordToSpellCheckerDictionary(word)
+  },
+  async editCommand(event, command) {
+    const contents = event.sender
+    if (command === 'cut') contents.cut()
+    else if (command === 'copy') contents.copy()
+    else if (command === 'paste') contents.paste()
+    else if (command === 'pasteAndMatchStyle') contents.pasteAndMatchStyle()
+    else if (command === 'selectAll') contents.selectAll()
   },
 
   // ── Settings and workspace ──
@@ -74,6 +104,7 @@ const handlers: Handlers = {
   moveItems: (_event, ids, parentId) => library.move(ids, parentId),
   setPinned: (_event, id, pinned) => library.setPinned(id, pinned),
   duplicateItem: (_event, id) => library.duplicate(id),
+  makeCopy: (_event, id, options) => library.makeCopy(id, options),
   trashItems: (_event, ids) => library.trash(ids),
   restoreItems: (_event, ids) => library.restore(ids),
   deletePermanently: (_event, ids) => library.deletePermanently(ids),
@@ -82,6 +113,8 @@ const handlers: Handlers = {
   // ── Notes ──
   loadNote: (_event, id) => library.loadNote(id),
   saveNote: (_event, doc, plainText) => library.saveNote(doc, plainText),
+  listVersions: (_event, id) => library.listVersions(id),
+  loadVersion: (_event, id, versionId) => library.loadVersion(id, versionId),
 
   // ── PDFs ──
   loadPdfState: (_event, id) => library.loadPdfState(id),
@@ -100,6 +133,7 @@ const handlers: Handlers = {
 
   // ── Export ──
   exportNotePdf: (_event, id, suggestedName) => exportNotePdf(id, suggestedName),
+  printNote: (_event, id) => printNote(id),
   saveFile: (_event, suggestedName, filters, data) => saveFile(suggestedName, filters, data),
   async printReady(event, pageCount) {
     notifyPrintReady(event.sender.id, pageCount)

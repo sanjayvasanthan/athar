@@ -9,6 +9,9 @@ declare module '@tiptap/core' {
     find: {
       setFindQuery: (query: string) => ReturnType
       findStep: (direction: 1 | -1) => ReturnType
+      /** Replace the highlighted match and move to the next one. */
+      replaceCurrent: (text: string) => ReturnType
+      replaceAll: (text: string) => ReturnType
     }
   }
 }
@@ -92,11 +95,45 @@ export const Find = Extension.create({
             dispatch(tr)
           }
           return true
+        },
+      replaceCurrent:
+        (text) =>
+        ({ state, tr, dispatch }) => {
+          const value = findKey.getState(state)
+          if (!value || value.current < 0 || !value.hits[value.current]) return false
+          if (dispatch) {
+            const hit = value.hits[value.current]
+            const marks = state.doc.resolve(hit.from).marksAcross(state.doc.resolve(hit.to)) ?? undefined
+            tr.replaceWith(hit.from, hit.to, text ? state.schema.text(text, marks) : [])
+            const hits = search(tr.doc, value.query)
+            const next = hits.findIndex((candidate) => candidate.from >= hit.from + text.length)
+            const current = hits.length ? (next >= 0 ? next : 0) : -1
+            tr.setMeta(findKey, { query: value.query, hits, current })
+            if (current >= 0) tr.setSelection(TextSelection.create(tr.doc, hits[current].from, hits[current].to)).scrollIntoView()
+            dispatch(tr)
+          }
+          return true
+        },
+      replaceAll:
+        (text) =>
+        ({ state, tr, dispatch }) => {
+          const value = findKey.getState(state)
+          if (!value || !value.hits.length) return false
+          if (dispatch) {
+            for (const hit of [...value.hits].reverse()) {
+              const marks = state.doc.resolve(hit.from).marksAcross(state.doc.resolve(hit.to)) ?? undefined
+              tr.replaceWith(hit.from, hit.to, text ? state.schema.text(text, marks) : [])
+            }
+            tr.setMeta(findKey, { query: value.query, hits: search(tr.doc, value.query), current: -1 })
+            dispatch(tr)
+          }
+          return true
         }
     }
   },
 
   addProseMirrorPlugins() {
+
     return [
       new Plugin<FindState>({
         key: findKey,

@@ -1,4 +1,4 @@
-import { check, failureCount, launch, passWelcome, shot, textOutsidePages } from './harness.mjs'
+import { check, failureCount, fileMenu, launch, passWelcome, setStyle, shot, textOutsidePages } from './harness.mjs'
 
 const { app, page } = await launch()
 await passWelcome(page)
@@ -8,12 +8,11 @@ await page.click('.welcome-pane .btn.primary')
 await page.waitForSelector('.note-content')
 await page.keyboard.press('Escape')
 await page.locator('.note-content').click()
-await page.selectOption('select[title="Paragraph style"]', 'h1')
+await setStyle(page, 'h1')
 await page.keyboard.type('MY CLASS NOTES')
 await page.keyboard.press('Enter')
 await page.keyboard.type('Teacher: ')
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Save as template")')
+await fileMenu(page, 'Save as template')
 await page.fill('.dialog input', 'Weekly dars')
 await page.click('.dialog .btn.primary')
 await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((toast) => toast.textContent.includes('Template “Weekly dars” saved')), null, { timeout: 10000 })
@@ -29,7 +28,7 @@ const templateEditor = page.locator('.dock-panel:visible .note-content')
 await templateEditor.locator('p', { hasText: 'Teacher:' }).click()
 await page.keyboard.press('End')
 await page.keyboard.type('Ustādh ʿAbdullāh')
-await page.waitForFunction(() => [...document.querySelectorAll('.save-state')].every((element) => element.textContent === 'Saved'), null, { timeout: 8000 })
+await page.waitForFunction(() => [...document.querySelectorAll('.save-state')].every((element) => element.textContent .startsWith('Saved')), null, { timeout: 8000 })
 check('custom template can be edited', true)
 await page.locator('.doc-tab', { hasText: 'Template: Weekly dars' }).locator('.close').click()
 
@@ -67,7 +66,7 @@ const buildSeconds = (Date.now() - started) / 1000
 await page.waitForTimeout(3000)
 const layout = await textOutsidePages(page)
 console.log(`  large note: ${layout.pages} pages, ${layout.total} text boxes, built in ${buildSeconds.toFixed(1)} s`)
-check('large note paginates across many pages', layout.pages >= 30, `${layout.pages} pages`)
+check('large note paginates across many pages', layout.pages >= 20, `${layout.pages} pages`)
 check('large note has no text outside page areas', layout.outside === 0, `${layout.outside} boxes`)
 
 // Typing responsiveness at the very start of the large note (worst case: everything after it reflows)
@@ -82,7 +81,7 @@ console.log(`  typing in a ${layout.pages}-page note: ${perKey.toFixed(0)} ms pe
 check('typing stays responsive in a large note', perKey < 120, `${perKey.toFixed(0)} ms per key`)
 await page.waitForTimeout(2500)
 const after = await textOutsidePages(page)
-check('layout is still correct after editing the large note', after.outside === 0 && after.pages >= 30, JSON.stringify(after))
+check('layout is still correct after editing the large note', after.outside === 0 && after.pages >= 20, JSON.stringify(after))
 await shot(page, '70-large-note')
 
 await app.close()

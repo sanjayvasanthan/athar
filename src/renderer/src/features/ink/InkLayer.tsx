@@ -1,6 +1,8 @@
 import type { InkElement, InkShape, InkStroke, InkText } from '@shared/types'
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useSettings } from '../../state/settings'
 import type { InkController } from './controller'
+import { drawCursor } from './cursor'
 import { arrowHead, boundsOf, boxesIntersect, hitTest, newInkId, rescale, strokePath, translate, unionBounds, type Box, type Point } from './geometry'
 
 interface InkLayerProps {
@@ -112,6 +114,7 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftText, setDraftText] = useState<InkText | null>(null)
 
+  const drawing = useSettings((state) => state.settings.drawing)
   const selectedIds = ctl.selection?.page === page ? ctl.selection.ids : []
   const chrome = 1 / Math.max(0.2, zoom)
 
@@ -315,7 +318,8 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
 
   const texts = shown.filter((element): element is InkText => element.type === 'text')
   const editing = draftText && editingId === draftText.id ? draftText : texts.find((element) => element.id === editingId)
-  const cursor = !active ? undefined : ctl.tool === 'select' ? 'default' : ctl.tool === 'text' ? 'text' : ctl.tool === 'eraser' ? 'cell' : 'crosshair'
+  // Pointer shape from Settings → Drawing (a dot by default); the eraser shows its real size.
+  const cursor = !active ? undefined : drawCursor(drawing.cursor, drawing.cursorSize, ctl.style.color, ctl.style.width, ctl.tool, zoom)
   const hasContent = shown.length > 0 || draft !== null || editing !== undefined
 
   if (!active && !hasContent) return null

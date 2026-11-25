@@ -6,6 +6,7 @@ import { getItem } from '../../state/library'
 import { reportError, toast } from '../../state/ui'
 import { openTemplateEditor } from '../../state/workspace'
 import { newNoteAndOpen } from '../library/Sidebar'
+import { t } from '../../i18n'
 
 /**
  * Choose a template for a new note, and manage custom templates.
@@ -21,7 +22,7 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
     window.athar.api
       .listTemplates()
       .then(setTemplates)
-      .catch((error) => reportError(error, 'Could not load templates'))
+      .catch((error) => reportError(error, t('Could not load templates')))
   }
   useEffect(reload, [])
 
@@ -35,33 +36,33 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
   }
 
   const duplicate = async (template: Template): Promise<void> => {
-    const copyName = await promptDialog({ title: 'New template', label: 'Template name', initial: template.builtin ? `My ${template.name.toLowerCase()}` : `${template.name} (copy)`, confirmLabel: 'Create' })
+    const copyName = await promptDialog({ title: t('New template'), label: t('Template name'), initial: template.builtin ? `My ${template.name.toLowerCase()}` : `${template.builtin ? t(template.name) : template.name} (copy)`, confirmLabel: t('Create') })
     if (!copyName) return
     try {
       const id = crypto.randomUUID()
       await window.athar.api.saveTemplate({ ...template, id, name: copyName, builtin: false, description: template.builtin ? template.description : template.description || 'Custom template', updatedAt: Date.now() })
-      toast(`Template “${copyName}” created`, 'success')
+      toast(t('Template “{copyName}” created', { copyName: copyName }), 'success')
       setSelected(id)
       reload()
     } catch (error) {
-      reportError(error, 'Could not create the template')
+      reportError(error, t('Could not create the template'))
     }
   }
 
   const remove = async (template: Template): Promise<void> => {
-    if (!(await confirmDialog({ title: 'Delete template?', message: `“${template.name}” will be deleted. Notes already created from it are not affected.`, confirmLabel: 'Delete', danger: true }))) return
+    if (!(await confirmDialog({ title: t('Delete template?'), message: t('“{name}” will be deleted. Notes already created from it are not affected.', { name: template.name }), confirmLabel: t('Delete'), danger: true }))) return
     try {
       await window.athar.api.deleteTemplate(template.id)
       setSelected('builtin-blank')
       reload()
     } catch (error) {
-      reportError(error, 'Could not delete the template')
+      reportError(error, t('Could not delete the template'))
     }
   }
 
   return (
     <Dialog
-      title="New note from template"
+      title={t('New note from template')}
       size="xwide"
       onClose={onClose}
       onSubmit={create}
@@ -69,8 +70,8 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
         <>
           {chosen && (
             <span className="left row">
-              <button className="btn ghost" onClick={() => void duplicate(chosen)} title="Make an editable copy of this template">
-                <Copy size={14} /> Duplicate
+              <button className="btn ghost" onClick={() => void duplicate(chosen)} title={t('Make an editable copy of this template')}>
+                <Copy size={14} /> {t('Duplicate')}
               </button>
               {!chosen.builtin && (
                 <>
@@ -81,29 +82,29 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
                       onClose()
                     }}
                   >
-                    <Pencil size={14} /> Edit template
+                    <Pencil size={14} /> {t('Edit template')}
                   </button>
                   <button className="btn ghost" onClick={() => void remove(chosen)}>
-                    <Trash2 size={14} /> Delete
+                    <Trash2 size={14} /> {t('Delete')}
                   </button>
                 </>
               )}
             </span>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" disabled={!chosen} onClick={create}>
-            Create note
+            {t('Create note')}
           </button>
         </>
       }
     >
       <div className="field-row">
-        <label>Note name</label>
-        <input className="field" dir="auto" placeholder={chosen && chosen.id !== 'builtin-blank' ? chosen.name : 'Untitled note'} value={name} onChange={(event) => setName(event.target.value)} />
+        <label>{t('Note name')}</label>
+        <input className="field" dir="auto" placeholder={chosen && chosen.id !== 'builtin-blank' ? chosen.name : t('Untitled note')} value={name} onChange={(event) => setName(event.target.value)} />
         <span className="hint" style={{ flex: 'none' }}>
-          in {folder ? `“${folder.name}”` : 'Library'}
+          {t('in')} {folder ? `“${folder.name}”` : t('Library')}
         </span>
       </div>
       {!templates ? (
@@ -113,16 +114,16 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
           {templates.map((template) => (
             <button key={template.id} className={`template-card ${template.id === selected ? 'on' : ''}`} onClick={() => setSelected(template.id)} onDoubleClick={create}>
               <span className="name" dir="auto">
-                {template.name}
+                {template.builtin ? t(template.name) : template.name}
               </span>
-              <span className="desc">{template.description}</span>
-              <span className="tag">{template.builtin ? 'Built-in' : 'Custom'}</span>
+              <span className="desc">{template.builtin ? t(template.description) : template.description}</span>
+              <span className="tag">{template.builtin ? t('Built-in') : t('Custom')}</span>
             </button>
           ))}
         </div>
       )}
       <p className="hint" style={{ marginTop: 14 }}>
-        To make your own template, open any note and choose Export ▸ Save as template, or duplicate one here and edit it.
+        {t('To make your own template, open any note and choose File ▸ Save as template, or duplicate one here and edit it.')}
       </p>
     </Dialog>
   )

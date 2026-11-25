@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core'
 import type { Honorific } from '@shared/types'
 import { toast } from '../../state/ui'
+import { t } from '../../i18n'
 
 /**
  * Honorific quick-insert, available everywhere in the app.
@@ -43,6 +44,6 @@ export function insertHonorific(honorific: Honorific): boolean {
   if (editor && !editor.isDestroyed && editor.isEditable && (editor.isFocused || focused === document.body || editor.view.dom.closest('.note-pane')?.contains(focused))) {
     return editor.commands.insertHonorific(honorific.arabic)
   }
-  toast('Click where you want the honorific to go first — in a note or any text field.')
+  toast(t('Click where you want the honorific to go first — in a note or any text field.'))
   return false
 }

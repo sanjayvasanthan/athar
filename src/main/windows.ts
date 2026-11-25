@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const TITLE_BAR_HEIGHT = 40
+const IS_MAC = process.platform === 'darwin'
 
 export const THEME_COLORS: Record<ThemeName, { background: string; symbol: string }> = {
   black: { background: '#000000', symbol: '#e8eaed' },
@@ -96,7 +97,8 @@ export function applyTheme(theme: ThemeName): void {
   const colors = THEME_COLORS[theme]
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setBackgroundColor(colors.background)
-    mainWindow.setTitleBarOverlay({ color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT })
+    // macOS draws its own traffic-light buttons; the overlay only exists on Windows and Linux.
+    if (!IS_MAC) mainWindow.setTitleBarOverlay({ color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT })
   }
 }
 
@@ -122,8 +124,9 @@ export function createMainWindow(theme: ThemeName, iconPath: string): BrowserWin
     show: false,
     icon: iconPath,
     backgroundColor: colors.background,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT },
+    ...(IS_MAC
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 13 } }
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT } }),
     webPreferences: {
       preload: preloadPath(),
       contextIsolation: true,
@@ -134,6 +137,18 @@ export function createMainWindow(theme: ThemeName, iconPath: string): BrowserWin
   })
   mainWindow = win
   lockDownNavigation(win)
+  // Right-clicks are shown with Athar's own menu, including spelling suggestions from the system dictionary.
+  win.webContents.on('context-menu', (_event, params) => {
+    sendEvent({
+      type: 'context-menu',
+      x: params.x,
+      y: params.y,
+      misspelledWord: params.misspelledWord,
+      suggestions: params.dictionarySuggestions.slice(0, 6),
+      isEditable: params.isEditable,
+      selectionText: params.selectionText
+    })
+  })
   if (state.maximized) win.maximize()
   win.once('ready-to-show', () => win.show())
 

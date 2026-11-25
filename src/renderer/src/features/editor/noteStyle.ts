@@ -1,9 +1,8 @@
 import { MM_TO_PX, pagePixels } from '@shared/defaults'
 import type { ComponentKind, NoteFormat, PageSetup } from '@shared/types'
 import type { CSSProperties } from 'react'
-import { ARABIC_FONTS, ENGLISH_FONTS, arabicFamily } from '../../fonts/fonts'
+import { ARABIC_SAFETY, arabicFamily, fontInfo, fontStack, latinFamily, runFontStack } from '../../fonts/fonts'
 import type { PaginationConfig } from './extensions/pagination'
-import { fontSlug } from './extensions/formatting'
 
 export const PAGE_GAP = 22
 
@@ -54,15 +53,16 @@ const COMPONENT_PREFIX: Record<ComponentKind, string> = { quran: 'q', hadith: 'h
 export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): CSSProperties {
   const { typography } = format
   const metrics = pageMetrics(page)
-  const english = ENGLISH_FONTS.find((font) => font.name === typography.enFont) ?? ENGLISH_FONTS[0]
-  const fallback = english.kind === 'serif' ? '"Noto Serif", "Times New Roman", serif' : '"Inter", "Segoe UI", system-ui, sans-serif'
-  const docArabic = `"${arabicFamily(typography.arFont, typography.arScale)}"`
+  const english = fontInfo(typography.enFont)
+  const fallback = `"${ARABIC_SAFETY()}", ${english.kind === 'serif' ? '"Noto Serif", "Times New Roman", serif' : '"Inter", "Segoe UI", system-ui, sans-serif'}`
+  const docArabic = `"${arabicFamily(typography.arFont, typography.arScale) ?? ARABIC_SAFETY()}"`
+  const docEnglish = `"${latinFamily(english.name)}"`
 
   const vars: Record<string, string | number> = {
     '--doc-ar': docArabic,
-    '--doc-en': `"${english.name}"`,
+    '--doc-en': docEnglish,
     '--doc-fallback': fallback,
-    '--doc-font': `${docArabic}, "${english.name}", ${fallback}`,
+    '--doc-font': fontStack(typography.enFont, typography.arFont, typography.arScale),
     '--doc-size': `${typography.fontSizePt}pt`,
     '--doc-lh': typography.lineHeight,
     '--doc-pspace': `${typography.paragraphSpacingPt}pt`,
@@ -76,8 +76,8 @@ export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): C
     '--content-h': `${metrics.height - metrics.marginTop - metrics.marginBottom}px`
   }
 
-  // One variable per bundled Arabic font, at this note's Arabic scale, for runs with an explicit font.
-  for (const font of ARABIC_FONTS) vars[`--ar-${fontSlug(font.name)}`] = `"${arabicFamily(font.name, typography.arScale)}"`
+  // Honorifics follow the surrounding text unless the note pins them to one font.
+  if (typography.honorificFont) vars['--honorific-font'] = runFontStack(typography.honorificFont)
 
   format.headings.forEach((heading, index) => {
     vars[`--h${index}-size`] = `${heading.sizePt}pt`
@@ -92,8 +92,8 @@ export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): C
     const style = format.components[kind]
     const prefix = `--${COMPONENT_PREFIX[kind]}`
     // Component Arabic has an explicit point size, so its font alias is used unscaled.
-    const arabic = `"${arabicFamily(style.arabicFont || typography.arFont, 1)}"`
-    vars[`${prefix}-ar-font`] = `${arabic}, "${english.name}", ${fallback}`
+    const arabic = `"${arabicFamily(style.arabicFont || typography.arFont, 1) ?? ARABIC_SAFETY()}"`
+    vars[`${prefix}-ar-font`] = `${arabic}, ${docEnglish}, ${fallback}`
     vars[`${prefix}-ar-size`] = `${style.arabicSizePt}pt`
     vars[`${prefix}-ar-color`] = style.arabicColor
     vars[`${prefix}-ar-align`] = style.arabicAlign

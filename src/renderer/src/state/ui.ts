@@ -17,7 +17,10 @@ export type MenuEntry =
       disabled?: boolean
       checked?: boolean
       onSelect: () => void
+      /** Shown right-to-left and in Arabic type (honorific menus). */
+      arabic?: boolean
     }
+  | { label: string; icon?: ReactNode; disabled?: boolean; submenu: MenuEntry[] }
   | { separator: true }
   | { heading: string }
 

@@ -11,15 +11,15 @@ describe('defaults', () => {
 
   it('includes the four required honorifics', () => {
     const arabic = defaultHonorifics().map((entry) => entry.arabic)
-    for (const phrase of ['رحمه الله', 'حفظه الله', 'صلى الله عليه وسلم', 'عليه السلام']) expect(arabic).toContain(phrase)
+    for (const phrase of ['رحمه اللّٰه', 'حفظه اللّٰه', 'صلى اللّٰه عليه وسلم', 'عليه السلام']) expect(arabic).toContain(phrase)
   })
 
   it('computes page sizes in CSS pixels and applies orientation', () => {
-    const a4 = pagePixels(defaultPage())
-    expect(Math.round(a4.width)).toBe(794)
-    expect(Math.round(a4.height)).toBe(1123)
+    const letter = pagePixels(defaultPage())
+    expect(Math.round(letter.width)).toBe(816)
+    expect(Math.round(letter.height)).toBe(1056)
     const landscape = pagePixels({ ...defaultPage(), orientation: 'landscape' })
-    expect(Math.round(landscape.width)).toBe(1123)
+    expect(Math.round(landscape.width)).toBe(1056)
   })
 
   it('fills in settings that are missing from an older file', () => {
@@ -29,7 +29,7 @@ describe('defaults', () => {
     expect(merged.backup.auto).toBe('daily')
     expect(merged.backup.keep).toBe(defaultSettings().backup.keep)
     expect(merged.honorifics.length).toBeGreaterThan(3)
-    expect(merged.defaultFormat.typography.enFont).toBe('Poppins')
+    expect(merged.defaultFormat.typography.enFont).toBe('Calibri')
   })
 })
 

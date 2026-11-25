@@ -1,25 +1,36 @@
+import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
-import { SCHEMA_VERSION } from '@shared/defaults'
-import type { NoteDoc, NoteFormat, PageSetup } from '@shared/types'
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { MM_TO_PX, SCHEMA_VERSION } from '@shared/defaults'
+import { isRtlLanguage } from '@shared/languages'
+import type { HeaderFooter, NoteComment, NoteDoc, NoteFormat, PageSetup } from '@shared/types'
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Replace, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Dropdown, MenuList, promptDialog } from '../../components/ui'
+import { Dialog, Dropdown, MenuList, confirmDialog, promptDialog } from '../../components/ui'
 import { fontsReady } from '../../fonts/fonts'
+import { keyLabel, t, useT } from '../../i18n'
+import { folderPath, getItem, renameItem, trashItems } from '../../state/library'
 import { useSettings } from '../../state/settings'
 import { openDialog, reportError, toast, type MenuEntry } from '../../state/ui'
-import { listenForNavigation, registerSession } from '../../state/workspace'
+import { closeItemPanels, listenForNavigation, registerSession } from '../../state/workspace'
 import { toDocx } from '../export/docx'
 import { toMarkdown, type PMJson } from '../export/markdown'
 import { InkLayer } from '../ink/InkLayer'
 import { useInkController } from '../ink/controller'
 import { clearActiveEditor, setActiveEditor } from '../islamic/honorifics'
+import { MakeCopyDialog, MoveDialog, QuickOpenDialog } from '../library/dialogs'
+import { newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { DocumentSetupDialog } from './dialogs'
+import { LanguageDialog, PageSetupDialog, VersionHistoryDialog, WordCountDialog, countText } from './docDialogs'
 import { buildExtensions } from './extensions'
+import { commentRanges } from './extensions/docs'
 import { findKey } from './extensions/find'
 import { pageOfPos, type PageInfo, type PaginationStorage } from './extensions/pagination'
+import { HEADER_OFFSET, HeaderFooterLayer, pageNumberContent, type HFEditing } from './HeaderFooter'
 import { PAGE_GAP, noteCssVars, noteDataAttrs, pageMetrics, paginationConfig } from './noteStyle'
 import { addPageAfter, deletePage, movePage } from './pageOps'
-import { Toolbar, openLinkDialog, useEditorTick, type ExportKind, type SaveState } from './Toolbar'
+import { Ruler } from './Ruler'
+import { CommentsPanel, OutlinePanel } from './SidePanels'
+import { Toolbar, openLinkDialog, useEditorTick, type DocActions, type ExportKind, type SaveState } from './Toolbar'
 
 /** Where a note's content comes from and goes to (a library note, or a template being edited). */
 export interface DocSource {
@@ -42,6 +53,7 @@ interface NoteEditorProps {
 export function NoteEditor({ source, printMode = false, onPrintReady }: NoteEditorProps): ReactNode {
   const [doc, setDoc] = useState<NoteDoc | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [generation, setGeneration] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -55,12 +67,12 @@ export function NoteEditor({ source, printMode = false, onPrintReady }: NoteEdit
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source.key])
+  }, [source.key, generation])
 
   if (error) {
     return (
       <div className="empty-state">
-        <h2>This note could not be opened</h2>
+        <h2>{t('This note could not be opened')}</h2>
         <p>{error}</p>
       </div>
     )
@@ -72,45 +84,76 @@ export function NoteEditor({ source, printMode = false, onPrintReady }: NoteEdit
       </div>
     )
   }
-  return <LoadedNote key={source.key} source={source} initial={doc} printMode={printMode} onPrintReady={onPrintReady} />
+  return <LoadedNote key={`${source.key}:${generation}`} source={source} initial={doc} printMode={printMode} onPrintReady={onPrintReady} onReload={() => setGeneration((value) => value + 1)} />
 }
 
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5]
+const EMPTY: never[] = []
 
-function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocSource; initial: NoteDoc; printMode: boolean; onPrintReady?: (pageCount: number) => void }): ReactNode {
+interface LoadedProps {
+  source: DocSource
+  initial: NoteDoc
+  printMode: boolean
+  onPrintReady?: (pageCount: number) => void
+  onReload: () => void
+}
+
+function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: LoadedProps): ReactNode {
+  const tr = useT()
   const settings = useSettings((state) => state.settings)
   const [page, setPage] = useState<PageSetup>(initial.page)
   const [format, setFormat] = useState<NoteFormat>(initial.format)
+  const [headerFooter, setHeaderFooter] = useState<HeaderFooter>(initial.headerFooter)
+  const [comments, setComments] = useState<NoteComment[]>(initial.comments)
+  const [languages, setLanguages] = useState<string[]>(initial.languages)
   const [pages, setPages] = useState<PageInfo[]>([{ index: 0, startPos: 0, cleanStart: true, footnoteTop: null }])
   const [manualZoom, setManualZoom] = useState<number | null>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
   const [drawMode, setDrawMode] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [wordCount, setWordCount] = useState(0)
+  const [viewing, setViewing] = useState(false)
+  const [compact, setCompact] = useState(() => localStorage.getItem('athar.compactToolbar') === '1')
+  const [outlineOpen, setOutlineOpen] = useState(false)
+  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [activeComment, setActiveComment] = useState<string | null>(null)
+  const [draftComment, setDraftComment] = useState<string | null>(null)
+  const [hfEditing, setHfEditing] = useState<HFEditing | null>(null)
+  const [hfEditor, setHfEditor] = useState<Editor | null>(null)
+  const [hfHeights, setHfHeights] = useState({ header: 0, footer: 0 })
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const findInput = useRef<HTMLInputElement>(null)
 
   const gap = printMode ? 0 : PAGE_GAP
-  const metrics = pageMetrics(page)
+
+  // Headers and footers live in the margins; a tall one pushes the body text further in, as in Google Docs.
+  const layoutPage = useMemo<PageSetup>(() => {
+    const neededTop = hfHeights.header ? (HEADER_OFFSET + hfHeights.header + 8) / MM_TO_PX : 0
+    const neededBottom = hfHeights.footer ? (HEADER_OFFSET + hfHeights.footer + 8) / MM_TO_PX : 0
+    return { ...page, margins: { ...page.margins, top: Math.max(page.margins.top, neededTop), bottom: Math.max(page.margins.bottom, neededBottom) } }
+  }, [page, hfHeights])
+  const metrics = pageMetrics(layoutPage)
+  const baseMetrics = pageMetrics(page)
 
   // ───────────────────────── Saving ─────────────────────────
   const dirty = useRef(false)
   const saveTimer = useRef<ReturnType<typeof setTimeout>>()
   const saveChain = useRef<Promise<void>>(Promise.resolve())
-  const latest = useRef({ page, format, ink: initial.ink })
-  latest.current.page = page
-  latest.current.format = format
-  const editorRef = useRef<ReturnType<typeof useEditor>>(null)
+  const latest = useRef({ page, format, ink: initial.ink, headerFooter, comments, languages })
+  Object.assign(latest.current, { page, format, headerFooter, comments, languages })
+  const editorRef = useRef<Editor | null>(null)
   const autosaveDelay = settings.autosaveDelayMs
 
   const snapshot = useCallback((): NoteDoc | null => {
     const editor = editorRef.current
     if (!editor) return null
-    return { schemaVersion: SCHEMA_VERSION, id: initial.id, content: editor.getJSON(), page: latest.current.page, format: latest.current.format, ink: latest.current.ink, updatedAt: Date.now() }
+    const value = latest.current
+    return { schemaVersion: SCHEMA_VERSION, id: initial.id, content: editor.getJSON(), page: value.page, format: value.format, ink: value.ink, headerFooter: value.headerFooter, comments: value.comments, languages: value.languages, updatedAt: Date.now() }
   }, [initial.id])
 
   const saveNow = useCallback((): Promise<void> => {
@@ -126,12 +169,12 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
       try {
         const text = editor.getText({ blockSeparator: '\n' })
         await source.save(doc, text)
-        setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0)
+        setWordCount(countText(text).words)
         if (!dirty.current) setSaveState('saved')
       } catch (error) {
         dirty.current = true
         setSaveState('error')
-        reportError(error, 'Could not save the note')
+        reportError(error, t('Could not save the note'))
       }
     })
     return saveChain.current
@@ -145,6 +188,17 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     saveTimer.current = setTimeout(() => void saveNow(), autosaveDelay)
   }, [printMode, saveNow, autosaveDelay])
 
+  // Settings-like document state changes are saved like typing.
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    markDirty()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, format, headerFooter, comments, languages])
+
   const ink = useInkController(initial.ink, (next) => {
     latest.current.ink = next
     markDirty()
@@ -152,18 +206,19 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
 
   // ───────────────────────── Editor ─────────────────────────
   const extensions = useMemo(() => buildExtensions(), [])
+  const primaryLanguage = languages[0] ?? 'en'
   const editor = useEditor({
     extensions,
     content: initial.content as object,
     editable: !printMode,
     shouldRerenderOnTransaction: false,
-    editorProps: { attributes: { class: 'note-content', spellcheck: settings.spellcheck ? 'true' : 'false' } },
+    editorProps: { attributes: { class: 'note-content', spellcheck: settings.spellcheck ? 'true' : 'false', lang: primaryLanguage } },
     onUpdate: () => markDirty(),
-    onFocus: ({ editor: focused }) => setActiveEditor(focused),
-    onCreate: ({ editor: created }) => {
-      const text = created.getText({ blockSeparator: '\n' }).trim()
-      setWordCount(text ? text.split(/\s+/).length : 0)
-    }
+    onFocus: ({ editor: focused }) => {
+      setActiveEditor(focused)
+      void window.athar.api.setSpellcheckLanguages(latest.current.languages)
+    },
+    onCreate: ({ editor: created }) => setWordCount(countText(created.getText({ blockSeparator: '\n' })).words)
   })
   editorRef.current = editor
 
@@ -172,6 +227,19 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     setActiveEditor(editor)
     return () => clearActiveEditor(editor)
   }, [editor])
+
+  // Spell checking and the note's language follow the settings and File → Language, without reopening.
+  useEffect(() => {
+    if (!editor) return
+    const dom = editor.view.dom as HTMLElement
+    dom.spellcheck = settings.spellcheck
+    dom.lang = primaryLanguage
+    if (editor.isFocused) void window.athar.api.setSpellcheckLanguages(languages)
+  }, [editor, settings.spellcheck, primaryLanguage, languages])
+
+  useEffect(() => {
+    editor?.setEditable(!printMode && !viewing)
+  }, [editor, viewing, printMode])
 
   // Flush pending changes when the tab closes, and let the app ask for a flush before quitting.
   useEffect(() => {
@@ -188,8 +256,13 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
   useEffect(() => {
     if (!editor) return
     const storage = editor.storage.pagination as PaginationStorage
-    storage.config = paginationConfig(page, format, gap)
-    storage.onLayout = (next) => setPages(next)
+    storage.config = paginationConfig(layoutPage, format, gap)
+    storage.onLayout = (next) => {
+      setPages(next)
+      window.dispatchEvent(new Event('athar:layout'))
+    }
+    // The paginator may already have laid the note out before this listener existed.
+    setPages(storage.pages)
     storage.onStable = () => {
       if (!printMode || !onPrintReady) return
       // Report readiness only after layout has stayed settled with all fonts loaded.
@@ -207,7 +280,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
       storage.onLayout = null
       storage.onStable = null
     }
-  }, [editor, page, format, gap, printMode, onPrintReady])
+  }, [editor, layoutPage, format, gap, printMode, onPrintReady])
 
   const highestInkPage = Math.max(-1, ...Object.keys(ink.pages).map(Number))
   const sheetCount = Math.max(pages.length, highestInkPage + 1)
@@ -247,9 +320,10 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     if (next) setManualZoom(next)
   }
 
-  // ───────────────────────── Find ─────────────────────────
-  const openFind = useCallback((query?: string) => {
+  // ───────────────────────── Find and replace ─────────────────────────
+  const openFind = useCallback((query?: string, replace = false) => {
     setFindOpen(true)
+    if (replace) setReplaceOpen(true)
     if (query !== undefined) {
       setFindQuery(query)
       editorRef.current?.commands.setFindQuery(query)
@@ -262,6 +336,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
 
   const closeFind = useCallback(() => {
     setFindOpen(false)
+    setReplaceOpen(false)
     editorRef.current?.commands.setFindQuery('')
     editorRef.current?.commands.focus()
   }, [])
@@ -274,21 +349,97 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     })
   }, [source.itemId, printMode, openFind])
 
+  // ───────────────────────── Comments ─────────────────────────
+  const addComment = useCallback(() => {
+    const current = editorRef.current
+    if (!current) return
+    const { from, to, empty } = current.state.selection
+    if (empty) {
+      toast(t('Select the text you want to comment on first.'))
+      return
+    }
+    const id = crypto.randomUUID()
+    const quote = current.state.doc.textBetween(from, to, ' ', ' ').slice(0, 300)
+    current.chain().focus().setComment(id).run()
+    const now = Date.now()
+    setComments((existing) => [...existing, { id, text: '', quote, createdAt: now, updatedAt: now, resolved: false }])
+    setCommentsOpen(true)
+    setActiveComment(id)
+    setDraftComment(id)
+  }, [])
+
+  // "Comment" from the right-click menu goes to the note that has the keyboard focus.
+  useEffect(() => {
+    const onAdd = (): void => {
+      if (rootRef.current?.contains(document.activeElement)) addComment()
+    }
+    window.addEventListener('athar:add-comment', onAdd)
+    return () => window.removeEventListener('athar:add-comment', onAdd)
+  }, [addComment])
+
+  // Clicking highlighted text activates its comment, like Google Docs.
+  useEffect(() => {
+    if (!editor) return
+    const onClick = (event: MouseEvent): void => {
+      const mark = (event.target as HTMLElement).closest?.('[data-comment]')
+      if (!mark) return
+      setActiveComment(mark.getAttribute('data-comment'))
+      setCommentsOpen(true)
+    }
+    const dom = editor.view.dom as HTMLElement
+    dom.addEventListener('click', onClick)
+    return () => dom.removeEventListener('click', onClick)
+  }, [editor])
+
+  // Comments whose highlight was deleted with their text are dropped once they are empty drafts.
+  const resolvedIds = comments.filter((comment) => comment.resolved).map((comment) => comment.id)
+  const commentStyles = [
+    ...resolvedIds.map((id) => `.note-content [data-comment="${id}"]{background:none;border:0}`),
+    activeComment ? `.note-content [data-comment="${activeComment}"]{background:rgba(255,193,7,.55)}` : ''
+  ].join('\n')
+
+  // ───────────────────────── Headers and footers ─────────────────────────
+  const startHeaderEdit = useCallback((editing: HFEditing) => {
+    setDrawMode(false)
+    setHfEditing(editing)
+  }, [])
+  const stopHeaderEdit = useCallback(() => {
+    setHfEditing(null)
+    setHfEditor(null)
+    editorRef.current?.commands.focus()
+  }, [])
+
+  useEffect(() => {
+    if (!hfEditing || !editor) return
+    // Clicking back into the body text ends header/footer editing.
+    const dom = editor.view.dom as HTMLElement
+    const onDown = (event: MouseEvent): void => {
+      if (!(event.target as HTMLElement).closest('.hf-zone')) stopHeaderEdit()
+    }
+    dom.addEventListener('mousedown', onDown)
+    return () => dom.removeEventListener('mousedown', onDown)
+  }, [hfEditing, editor, stopHeaderEdit])
+
+  const insertPageNumbers = useCallback((where: 'header' | 'footer', align: 'left' | 'center' | 'right') => {
+    setHeaderFooter((current) => ({ ...current, [where]: pageNumberContent(align) }))
+    toast(t('Page numbers added'), 'success')
+  }, [])
+
   // ───────────────────────── Commands ─────────────────────────
-  const openSetup = useCallback(() => {
+  const openDocumentStyles = useCallback(() => {
     openDialog((close) => (
       <DocumentSetupDialog
         page={latest.current.page}
         format={latest.current.format}
         onClose={close}
-        onChange={(nextPage, nextFormat) => {
-          setPage(nextPage)
-          setFormat(nextFormat)
-          markDirty()
-        }}
+        onChange={(_nextPage, nextFormat) => setFormat(nextFormat)}
       />
     ))
-  }, [markDirty])
+  }, [])
+
+  const openPageSetup = useCallback(() => {
+    openDialog((close) => <PageSetupDialog page={latest.current.page} onClose={close} onApply={setPage} />)
+  }, [])
 
   const exportAs = useCallback(
     async (kind: ExportKind) => {
@@ -298,12 +449,12 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
         let result
         if (kind === 'pdf') {
           if (!source.itemId) {
-            toast('Create a note from this template first, then export that note as a PDF.')
+            toast(t('Create a note from this template first, then download that note as a PDF.'))
             return
           }
           dirty.current = true
           await saveNow()
-          toast('Preparing the PDF…')
+          toast(t('Preparing the PDF…'))
           result = await window.athar.api.exportNotePdf(source.itemId, source.title)
         } else if (kind === 'docx') {
           result = await window.athar.api.saveFile(`${source.title}.docx`, [{ name: 'Word document', extensions: ['docx'] }], await toDocx(doc, source.title))
@@ -312,29 +463,118 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
         }
         if (result.ok && result.path) {
           const path = result.path
-          toast(`Exported to ${path}`, 'success', { label: 'Show in folder', run: () => void window.athar.api.showItemInFolder(path) })
+          toast(t('Saved to {path}', { path }), 'success', { label: t('Show in folder'), run: () => void window.athar.api.showItemInFolder(path) })
         } else if (result.error) {
-          toast(`Export failed: ${result.error}`, 'error')
+          toast(t('Download failed: {error}', { error: result.error }), 'error')
         }
       } catch (error) {
-        reportError(error, 'Export failed')
+        reportError(error, t('Download failed'))
       }
     },
     [snapshot, saveNow, source.itemId, source.title]
   )
 
+  const print = useCallback(async () => {
+    if (!source.itemId) {
+      toast(t('Templates cannot be printed. Create a note from the template first.'))
+      return
+    }
+    dirty.current = true
+    await saveNow()
+    const result = await window.athar.api.printNote(source.itemId)
+    if (result.error) toast(t('Printing failed: {error}', { error: result.error }), 'error')
+  }, [saveNow, source.itemId])
+
   const saveAsTemplate = useCallback(async () => {
     const doc = snapshot()
     if (!doc) return
-    const name = await promptDialog({ title: 'Save as template', label: 'Template name', initial: source.title, confirmLabel: 'Save template' })
+    const name = await promptDialog({ title: t('Save as template'), label: t('Template name'), initial: source.title, confirmLabel: t('Save template') })
     if (!name) return
     try {
-      await window.athar.api.saveTemplate({ id: crypto.randomUUID(), name, description: 'Custom template', builtin: false, content: doc.content, page: doc.page, format: doc.format, updatedAt: Date.now() })
-      toast(`Template “${name}” saved`, 'success')
+      await window.athar.api.saveTemplate({ id: crypto.randomUUID(), name, description: t('Custom template'), builtin: false, content: doc.content, page: doc.page, format: doc.format, headerFooter: doc.headerFooter, updatedAt: Date.now() })
+      toast(t('Template “{name}” saved', { name }), 'success')
     } catch (error) {
-      reportError(error, 'Could not save the template')
+      reportError(error, t('Could not save the template'))
     }
   }, [snapshot, source.title])
+
+  const restoreVersion = useCallback(
+    async (version: NoteDoc) => {
+      const current = snapshot()
+      if (!current || !source.itemId) return
+      // Keep the version being replaced, so restoring can itself be undone from the history.
+      await window.athar.api.saveNote({ ...current, updatedAt: Date.now() }, editorRef.current?.getText({ blockSeparator: '\n' }) ?? '')
+      dirty.current = false
+      await window.athar.api.saveNote({ ...version, id: initial.id }, '')
+      toast(t('Version restored'), 'success')
+      onReload()
+    },
+    [snapshot, source.itemId, initial.id, onReload]
+  )
+
+  const updateHeadingStyle = useCallback((level: number) => {
+    const current = editorRef.current
+    if (!current) return
+    const style = current.getAttributes('textStyle') as { fontSize?: string; color?: string }
+    setFormat((existing) => {
+      // Heading level 1 is the "Title" style (index 0), level 2 is "Heading 1", and so on.
+      const headings = existing.headings.map((heading, index) =>
+        index === level - 1
+          ? {
+              ...heading,
+              bold: current.isActive('bold'),
+              italic: current.isActive('italic'),
+              underline: current.isActive('underline'),
+              color: style.color ?? heading.color,
+              sizePt: style.fontSize ? parseFloat(style.fontSize) : heading.sizePt
+            }
+          : heading
+      ) as NoteFormat['headings']
+      return { ...existing, headings }
+    })
+    toast(t('Heading style updated for this note'), 'success')
+  }, [])
+
+  const item = source.itemId ? getItem(source.itemId) : undefined
+  const needsNote = (run: () => void) => () => (item ? run() : toast(t('This is available for notes in your library.')))
+
+  const actions: DocActions = {
+    newNote: () => void newNoteAndOpen(item?.parentId ?? null),
+    newFromTemplate: () => openTemplates(item?.parentId ?? null),
+    open: () => openDialog((close) => <QuickOpenDialog onClose={close} />),
+    makeCopy: needsNote(() => openDialog((close) => <MakeCopyDialog item={item!} onClose={close} />)),
+    rename: needsNote(async () => {
+      const name = await promptDialog({ title: t('Rename'), initial: item!.name, confirmLabel: t('Rename') })
+      if (name) await renameItem(item!.id, name)
+    }),
+    move: needsNote(() => openDialog((close) => <MoveDialog item={item!} onClose={close} />)),
+    trash: needsNote(async () => {
+      if (!(await confirmDialog({ title: t('Move to trash?'), message: t('“{name}” will be moved to the Trash. You can restore it from there.', { name: item!.name }), confirmLabel: t('Move to trash'), danger: true }))) return
+      await saveNow()
+      closeItemPanels([item!.id])
+      await trashItems([item!.id])
+    }),
+    versionHistory: needsNote(async () => {
+      dirty.current = true
+      await saveNow()
+      openDialog((close) => <VersionHistoryDialog itemId={item!.id} onClose={close} onRestore={(version) => void restoreVersion(version)} />)
+    }),
+    download: (kind) => void exportAs(kind),
+    saveAsTemplate: () => void saveAsTemplate(),
+    details: () => openDialog((close) => <DetailsDialog editor={editorRef.current!} pages={sheetCount} itemId={source.itemId} title={source.title} onClose={close} />),
+    language: () => openDialog((close) => <LanguageDialog languages={latest.current.languages} onClose={close} onChange={setLanguages} />),
+    pageSetup: openPageSetup,
+    documentStyles: openDocumentStyles,
+    print: () => void print(),
+    find: (replace) => openFind(undefined, replace),
+    wordCount: () => editorRef.current && openDialog((close) => <WordCountDialog editor={editorRef.current!} pages={sheetCount} onClose={close} />),
+    toggleOutline: () => setOutlineOpen((open) => !open),
+    toggleComments: () => setCommentsOpen((open) => !open),
+    addComment,
+    editHeader: (which) => startHeaderEdit({ kind: which, page: currentPage }),
+    insertPageNumbers,
+    updateHeadingStyle
+  }
 
   const enterDrawMode = useCallback((value: boolean) => {
     setDrawMode(value)
@@ -351,18 +591,34 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     const mod = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
     const inField = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-    if (mod && !event.shiftKey && !event.altKey && key === 'f') {
+    const plain = mod && !event.shiftKey && !event.altKey
+    if (plain && key === 'f') {
       event.preventDefault()
       openFind()
-    } else if (mod && !event.shiftKey && !event.altKey && key === 'd') {
+    } else if (plain && key === 'h') {
+      event.preventDefault()
+      openFind(undefined, true)
+    } else if (plain && key === 'p') {
+      event.preventDefault()
+      void print()
+    } else if (plain && key === 'd') {
       event.preventDefault()
       enterDrawMode(!drawMode)
-    } else if (mod && event.shiftKey && key === 'e' && !editorRef.current?.isFocused) {
+    } else if (plain && key === 'k' && editor) {
       event.preventDefault()
-      void exportAs('pdf')
-    } else if (mod && !event.shiftKey && !event.altKey && key === 'k' && editor) {
+      openLinkDialog(hfEditor ?? editor)
+    } else if (mod && event.altKey && key === 'm') {
       event.preventDefault()
-      openLinkDialog(editor)
+      addComment()
+    } else if (mod && event.shiftKey && key === 'c') {
+      event.preventDefault()
+      actions.wordCount()
+    } else if (mod && event.altKey && event.shiftKey && key === 'h') {
+      event.preventDefault()
+      actions.versionHistory()
+    } else if (event.altKey && !mod && key === '/') {
+      event.preventDefault()
+      rootRef.current?.querySelector<HTMLButtonElement>('[data-menu-search]')?.click()
     } else if (mod && !event.altKey && (key === '=' || key === '+')) {
       event.preventDefault()
       stepZoom(1)
@@ -391,12 +647,12 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
 
   const pageMenu: MenuEntry[] = editor
     ? [
-        { label: 'Add a page after this one', onSelect: () => ink.commitAll(addPageAfter(editor, pages, currentPage, ink.pages)) },
-        { label: 'Add a page at the end', onSelect: () => ink.commitAll(addPageAfter(editor, pages, pages.length - 1, ink.pages)) },
-        { label: 'Insert page break at cursor', shortcut: 'Ctrl+Enter', onSelect: () => editor.chain().focus().insertPageBreak().run() },
+        { label: tr('Add a page after this one'), onSelect: () => ink.commitAll(addPageAfter(editor, pages, currentPage, ink.pages)) },
+        { label: tr('Add a page at the end'), onSelect: () => ink.commitAll(addPageAfter(editor, pages, pages.length - 1, ink.pages)) },
+        { label: tr('Insert page break at cursor'), shortcut: keyLabel('Ctrl+Enter'), onSelect: () => editor.chain().focus().insertPageBreak().run() },
         { separator: true },
         {
-          label: 'Move this page up',
+          label: tr('Move this page up'),
           disabled: currentPage === 0 || currentPage >= pages.length,
           onSelect: () => {
             const next = movePage(editor, pages, currentPage, -1, ink.pages)
@@ -407,7 +663,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
           }
         },
         {
-          label: 'Move this page down',
+          label: tr('Move this page down'),
           disabled: currentPage >= pages.length - 1,
           onSelect: () => {
             const next = movePage(editor, pages, currentPage, 1, ink.pages)
@@ -418,14 +674,15 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
           }
         },
         { separator: true },
-        { label: 'Delete this page', danger: true, onSelect: () => ink.commitAll(deletePage(editor, pages, Math.min(currentPage, pages.length - 1), ink.pages)) },
+        { label: tr('Delete this page'), danger: true, onSelect: () => ink.commitAll(deletePage(editor, pages, Math.min(currentPage, pages.length - 1), ink.pages)) },
         { separator: true },
-        { label: 'Page setup…', onSelect: openSetup }
+        { label: tr('Page setup…'), onSelect: openPageSetup }
       ]
     : []
 
+  const primaryRtl = isRtlLanguage(primaryLanguage)
   const stackStyle = {
-    ...noteCssVars(format, page, gap),
+    ...noteCssVars(format, layoutPage, gap),
     width: metrics.width,
     height: totalHeight,
     transform: zoom === 1 ? undefined : `scale(${zoom})`,
@@ -433,16 +690,42 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     '--stack-h': `${totalHeight}px`
   } as React.CSSProperties
 
+  const onHfMeasure = useCallback((header: number, footer: number) => {
+    setHfHeights((current) => (Math.abs(current.header - header) < 1 && Math.abs(current.footer - footer) < 1 ? current : { header, footer }))
+  }, [])
+
   const stack = (
     <div className="note-zoom" style={{ width: metrics.width * zoom, height: totalHeight * zoom - (printMode ? 0.5 : 0) }}>
-      <div className="page-stack" style={stackStyle} {...noteDataAttrs(format)}>
+      {/* The page stack keeps its own direction: an Arabic interface does not mirror the note. */}
+      <div className={`page-stack ${hfEditing ? 'hf-active' : ''}`} dir={primaryRtl ? 'rtl' : 'ltr'} style={stackStyle} {...noteDataAttrs(format)}>
         {Array.from({ length: sheetCount }, (_, index) => (
           <div key={index} className={`page-sheet ${page.style}`} style={{ top: index * step, height: metrics.height }}>
             {pages[index]?.footnoteTop != null && <div className="fn-rule" style={{ top: pages[index].footnoteTop! }} />}
-            {format.pageNumbers !== 'none' && <div className={`page-number ${format.pageNumbers}`}>{index + 1}</div>}
           </div>
         ))}
         <EditorContent editor={editor} />
+        {Array.from({ length: sheetCount }, (_, index) => (
+          <HeaderFooterLayer
+            key={index}
+            hf={headerFooter}
+            page={index}
+            pageCount={sheetCount}
+            top={index * step}
+            width={metrics.width}
+            height={metrics.height}
+            marginLeft={metrics.marginLeft}
+            marginRight={metrics.marginRight}
+            marginTop={metrics.marginTop}
+            marginBottom={metrics.marginBottom}
+            editing={hfEditing}
+            readOnly={printMode || viewing}
+            onStartEdit={startHeaderEdit}
+            onStopEdit={stopHeaderEdit}
+            onChange={setHeaderFooter}
+            onEditor={setHfEditor}
+            onMeasure={index === Math.min(1, sheetCount - 1) ? onHfMeasure : undefined}
+          />
+        ))}
         {Array.from({ length: sheetCount }, (_, index) => (
           <div key={index} className="ink-page" style={{ top: index * step, height: metrics.height }}>
             <InkLayer page={index} elements={ink.pages[index] ?? EMPTY} width={metrics.width} height={metrics.height} scale={1} zoom={zoom} ctl={ink} active={drawMode && !printMode} />
@@ -457,34 +740,82 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
     return (
       <div className="print-root">
         <style>{`@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`}</style>
+        <style>{commentStyles}</style>
         {stack}
       </div>
     )
   }
 
+  const activeEditor = hfEditor ?? editor
+
   return (
-    <div className="note-pane" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} style={{ outline: 'none' }}>
-      {editor && (
+    <div className={`note-pane ${viewing ? 'viewing' : ''}`} ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown} style={{ outline: 'none' }}>
+      <style>{commentStyles}</style>
+      {activeEditor && (
         <Toolbar
-          editor={editor}
+          editor={activeEditor}
+          limited={!!hfEditor}
           ink={ink}
           drawMode={drawMode}
           setDrawMode={enterDrawMode}
           saveState={saveState}
-          onOpenSetup={openSetup}
-          onFind={() => openFind()}
-          onExport={(kind) => void exportAs(kind)}
-          onSaveAsTemplate={source.itemId ? () => void saveAsTemplate() : undefined}
+          zoom={zoom}
+          setZoom={setManualZoom}
+          viewing={viewing}
+          setViewing={(value) => {
+            setViewing(value)
+            // Making the text read-only drops its focus; keep it in this note so shortcuts still work.
+            setTimeout(() => (value ? rootRef.current?.focus() : editor?.commands.focus()), 0)
+          }}
+          compact={compact}
+          setCompact={(value) => {
+            setCompact(value)
+            localStorage.setItem('athar.compactToolbar', value ? '1' : '0')
+          }}
+          outlineOpen={outlineOpen}
+          commentsOpen={commentsOpen}
+          commentCount={comments.filter((comment) => !comment.resolved).length}
+          defaultFontSize={format.typography.fontSizePt}
+          defaultFont={format.typography.enFont}
+          defaultLineHeight={format.typography.lineHeight}
+          actions={actions}
         />
       )}
-      <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
+      {!compact && editor && (
+        <Ruler
+          editor={activeEditor ?? editor}
+          width={baseMetrics.width}
+          marginLeft={baseMetrics.marginLeft}
+          marginRight={baseMetrics.marginRight}
+          zoom={zoom}
+          scrollRef={scrollRef}
+          disabled={viewing}
+          onMargins={(left, right) => setPage((current) => ({ ...current, margins: { ...current.margins, left: left / MM_TO_PX, right: right / MM_TO_PX } }))}
+        />
+      )}
+      <div className="note-body">
+        {outlineOpen && editor && <OutlinePanel editor={editor} onClose={() => setOutlineOpen(false)} />}
         <div className="note-scroll" ref={scrollRef} onScroll={onScroll}>
           {stack}
         </div>
+        {commentsOpen && editor && (
+          <CommentsPanel
+            editor={editor}
+            comments={comments}
+            onChange={setComments}
+            activeId={activeComment}
+            setActiveId={setActiveComment}
+            draftId={draftComment}
+            setDraftId={setDraftComment}
+            onClose={() => setCommentsOpen(false)}
+          />
+        )}
         {findOpen && editor && (
           <FindBar
             editor={editor}
             query={findQuery}
+            replace={replaceOpen}
+            setReplace={setReplaceOpen}
             inputRef={findInput}
             onQuery={(value) => {
               setFindQuery(value)
@@ -495,11 +826,11 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
         )}
       </div>
       <div className="status-bar">
-        <button className="icon-btn" title="Previous page" disabled={currentPage === 0} onClick={() => goToPage(currentPage - 1)}>
+        <button className="icon-btn" title={tr('Previous page')} disabled={currentPage === 0} onClick={() => goToPage(currentPage - 1)}>
           <ChevronLeft size={14} />
         </button>
         <span>
-          Page{' '}
+          {tr('Page')}{' '}
           <input
             className="page-input"
             key={currentPage}
@@ -513,15 +844,15 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
               event.stopPropagation()
             }}
           />{' '}
-          of {sheetCount}
+          {tr('of {total}', { total: sheetCount })}
         </span>
-        <button className="icon-btn" title="Next page" disabled={currentPage >= sheetCount - 1} onClick={() => goToPage(currentPage + 1)}>
+        <button className="icon-btn" title={tr('Next page')} disabled={currentPage >= sheetCount - 1} onClick={() => goToPage(currentPage + 1)}>
           <ChevronRight size={14} />
         </button>
         <Dropdown
           trigger={({ onClick }) => (
-            <button className="icon-btn" onClick={onClick} title="Add, move or delete pages">
-              <span className="label">Pages</span>
+            <button className="icon-btn" onClick={onClick} title={tr('Add, move or delete pages')}>
+              <span className="label">{tr('Pages')}</span>
               <ChevronDown size={11} />
             </button>
           )}
@@ -529,57 +860,134 @@ function LoadedNote({ source, initial, printMode, onPrintReady }: { source: DocS
           {(close) => <MenuList items={pageMenu} onDone={close} />}
         </Dropdown>
         <span className="tb-spacer" />
-        <span>{wordCount.toLocaleString()} words</span>
+        <span className={`save-state ${saveState}`} title={tr('Notes are saved automatically')}>
+          {saveState === 'saved' ? tr('Saved to this computer') : saveState === 'saving' ? tr('Saving…') : saveState === 'error' ? tr('Not saved') : tr('Unsaved changes')}
+        </span>
         <span className="tb-sep" />
-        <button className="icon-btn" title="Zoom out (Ctrl+−)" onClick={() => stepZoom(-1)}>
+        <button className="icon-btn" title={tr('Word count')} onClick={actions.wordCount}>
+          <span className="label">{tr('{count} words', { count: wordCount.toLocaleString() })}</span>
+        </button>
+        <span className="tb-sep" />
+        <button className="icon-btn" title={`${tr('Zoom out')} (${keyLabel('Ctrl+−')})`} onClick={() => stepZoom(-1)}>
           <ZoomOut size={14} />
         </button>
-        <button className="icon-btn" title="Reset to fit (Ctrl+0)" onClick={() => setManualZoom(null)} style={{ minWidth: 46 }}>
+        <button className="icon-btn" title={`${tr('Reset to fit')} (${keyLabel('Ctrl+0')})`} onClick={() => setManualZoom(null)} style={{ minWidth: 46 }}>
           <span className="label">{Math.round(zoom * 100)}%</span>
         </button>
-        <button className="icon-btn" title="Zoom in (Ctrl+=)" onClick={() => stepZoom(1)}>
+        <button className="icon-btn" title={`${tr('Zoom in')} (${keyLabel('Ctrl+=')})`} onClick={() => stepZoom(1)}>
           <ZoomIn size={14} />
-        </button>
-        <button className="icon-btn" title="Fit page width" onClick={() => setManualZoom(Math.round(fitZoom * 100) / 100)}>
-          <span className="label">Fit width</span>
         </button>
       </div>
     </div>
   )
 }
 
-const EMPTY: never[] = []
-
-function FindBar({ editor, query, onQuery, onClose, inputRef }: { editor: NonNullable<ReturnType<typeof useEditor>>; query: string; onQuery: (value: string) => void; onClose: () => void; inputRef: React.RefObject<HTMLInputElement> }): ReactNode {
+function FindBar({ editor, query, onQuery, onClose, inputRef, replace, setReplace }: { editor: Editor; query: string; onQuery: (value: string) => void; onClose: () => void; inputRef: React.RefObject<HTMLInputElement>; replace: boolean; setReplace: (value: boolean) => void }): ReactNode {
   useEditorTick(editor)
+  const tr = useT()
+  const [replacement, setReplacement] = useState('')
   const state = findKey.getState(editor.state)
   const total = state?.hits.length ?? 0
   return (
-    <div className="find-bar" onKeyDown={(event) => event.stopPropagation()}>
-      <input
-        ref={inputRef}
-        className="field compact"
-        dir="auto"
-        placeholder="Find in note"
-        style={{ width: 190 }}
-        value={query}
-        onChange={(event) => onQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') editor.commands.findStep(event.shiftKey ? -1 : 1)
-          else if (event.key === 'Escape') onClose()
-        }}
-      />
-      <span className="count">{query ? (total ? `${(state?.current ?? 0) + 1} of ${total}` : 'No results') : ''}</span>
-      <button className="icon-btn" title="Previous (Shift+Enter)" disabled={!total} onClick={() => editor.commands.findStep(-1)}>
-        <ChevronUp size={15} />
-      </button>
-      <button className="icon-btn" title="Next (Enter)" disabled={!total} onClick={() => editor.commands.findStep(1)}>
-        <ChevronDown size={15} />
-      </button>
-      <button className="icon-btn" title="Close (Esc)" onClick={onClose}>
-        <X size={15} />
-      </button>
+    <div
+      className="find-bar"
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Escape') onClose()
+      }}
+    >
+      <div className="row" style={{ gap: 4 }}>
+        <button className={`icon-btn ${replace ? 'active' : ''}`} title={tr('Replace')} onClick={() => setReplace(!replace)}>
+          <Replace size={14} />
+        </button>
+        <input
+          ref={inputRef}
+          className="field compact"
+          dir="auto"
+          placeholder={tr('Find in note')}
+          style={{ width: 190 }}
+          value={query}
+          onChange={(event) => onQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') editor.commands.findStep(event.shiftKey ? -1 : 1)
+          }}
+        />
+        <span className="count">{query ? (total ? tr('{current} of {total}', { current: (state?.current ?? 0) + 1, total }) : tr('No results')) : ''}</span>
+        <button className="icon-btn" title={tr('Previous (Shift+Enter)')} disabled={!total} onClick={() => editor.commands.findStep(-1)}>
+          <ChevronUp size={15} />
+        </button>
+        <button className="icon-btn" title={tr('Next (Enter)')} disabled={!total} onClick={() => editor.commands.findStep(1)}>
+          <ChevronDown size={15} />
+        </button>
+        <button className="icon-btn" title={tr('Close (Esc)')} onClick={onClose}>
+          <X size={15} />
+        </button>
+      </div>
+      {replace && (
+        <div className="row" style={{ gap: 4, marginTop: 5, paddingLeft: 32 }}>
+          <input
+            className="field compact"
+            dir="auto"
+            placeholder={tr('Replace with')}
+            style={{ width: 190 }}
+            value={replacement}
+            onChange={(event) => setReplacement(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') editor.commands.replaceCurrent(replacement)
+            }}
+          />
+          <button className="btn small" disabled={!total} onClick={() => editor.commands.replaceCurrent(replacement)}>
+            {tr('Replace')}
+          </button>
+          <button
+            className="btn small"
+            disabled={!total}
+            onClick={() => {
+              const count = total
+              editor.commands.replaceAll(replacement)
+              toast(tr('Replaced {count} matches', { count }), 'success')
+            }}
+          >
+            {tr('Replace all')}
+          </button>
+        </div>
+      )}
     </div>
+  )
+}
+
+function DetailsDialog({ editor, pages, itemId, title, onClose }: { editor: Editor; pages: number; itemId: string | null; title: string; onClose: () => void }): ReactNode {
+  const tr = useT()
+  const item = itemId ? getItem(itemId) : undefined
+  const counts = countText(editor.getText({ blockSeparator: '\n' }))
+  const path = item ? folderPath(item) : []
+  const rows: [string, string][] = [
+    [tr('Name'), title],
+    [tr('Location'), path.length ? path.join(' › ') : tr('Library')],
+    ...(item
+      ? ([
+          [tr('Created'), new Date(item.createdAt).toLocaleString()],
+          [tr('Modified'), new Date(item.updatedAt).toLocaleString()]
+        ] as [string, string][])
+      : []),
+    [tr('Pages'), String(pages)],
+    [tr('Words'), counts.words.toLocaleString()],
+    [tr('Characters'), counts.characters.toLocaleString()],
+    [tr('Comments'), String(commentRanges(editor.state.doc).size)]
+  ]
+  return (
+    <Dialog title={tr('Document details')} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>{tr('OK')}</button>}>
+      <table className="count-table">
+        <tbody>
+          {rows.map(([label, value]) => (
+            <tr key={label}>
+              <td>{label}</td>
+              <td dir="auto">{value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Dialog>
   )
 }
 

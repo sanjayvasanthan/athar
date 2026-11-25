@@ -1,6 +1,7 @@
 import type { DockviewApi } from 'dockview-react'
 import { getItem, isLive, revealItem, useLibrary } from './library'
 import { reportError, toast } from './ui'
+import { t } from '../i18n'
 
 /** A place inside a document to jump to after opening it. */
 export interface NavTarget {
@@ -69,7 +70,7 @@ export function openItem(itemId: string, options: OpenOptions = {}): void {
     return
   }
   if (!isLive(item)) {
-    toast(`“${item.name}” is in the Trash. Restore it to open it.`, 'error')
+    toast(t('“{name}” is in the Trash. Restore it to open it.', { name: item.name }), 'error')
     return
   }
   if (item.kind === 'folder') {
@@ -104,7 +105,7 @@ export function openTemplateEditor(templateId: string, name: string): void {
   const id = TEMPLATE_PREFIX + templateId
   const existing = dock.getPanel(id)
   if (existing) existing.api.setActive()
-  else dock.addPanel({ id, component: 'template', title: `Template: ${name}`, params: { templateId } })
+  else dock.addPanel({ id, component: 'template', title: t('Template: {name}', { name: name }), params: { templateId } })
 }
 
 export function closeItemPanels(itemIds: string[]): void {

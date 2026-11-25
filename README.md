@@ -6,7 +6,7 @@
 
 <p align="center">
   A study and note-taking workspace for students of Islamic knowledge.<br />
-  Windows desktop · fully offline · everything stored on your own computer
+  Windows and macOS · fully offline · everything stored on your own computer
 </p>
 
 ---
@@ -29,13 +29,19 @@ produce clean, paginated notes in Arabic and English.
 - Trash with restore for folders, notes and PDFs.
 
 **Paginated note editor**
-- Real pages (A4, US Letter or custom size; portrait or landscape; adjustable margins) with blank, lined,
+- A toolbar in the style of Google Docs, with the document actions in one **File** menu and everything that
+  can be added under **+ Insert**.
+- Real pages in the Google Docs paper sizes (Letter by default, portrait or landscape) with margins set by
+  dragging the ruler or in *File → Page setup*, and blank, lined,
   dotted or grid paper. Pages are always white, in both interface themes.
 - Text flows from page to page as you type; long paragraphs split between lines, headings stay with the
   text that follows, and manual page breaks are supported. Pages can be added, moved and deleted.
 - Fonts, sizes, bold / italic / underline / strikethrough, text colour, highlighting, alignment, bulleted and
   numbered lists with nesting, line and paragraph spacing, horizontal lines, images, tables and borderless
   column layouts, shaded boxes, undo / redo, find in note.
+- Headers and footers (with a different first page), page numbers, comments, checklists, an outline, a table
+  of contents, find and replace, word count, special characters, version history, document languages with
+  spelling suggestions, printing, and *Make a copy* for notes and folders.
 - **Footnotes at the bottom of the page** that follow their reference as text reflows, numbered per page
   or continuously.
 
@@ -43,6 +49,8 @@ produce clean, paginated notes in Arabic and English.
 - Right-to-left and left-to-right text, mixed freely in one paragraph. A paragraph that starts with Arabic
   flows right-to-left automatically; direction can also be set by hand.
 - Arabic and English fonts are chosen independently, with an adjustable Arabic size relative to English.
+  Calibri for both on Windows; Carlito and Noto Naskh Arabic on macOS. *More fonts* offers the fonts
+  installed on the computer.
 - Correct shaping, ligatures and ḥarakāt on screen, after reopening, and in exported PDFs.
 - Transliteration letters (ḥ ṣ ḍ ṭ ẓ ʿ ā ī ū) are supported everywhere, including search.
 
@@ -83,6 +91,8 @@ produce clean, paginated notes in Arabic and English.
 
 **Interface**
 - Black or white theme with a consistent light-blue accent. Poppins for the interface.
+- Available in English, Arabic, Urdu, French, German, Turkish, Indonesian, Malay, Bengali and Persian
+  (translations are drafts).
 - A short welcome on first launch; settings for themes, defaults, honorifics, shortcuts and backups.
 
 | A book and a note side by side | White theme |
@@ -102,6 +112,16 @@ first time: choose **More info → Run anyway**.
 Athar can be removed from *Settings → Apps → Installed apps*. **Uninstalling or updating never deletes your
 library**, which lives separately in `%APPDATA%\Athar\Library`.
 
+## Install (macOS)
+
+1. Download the `.dmg` from [Releases](../../releases): **`arm64`** for Apple Silicon (M1 and later), **`x64`**
+   for Intel Macs.
+2. Open it and drag Athar to Applications.
+3. The app has no Apple Developer ID, so macOS blocks it the first time. Open it once, then choose **Open
+   Anyway** in *System Settings → Privacy & Security*. (On macOS 14 and earlier: right-click Athar → **Open**.)
+
+The library is in `~/Library/Application Support/Athar/Library`. Use ⌘ wherever this page says `Ctrl`.
+
 ## Using Athar
 
 | To… | Do this |
@@ -113,10 +133,11 @@ library**, which lives separately in `%APPDATA%\Athar\Library`.
 | Insert a footnote | `Ctrl+Alt+F` (the same keys return to the text) |
 | Insert an honorific | Toolbar buttons, the ﷺ menu, or `Alt+1` … `Alt+4` |
 | Write or draw by hand | **Draw** in a note, **Annotate** in a PDF (`Ctrl+D`) |
-| Page size, margins, fonts, heading and component styles | **Document setup** button in the note toolbar |
+| Page size and margins | Drag the ruler, or *File → Page setup* |
+| Fonts, heading and component styles | *File → Document styles* |
 | Link to a PDF page or passage | In the PDF: *Copy link* (toolbar, or the menu that appears on selected text), then paste into a note. `Ctrl+click` follows a link |
 | Search everything | The box in the title bar, or `Ctrl+Shift+F` |
-| Export | **Export** in the note toolbar; *Export annotated copy* in the PDF toolbar |
+| Download as PDF, Word or Markdown, or print | **File** in the note toolbar; *Export annotated copy* in the PDF toolbar |
 | Back up or restore | Settings → Backup & data |
 
 All shortcuts are listed, and the application-level ones can be changed, in Settings → Keyboard shortcuts.
@@ -158,6 +179,8 @@ npm install
 | `npm run test:e2e` | Build, then drive the real app through the end-to-end checks |
 | `npm run icons` | Regenerate the icon set from `build/logo.svg` |
 | `npm run dist` | **Build the Windows installer** → `release/Athar-Setup-<version>.exe` |
+| `npm run dist:mac` | Build the macOS installers (on a Mac; GitHub does this when a release is published) |
+| `npm run i18n:extract` | Update the list of interface strings |
 
 Notes:
 - Keep the project in a short path (for example `C:\Projects\athar`) unless Windows long paths are enabled.
@@ -211,6 +234,7 @@ tests/
 ```
 %APPDATA%\Athar\Library\
   index.json            folders and document list
+  history\<id>\         earlier versions of a note
   settings.json         preferences
   notes\<id>.json       a note: content, page setup, handwriting   (+ .bak previous version)
   pdfs\<id>.pdf         an imported book, exactly as imported
@@ -223,7 +247,10 @@ by default.
 
 ## Known limitations
 
-- **Windows 64-bit only**, and the installer is not code-signed.
+- **The installers are not code-signed.** The macOS version is built automatically and has not been tested on
+  a real Mac.
+- **Interface translations are drafts** and have not been checked by fluent speakers. The methodology statement
+  is always shown in English, word for word.
 - **Poppins** does not contain the letters ḥ ṣ ḍ ṭ ẓ ʿ ʾ. They are drawn automatically from Inter, which is
   very close but not identical. Choose Inter, Carlito, Noto Serif or EB Garamond as the English font for
   perfectly uniform transliteration.

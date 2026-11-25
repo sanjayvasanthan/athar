@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { check, failureCount, launch, outDir, passWelcome, shot, stubSaveDialog, textOutsidePages } from './harness.mjs'
+import { check, failureCount, fileMenu, launch, outDir, passWelcome, setStyle, shot, stubSaveDialog, textOutsidePages } from './harness.mjs'
 
 const paragraph = 'The student of knowledge strives against his own self to attain sincerity, and he reads, memorises, ponders over the meanings and acts upon what he has learnt according to the way of the early scholars. '
 let { app, page, dataDir } = await launch()
@@ -11,12 +11,12 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(300)
 await page.locator('.note-content').click()
 
-await page.selectOption('select[title="Paragraph style"]', 'h1')
+await setStyle(page, 'h1')
 await page.keyboard.insertText('A LONG NOTE')
 await page.keyboard.press('Enter')
 for (let i = 1; i <= 34; i++) {
   if (i % 6 === 0) {
-    await page.selectOption('select[title="Paragraph style"]', 'h2')
+    await setStyle(page, 'h2')
     await page.keyboard.insertText(`Section ${i / 6}`)
     await page.keyboard.press('Enter')
   }
@@ -50,27 +50,24 @@ await shot(page, '21-page-boundary')
 // Export to PDF
 const pdfPath = join(outDir, 'export-test.pdf')
 await stubSaveDialog(app, pdfPath)
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Export as PDF")')
-await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Exported to')), null, { timeout: 90000 })
+await fileMenu(page, 'Download', 'PDF document')
+await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes('Saved to')), null, { timeout: 90000 })
 check('PDF file written', existsSync(pdfPath) && statSync(pdfPath).size > 20000, existsSync(pdfPath) ? `${statSync(pdfPath).size} bytes` : 'missing')
 
 // DOCX and Markdown
 const docxPath = join(outDir, 'export-test.docx')
 await stubSaveDialog(app, docxPath)
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Word document")')
+await fileMenu(page, 'Download', 'Microsoft Word')
 await page.waitForFunction((name) => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes(name)), 'export-test.docx', { timeout: 30000 })
 check('DOCX file written', existsSync(docxPath) && statSync(docxPath).size > 5000)
 const mdPath = join(outDir, 'export-test.md')
 await stubSaveDialog(app, mdPath)
-await page.click('button[title="Export"]')
-await page.click('.menu-item:has-text("Markdown")')
+await fileMenu(page, 'Download', 'Markdown')
 await page.waitForFunction((name) => [...document.querySelectorAll('.toast')].some((t) => t.textContent.includes(name)), 'export-test.md', { timeout: 30000 })
 check('Markdown file written', existsSync(mdPath) && statSync(mdPath).size > 2000)
 
 // Persistence across a restart
-await page.waitForFunction(() => document.querySelector('.save-state')?.textContent === 'Saved', null, { timeout: 8000 })
+await page.waitForFunction(() => document.querySelector('.save-state')?.textContent .startsWith('Saved'), null, { timeout: 8000 })
 const before = await page.locator('.note-content').innerText()
 await app.close()
 ;({ app, page } = await launch({ fresh: false, dataDir }))

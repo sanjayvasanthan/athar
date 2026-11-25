@@ -8,6 +8,7 @@ import {
   ExternalHyperlink,
   Footer,
   FootnoteReferenceRun,
+  Header,
   HeadingLevel,
   ImageRun,
   LevelFormat,
@@ -54,6 +55,7 @@ interface RunStyle {
 }
 
 interface Context {
+  root: PMJson
   format: NoteFormat
   footnotes: Record<number, { children: Paragraph[] }>
   images: Map<string, { data: Uint8Array; type: 'png' | 'jpg' | 'gif'; width: number; height: number }>
@@ -80,6 +82,10 @@ function runs(nodes: PMJson[] | undefined, context: Context, base: RunStyle = {}
   for (const node of nodes ?? []) {
     if (node.type === 'hardBreak') {
       out.push(new TextRun({ break: 1 }))
+      continue
+    }
+    if (node.type === 'pageNumber') {
+      out.push(new TextRun({ children: [node.attrs?.kind === 'total' ? PageNumber.TOTAL_PAGES : PageNumber.CURRENT], size: halfPoints(base.sizePt ?? typography.fontSizePt) }))
       continue
     }
     if (node.type === 'footnote') {
@@ -273,10 +279,28 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
         }
         break
       }
+      case 'taskList':
+        for (const item of node.content ?? []) {
+          const checked = !!item.attrs?.checked
+          item.content?.forEach((child, index) => {
+            if (child.type === 'paragraph') {
+              const box = index === 0 ? [new TextRun({ text: checked ? '☑ ' : '☐ ' })] : []
+              out.push(new Paragraph({ ...extra, indent: { left: 360 * (listDepth + 2) }, bidirectional: startsRtl(child), spacing: { after: 0 }, children: [...box, ...runs(child.content, context, checked ? { color: '80868B' } : {})] }))
+            } else out.push(...blockNodes([child], context, extra, listDepth + 1))
+          })
+        }
+        break
+      case 'tableOfContents':
+        // Word builds its own table of contents from the heading styles; this paragraph lists the headings in place.
+        for (const heading of collectHeadings(context.root)) {
+          out.push(new Paragraph({ indent: { left: 360 * (heading.level - 1) }, spacing: { after: 40 }, children: [new TextRun({ text: heading.text, bold: heading.level === 1, color: '1155CC' })] }))
+        }
+        break
       case 'table': {
         const borderless = !!node.attrs?.borderless
         const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
-        const line = { style: BorderStyle.SINGLE, size: 4, color: 'B5B5B5' }
+        const borderWidth = typeof node.attrs?.borderWidth === 'number' ? node.attrs.borderWidth : 0.5
+        const line = { style: BorderStyle.SINGLE, size: Math.max(2, Math.round(borderWidth * 8)), color: hex(node.attrs?.borderColor) ?? 'B5B5B5' }
         const border = borderless ? none : line
         const columnCount = Math.max(1, ...(node.content ?? []).map((row) => row.content?.length ?? 0))
         out.push(
@@ -291,7 +315,7 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
                       width: { size: Math.floor(100 / columnCount), type: WidthType.PERCENTAGE },
                       columnSpan: Number(cell.attrs?.colspan ?? 1) || 1,
                       rowSpan: Number(cell.attrs?.rowspan ?? 1) || 1,
-                      shading: cell.type === 'tableHeader' && !borderless ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F4F6' } : undefined,
+                      shading: cell.attrs?.background ? { type: ShadingType.CLEAR, color: 'auto', fill: hex(cell.attrs.background) ?? 'FFFFFF' } : cell.type === 'tableHeader' && !borderless ? { type: ShadingType.CLEAR, color: 'auto', fill: 'F2F4F6' } : undefined,
                       borders: { top: border, bottom: border, left: border, right: border },
                       children: children.length ? children : [new Paragraph({ children: [] })]
                     })
@@ -342,23 +366,37 @@ async function collectImages(doc: PMJson): Promise<Context['images']> {
   return images
 }
 
+function collectHeadings(root: PMJson): { level: number; text: string }[] {
+  const out: { level: number; text: string }[] = []
+  const walk = (node: PMJson): void => {
+    if (node.type === 'heading') {
+      const text = plainText(node).trim()
+      if (text) out.push({ level: Number(node.attrs?.level ?? 1), text })
+      return
+    }
+    node.content?.forEach(walk)
+  }
+  walk(root)
+  return out
+}
+
 export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> {
   const content = note.content as PMJson
   const { format, page } = note
   const { width } = pagePixels(page)
   const marginLeftPx = (page.margins.left * 96) / 25.4
   const marginRightPx = (page.margins.right * 96) / 25.4
-  const context: Context = { format, footnotes: {}, images: await collectImages(content), contentWidthPx: width - marginLeftPx - marginRightPx }
+  const context: Context = { root: content, format, footnotes: {}, images: await collectImages(content), contentWidthPx: width - marginLeftPx - marginRightPx }
   const children = blockNodes(content.content, context)
 
-  const pageNumberFooter =
-    format.pageNumbers === 'none'
-      ? undefined
-      : {
-          default: new Footer({
-            children: [new Paragraph({ alignment: format.pageNumbers === 'bottom-center' ? AlignmentType.CENTER : AlignmentType.RIGHT, children: [new TextRun({ children: [PageNumber.CURRENT], size: 20 })] })]
-          })
-        }
+  // Headers and footers, including the different first page.
+  const hf = note.headerFooter
+  const part = (json: unknown): Paragraph[] => {
+    const nodes = (json as PMJson | null)?.content ?? []
+    return nodes.map((paragraph) => new Paragraph({ alignment: alignment(paragraph), bidirectional: startsRtl(paragraph), children: runs(paragraph.content, context) }))
+  }
+  const headers = hf?.header || (hf?.differentFirst && hf.firstHeader) ? { default: new Header({ children: part(hf.header) }), ...(hf.differentFirst ? { first: new Header({ children: part(hf.firstHeader) }) } : {}) } : undefined
+  const footers = hf?.footer || (hf?.differentFirst && hf.firstFooter) ? { default: new Footer({ children: part(hf.footer) }), ...(hf.differentFirst ? { first: new Footer({ children: part(hf.firstFooter) }) } : {}) } : undefined
 
   const document = new Document({
     title,
@@ -389,6 +427,7 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
     sections: [
       {
         properties: {
+          titlePage: !!hf?.differentFirst,
           page: {
             size: {
               // docx swaps the dimensions itself when the orientation is landscape.
@@ -404,7 +443,8 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
             }
           }
         },
-        footers: pageNumberFooter,
+        headers,
+        footers,
         children
       }
     ]

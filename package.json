@@ -1,7 +1,7 @@
 {
   "name": "athar",
   "productName": "Athar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Athar — a study and note-taking workspace for students of Islamic knowledge.",
   "author": "sanjayvasanthan",
   "license": "UNLICENSED",
@@ -16,7 +16,9 @@
     "icons": "node scripts/make-icons.mjs",
     "licenses": "node scripts/collect-licenses.mjs",
     "pack": "npm run build && npm run licenses && electron-builder --win --dir",
-    "dist": "npm run build && npm run licenses && electron-builder --win nsis"
+    "dist": "npm run build && npm run licenses && electron-builder --win nsis",
+    "i18n:extract": "node scripts/i18n-extract.mjs",
+    "dist:mac": "npm run build && npm run licenses && electron-builder --mac dmg"
   },
   "devDependencies": {
     "@fontsource/amiri": "^5.3.0",
@@ -42,6 +44,8 @@
     "@tiptap/extension-table-cell": "^2.27.3",
     "@tiptap/extension-table-header": "^2.27.3",
     "@tiptap/extension-table-row": "^2.27.3",
+    "@tiptap/extension-task-item": "^2.27.3",
+    "@tiptap/extension-task-list": "^2.27.3",
     "@tiptap/extension-text-align": "^2.27.3",
     "@tiptap/extension-text-style": "^2.27.3",
     "@tiptap/extension-underline": "^2.27.3",

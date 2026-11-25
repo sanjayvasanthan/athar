@@ -7,41 +7,29 @@ import { Link } from '@tiptap/extension-link'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { Subscript } from '@tiptap/extension-subscript'
 import { Superscript } from '@tiptap/extension-superscript'
-import { Table } from '@tiptap/extension-table'
-import { TableCell } from '@tiptap/extension-table-cell'
-import { TableHeader } from '@tiptap/extension-table-header'
 import { TableRow } from '@tiptap/extension-table-row'
+import { TaskItem } from '@tiptap/extension-task-item'
+import { TaskList } from '@tiptap/extension-task-list'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { TextStyle } from '@tiptap/extension-text-style'
 import { Underline } from '@tiptap/extension-underline'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { StarterKit } from '@tiptap/starter-kit'
 import { followLink } from '../../links/links'
 import { Find } from './find'
 import { Footnote } from './footnote'
 import { Formatting, Honorific } from './formatting'
+import { CommentMark, PageNumber, TableOfContents } from './docs'
 import { Callout, IbArabic, IbRef, IbTranslation, IslamicBlock, PageBreak } from './islamic'
 import { Pagination } from './pagination'
+import { AtharTable, TableCell, TableCommands, TableHeader } from './tables'
 
 const PLACEHOLDERS: Record<string, string> = {
   ibArabic: 'النص العربي',
   ibTranslation: 'Translation',
-  ibRef: 'Reference'
+  // Bracketed so an empty reference reads as a separate field from the translation before it.
+  ibRef: '(Reference)'
 }
-
-/** Tables can be shown without borders to lay text out in columns. */
-const AtharTable = Table.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      borderless: {
-        default: false,
-        parseHTML: (element) => element.hasAttribute('data-borderless'),
-        renderHTML: (attrs) => (attrs.borderless ? { 'data-borderless': '' } : {})
-      }
-    }
-  }
-})
 
 const AtharImage = Image.extend({
   addAttributes() {
@@ -79,6 +67,20 @@ const EditorBehaviour = Extension.create({
       new Plugin({
         key: new PluginKey('athar-behaviour'),
         props: {
+          handleDOMEvents: {
+            // The browser reports caret moves asynchronously. When keys arrive in quick succession (End, then
+            // Enter) the second one could act on the old selection and delete it, so read the caret first.
+            keydown: (view) => {
+              if (!view.composing) (view as unknown as { domObserver: { flush(): void } }).domObserver.flush()
+              return false
+            },
+            // Find can move the selection while its box has focus. Forget where the caret was last seen, so that
+            // clicking back in exactly that place counts as a change instead of leaving the match selected.
+            focus: (view) => {
+              if (!view.composing && view.state.selection instanceof TextSelection) (view as unknown as { domObserver: { currentSelection: { clear(): void } } }).domObserver.currentSelection.clear()
+              return false
+            }
+          },
           // Ctrl+click (or a plain click in read-only views) follows links.
           handleClick: (view, _pos, event) => {
             const anchor = (event.target as HTMLElement).closest('a[href]')
@@ -100,6 +102,35 @@ const EditorBehaviour = Extension.create({
     ]
   }
 })
+
+export function buildHeaderExtensions(): Extensions {
+  return [
+    Document,
+    StarterKit.configure({
+      document: false,
+      heading: false,
+      codeBlock: false,
+      code: false,
+      blockquote: false,
+      horizontalRule: false,
+      bulletList: false,
+      orderedList: false,
+      listItem: false,
+      history: { depth: 100 }
+    }),
+    Underline,
+    TextStyle,
+    Color,
+    Highlight.configure({ multicolor: true }),
+    Subscript,
+    Superscript,
+    TextAlign.configure({ types: ['paragraph'], alignments: ['left', 'center', 'right', 'justify'] }),
+    Link.configure({ openOnClick: false, autolink: true, protocols: ['athar'], HTMLAttributes: { rel: null, target: null } }),
+    Formatting,
+    Honorific,
+    PageNumber
+  ]
+}
 
 export function buildExtensions(): Extensions {
   return [
@@ -128,10 +159,15 @@ export function buildExtensions(): Extensions {
       HTMLAttributes: { rel: null, target: null }
     }),
     AtharImage.configure({ inline: false, allowBase64: true }),
-    AtharTable.configure({ resizable: false }),
+    AtharTable,
     TableRow,
     TableHeader,
     TableCell,
+    TableCommands,
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    CommentMark,
+    TableOfContents,
     Placeholder.configure({
       includeChildren: true,
       showOnlyCurrent: false,

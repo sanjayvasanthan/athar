@@ -49,6 +49,26 @@ export function notifyPrintReady(webContentsId: number, pageCount: number): void
 export async function exportNotePdf(noteId: string, suggestedName: string): Promise<ExportResult> {
   const target = await chooseSavePath(`${suggestedName}.pdf`, [{ name: 'PDF document', extensions: ['pdf'] }])
   if (!target) return { ok: false, canceled: true }
+  return renderNote(noteId, async (win) => {
+    const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })
+    await fs.writeFile(target, pdf)
+    return { ok: true, path: target }
+  })
+}
+
+/** Print a note on a printer, through the system print dialog. */
+export async function printNote(noteId: string): Promise<ExportResult> {
+  return renderNote(noteId, (win) =>
+    new Promise<ExportResult>((resolve) => {
+      win.webContents.print({ printBackground: true, margins: { marginType: 'none' } }, (success, reason) => {
+        resolve(success ? { ok: true } : reason === 'Print job canceled' || reason === 'cancelled' ? { ok: false, canceled: true } : { ok: false, error: reason })
+      })
+    })
+  )
+}
+
+/** Lay a note out in a hidden window (same code as on screen, no gaps between pages), then hand it to `use`. */
+async function renderNote(noteId: string, use: (win: BrowserWindow) => Promise<ExportResult>): Promise<ExportResult> {
 
   const win = new BrowserWindow({
     show: false,
@@ -71,13 +91,7 @@ export async function exportNotePdf(noteId: string, suggestedName: string): Prom
     })
     await loadRenderer(win, { print: noteId })
     await ready
-    const pdf = await win.webContents.printToPDF({
-      printBackground: true,
-      preferCSSPageSize: true,
-      margins: { top: 0, bottom: 0, left: 0, right: 0 }
-    })
-    await fs.writeFile(target, pdf)
-    return { ok: true, path: target }
+    return await use(win)
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   } finally {

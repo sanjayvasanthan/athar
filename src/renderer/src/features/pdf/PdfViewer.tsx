@@ -38,6 +38,7 @@ import { copyLink } from '../links/links'
 import { buildAnnotatedPdf } from './exportAnnotated'
 import { PdfPage } from './PdfPage'
 import { extractAllText, openPdf, type PDFDocumentProxy } from './pdfjs'
+import { t } from '../../i18n'
 
 const GAP = 14
 const PADDING = 18
@@ -74,7 +75,7 @@ export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
   if (error) {
     return (
       <div className="empty-state">
-        <h2>This PDF could not be opened</h2>
+        <h2>{t('This PDF could not be opened')}</h2>
         <p>{error}</p>
       </div>
     )
@@ -83,7 +84,7 @@ export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
     return (
       <div className="empty-state">
         <div className="spinner" />
-        <p>Opening book…</p>
+        <p>{t('Opening book…')}</p>
       </div>
     )
   }
@@ -168,7 +169,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
       await window.athar.api.savePdfState({ schemaVersion: SCHEMA_VERSION, id: itemId, annotations: value.annotations, bookmarks: value.bookmarks, lastPage: value.currentPage, zoom: value.customZoom, fitMode: value.fitMode, updatedAt: Date.now() })
     } catch (error) {
       dirty.current = true
-      reportError(error, 'Could not save annotations')
+      reportError(error, t('Could not save annotations'))
     }
   }, [itemId])
 
@@ -446,8 +447,8 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
   const toggleBookmark = (): void => {
     if (bookmarked) setBookmarks(bookmarks.filter((bookmark) => bookmark.page !== currentPage))
     else {
-      setBookmarks([...bookmarks, { id: newInkId(), page: currentPage, title: `Page ${currentPage}`, createdAt: Date.now() }].sort((a, b) => a.page - b.page))
-      toast(`Bookmarked page ${currentPage}`, 'success')
+      setBookmarks([...bookmarks, { id: newInkId(), page: currentPage, title: t('Page {currentPage}', { currentPage: currentPage }), createdAt: Date.now() }].sort((a, b) => a.page - b.page))
+      toast(t('Bookmarked page {currentPage}', { currentPage: currentPage }), 'success')
     }
   }
 
@@ -460,21 +461,21 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
 
   const toggleFullscreen = (): void => {
     if (document.fullscreenElement) void document.exitFullscreen()
-    else void rootRef.current?.requestFullscreen().catch(() => toast('Full-screen mode is not available.', 'error'))
+    else void rootRef.current?.requestFullscreen().catch(() => toast(t('Full-screen mode is not available.'), 'error'))
   }
 
   const exportAnnotated = async (): Promise<void> => {
     try {
-      toast('Preparing the annotated copy…')
+      toast(t('Preparing the annotated copy…'))
       const original = await window.athar.api.readPdf(itemId)
       const bytes = await buildAnnotatedPdf(original, latest.current.annotations)
       const result = await window.athar.api.saveFile(`${name} (annotated).pdf`, [{ name: 'PDF document', extensions: ['pdf'] }], bytes)
       if (result.ok && result.path) {
         const path = result.path
-        toast(`Annotated copy saved to ${path}`, 'success', { label: 'Show in folder', run: () => void window.athar.api.showItemInFolder(path) })
-      } else if (result.error) toast(`Export failed: ${result.error}`, 'error')
+        toast(t('Annotated copy saved to {path}', { path: path }), 'success', { label: t('Show in folder'), run: () => void window.athar.api.showItemInFolder(path) })
+      } else if (result.error) toast(t('Export failed: {error}', { error: result.error }), 'error')
     } catch (error) {
-      reportError(error, 'Could not export the annotated PDF')
+      reportError(error, t('Could not export the annotated PDF'))
     }
   }
 
@@ -544,17 +545,17 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
   return (
     <div className={`pdf-pane ${fullscreen ? 'fullscreen' : ''}`} ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown}>
       <div className="toolbar">
-        <button className={`icon-btn ${panel === 'thumbs' ? 'active' : ''}`} title="Page thumbnails" onClick={() => setPanel(panel === 'thumbs' ? null : 'thumbs')}>
+        <button className={`icon-btn ${panel === 'thumbs' ? 'active' : ''}`} title={t('Page thumbnails')} onClick={() => setPanel(panel === 'thumbs' ? null : 'thumbs')}>
           <PanelLeft size={16} />
         </button>
-        <button className={`icon-btn ${panel === 'bookmarks' ? 'active' : ''}`} title="Bookmarks" onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')}>
+        <button className={`icon-btn ${panel === 'bookmarks' ? 'active' : ''}`} title={t('Bookmarks')} onClick={() => setPanel(panel === 'bookmarks' ? null : 'bookmarks')}>
           <Bookmark size={16} />
         </button>
-        <button className={`icon-btn ${panel === 'outline' ? 'active' : ''}`} title="Table of contents" onClick={() => setPanel(panel === 'outline' ? null : 'outline')}>
+        <button className={`icon-btn ${panel === 'outline' ? 'active' : ''}`} title={t('Table of contents')} onClick={() => setPanel(panel === 'outline' ? null : 'outline')}>
           <ListTree size={16} />
         </button>
         <span className="tb-sep" />
-        <button className="icon-btn" title="Previous page" disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)}>
+        <button className="icon-btn" title={t('Previous page')} disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)}>
           <ChevronLeft size={16} />
         </button>
         <input
@@ -562,7 +563,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           style={{ width: 52, textAlign: 'center' }}
           key={currentPage}
           defaultValue={currentPage}
-          title="Go to page"
+          title={t('Go to page')}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               const value = Number((event.target as HTMLInputElement).value)
@@ -571,45 +572,45 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
             }
           }}
         />
-        <span className="hint">of {pageCount}</span>
-        <button className="icon-btn" title="Next page" disabled={currentPage >= pageCount} onClick={() => goToPage(currentPage + 1)}>
+        <span className="hint">{t('of')} {pageCount}</span>
+        <button className="icon-btn" title={t('Next page')} disabled={currentPage >= pageCount} onClick={() => goToPage(currentPage + 1)}>
           <ChevronRight size={16} />
         </button>
         <span className="tb-sep" />
-        <button className="icon-btn" title="Zoom out (Ctrl+−)" onClick={() => setZoom(zoom / 1.15)}>
+        <button className="icon-btn" title={t('Zoom out (Ctrl+−)')} onClick={() => setZoom(zoom / 1.15)}>
           <ZoomOut size={16} />
         </button>
         <span className="tb-value" style={{ textAlign: 'center', minWidth: 40 }}>
           {Math.round(zoom * 100)}%
         </span>
-        <button className="icon-btn" title="Zoom in (Ctrl+=)" onClick={() => setZoom(zoom * 1.15)}>
+        <button className="icon-btn" title={t('Zoom in (Ctrl+=)')} onClick={() => setZoom(zoom * 1.15)}>
           <ZoomIn size={16} />
         </button>
-        <button className={`icon-btn ${fitMode === 'width' ? 'active' : ''}`} title="Fit to width" onClick={() => setFitMode('width')}>
-          <span className="label">Fit width</span>
+        <button className={`icon-btn ${fitMode === 'width' ? 'active' : ''}`} title={t('Fit to width')} onClick={() => setFitMode('width')}>
+          <span className="label">{t('Fit width')}</span>
         </button>
-        <button className={`icon-btn ${fitMode === 'page' ? 'active' : ''}`} title="Fit whole page" onClick={() => setFitMode('page')}>
-          <span className="label">Fit page</span>
+        <button className={`icon-btn ${fitMode === 'page' ? 'active' : ''}`} title={t('Fit whole page')} onClick={() => setFitMode('page')}>
+          <span className="label">{t('Fit page')}</span>
         </button>
         <span className="tb-sep" />
-        <button className={`icon-btn ${searchOpen ? 'active' : ''}`} title="Search in this book (Ctrl+F)" onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}>
+        <button className={`icon-btn ${searchOpen ? 'active' : ''}`} title={t('Search in this book (Ctrl+F)')} onClick={() => (searchOpen ? setSearchOpen(false) : openSearch())}>
           <Search size={16} />
         </button>
         <span className="tb-spacer" />
-        <button className={`icon-btn ${annotating ? 'active' : ''}`} title="Annotate: draw, write, shapes and text notes (Ctrl+D)" onClick={() => setAnnotateMode(!annotating)}>
+        <button className={`icon-btn ${annotating ? 'active' : ''}`} title={t('Annotate: draw, write, shapes and text notes (Ctrl+D)')} onClick={() => setAnnotateMode(!annotating)}>
           <PenLine size={16} />
-          <span className="label">Annotate</span>
+          <span className="label">{t('Annotate')}</span>
         </button>
-        <button className={`icon-btn ${bookmarked ? 'active' : ''}`} title={bookmarked ? 'Remove bookmark from this page' : 'Bookmark this page'} onClick={toggleBookmark}>
+        <button className={`icon-btn ${bookmarked ? 'active' : ''}`} title={bookmarked ? t('Remove bookmark from this page') : t('Bookmark this page')} onClick={toggleBookmark}>
           {bookmarked ? <BookmarkCheck size={16} /> : <Bookmark size={16} />}
         </button>
-        <button className="icon-btn" title="Copy a link to this page (paste it into a note)" onClick={() => void copyLink({ itemId, page: currentPage })}>
+        <button className="icon-btn" title={t('Copy a link to this page (paste it into a note)')} onClick={() => void copyLink({ itemId, page: currentPage })}>
           <Link2 size={16} />
         </button>
-        <button className="icon-btn" title="Export an annotated copy (the original is never changed)" onClick={() => void exportAnnotated()}>
+        <button className="icon-btn" title={t('Export an annotated copy (the original is never changed)')} onClick={() => void exportAnnotated()}>
           <FileDown size={16} />
         </button>
-        <button className="icon-btn" title={fullscreen ? 'Exit full screen (Esc)' : 'Full-screen reading (F11)'} onClick={toggleFullscreen}>
+        <button className="icon-btn" title={fullscreen ? t('Exit full screen (Esc)') : t('Full-screen reading (F11)')} onClick={toggleFullscreen}>
           {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
         </button>
       </div>
@@ -618,7 +619,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           <InkToolbar ctl={ctl} withText />
           <span className="tb-spacer" />
           <button className="btn small primary" onClick={() => setAnnotateMode(false)}>
-            Done annotating
+            {t('Done annotating')}
           </button>
         </div>
       )}
@@ -635,7 +636,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
                 onAdd={toggleBookmark}
                 bookmarked={bookmarked}
                 onRename={async (bookmark) => {
-                  const title = await promptDialog({ title: 'Rename bookmark', initial: bookmark.title })
+                  const title = await promptDialog({ title: t('Rename bookmark'), initial: bookmark.title })
                   if (title) setBookmarks(bookmarks.map((entry) => (entry.id === bookmark.id ? { ...entry, title } : entry)))
                 }}
                 onDelete={(bookmark) => setBookmarks(bookmarks.filter((entry) => entry.id !== bookmark.id))}
@@ -675,7 +676,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
               ref={searchInput}
               className="field compact"
               dir="auto"
-              placeholder="Search in this book"
+              placeholder={t('Search in this book')}
               style={{ width: 200 }}
               value={query}
               onChange={(event) => runSearch(event.target.value)}
@@ -685,15 +686,15 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
               }}
             />
             <span className="count">
-              {!pageTexts ? `Indexing ${indexed}/${pageCount}…` : query.trim().length < 2 ? '' : matches.length ? `${Math.min(matchIndex, matches.length - 1) + 1} of ${matches.length}${matches.length >= 5000 ? '+' : ''}` : 'No results'}
+              {!pageTexts ? t('Indexing {indexed}/{pageCount}…', { indexed: indexed, pageCount: pageCount }) : query.trim().length < 2 ? '' : matches.length ? t('{value} of {count}{value2}', { value: Math.min(matchIndex, matches.length - 1) + 1, count: matches.length, value2: matches.length >= 5000 ? '+' : '' }) : t('No results')}
             </span>
-            <button className="icon-btn" title="Previous (Shift+Enter)" disabled={!matches.length} onClick={() => stepMatch(-1)}>
+            <button className="icon-btn" title={t('Previous (Shift+Enter)')} disabled={!matches.length} onClick={() => stepMatch(-1)}>
               <ChevronUp size={15} />
             </button>
-            <button className="icon-btn" title="Next (Enter)" disabled={!matches.length} onClick={() => stepMatch(1)}>
+            <button className="icon-btn" title={t('Next (Enter)')} disabled={!matches.length} onClick={() => stepMatch(1)}>
               <ChevronDown size={15} />
             </button>
-            <button className="icon-btn" title="Close (Esc)" onClick={() => setSearchOpen(false)}>
+            <button className="icon-btn" title={t('Close (Esc)')} onClick={() => setSearchOpen(false)}>
               <X size={15} />
             </button>
           </div>
@@ -705,22 +706,22 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           <div className="row" style={{ gap: 3 }} onMouseDown={(event) => event.preventDefault()}>
             <Highlighter size={15} style={{ margin: '0 3px', color: 'var(--text-dim)' }} />
             {MARK_COLORS.map((color) => (
-              <button key={color} className="color-swatch" style={{ background: color, borderRadius: '50%' }} title="Highlight" onClick={() => addMarkup('highlight', color)} />
+              <button key={color} className="color-swatch" style={{ background: color, borderRadius: '50%' }} title={t('Highlight')} onClick={() => addMarkup('highlight', color)} />
             ))}
             <span className="tb-sep" />
-            <button className="icon-btn" title="Underline" onClick={() => addMarkup('underline', '#cc0000')}>
+            <button className="icon-btn" title={t('Underline')} onClick={() => addMarkup('underline', '#cc0000')}>
               <Underline size={15} />
             </button>
-            <button className="icon-btn" title="Strikethrough" onClick={() => addMarkup('strike', '#cc0000')}>
+            <button className="icon-btn" title={t('Strikethrough')} onClick={() => addMarkup('strike', '#cc0000')}>
               <Strikethrough size={15} />
             </button>
             <span className="tb-sep" />
             <button
               className="icon-btn"
-              title="Copy text"
+              title={t('Copy text')}
               onClick={() => {
                 void navigator.clipboard.writeText(window.getSelection()?.toString() ?? selection.text)
-                toast('Copied', 'success')
+                toast(t('Copied'), 'success')
                 setSelection(null)
               }}
             >
@@ -728,7 +729,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
             </button>
             <button
               className="icon-btn"
-              title="Copy a link to this passage (paste it into a note)"
+              title={t('Copy a link to this passage (paste it into a note)')}
               onClick={() => {
                 const page = [...selection.byPage.keys()][0]
                 void copyLink({ itemId, page, quote: selection.text.slice(0, 240) }, `${name}, p. ${page}`)
@@ -813,12 +814,12 @@ function BookmarkList({ bookmarks, current, bookmarked, onPick, onAdd, onRename,
   return (
     <div className="pdf-list">
       <div className="pdf-list-head">
-        <span>Bookmarks</span>
+        <span>{t('Bookmarks')}</span>
         <button className="btn small" onClick={onAdd}>
-          {bookmarked ? 'Remove from this page' : `Add page ${current}`}
+          {bookmarked ? t('Remove from this page') : t('Add page {current}', { current: current })}
         </button>
       </div>
-      {bookmarks.length === 0 && <p className="hint" style={{ padding: '4px 12px' }}>No bookmarks yet. Bookmark a page to return to it quickly.</p>}
+      {bookmarks.length === 0 && <p className="hint" style={{ padding: '4px 12px' }}>{t('No bookmarks yet. Bookmark a page to return to it quickly.')}</p>}
       {bookmarks.map((bookmark) => (
         <div key={bookmark.id} className={`pdf-list-row ${bookmark.page === current ? 'active' : ''}`} onClick={() => onPick(bookmark.page)}>
           <Bookmark size={14} />
@@ -826,10 +827,10 @@ function BookmarkList({ bookmarks, current, bookmarked, onPick, onAdd, onRename,
             {bookmark.title}
           </span>
           <span className="hint">{bookmark.page}</span>
-          <button className="icon-btn" title="Rename" onClick={(event) => (event.stopPropagation(), onRename(bookmark))}>
+          <button className="icon-btn" title={t('Rename')} onClick={(event) => (event.stopPropagation(), onRename(bookmark))}>
             <Pencil size={13} />
           </button>
-          <button className="icon-btn" title="Delete bookmark" onClick={(event) => (event.stopPropagation(), onDelete(bookmark))}>
+          <button className="icon-btn" title={t('Delete bookmark')} onClick={(event) => (event.stopPropagation(), onDelete(bookmark))}>
             <Trash2 size={13} />
           </button>
         </div>
@@ -875,17 +876,17 @@ function Outline({ pdf, onPick }: { pdf: PDFDocumentProxy; onPick: (page: number
       const index = typeof dest[0] === 'number' ? dest[0] : await pdf.getPageIndex(dest[0] as Parameters<PDFDocumentProxy['getPageIndex']>[0])
       onPick(index + 1)
     } catch {
-      toast('That entry does not point to a page.', 'error')
+      toast(t('That entry does not point to a page.'), 'error')
     }
   }
 
   return (
     <div className="pdf-list">
       <div className="pdf-list-head">
-        <span>Contents</span>
+        <span>{t('Contents')}</span>
       </div>
       {nodes === null && <div className="spinner" style={{ margin: 16 }} />}
-      {nodes?.length === 0 && <p className="hint" style={{ padding: '4px 12px' }}>This PDF has no table of contents.</p>}
+      {nodes?.length === 0 && <p className="hint" style={{ padding: '4px 12px' }}>{t('This PDF has no table of contents.')}</p>}
       {nodes?.map((node, index) => (
         <div key={index} className="pdf-list-row" style={{ paddingLeft: 12 + node.depth * 14 }} onClick={() => void open(node)}>
           <span className="grow truncate" dir="auto" title={node.title}>

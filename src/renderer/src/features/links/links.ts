@@ -1,6 +1,7 @@
 import { getItem } from '../../state/library'
 import { toast } from '../../state/ui'
 import { openItem, type NavTarget } from '../../state/workspace'
+import { t } from '../../i18n'
 
 /**
  * Internal links use the form
@@ -57,7 +58,7 @@ export function followLink(href: string): void {
     void window.athar.api.openExternal(href)
     return
   }
-  toast('This link cannot be opened.', 'error')
+  toast(t('This link cannot be opened.'), 'error')
 }
 
 /** A link copied from the PDF reader, waiting to be pasted into a note. */
@@ -71,9 +72,9 @@ export async function copyLink(target: LinkTarget, label = describeLink(target))
     await navigator.clipboard.write([
       new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([label], { type: 'text/plain' }) })
     ])
-    toast('Link copied — paste it into a note', 'success')
+    toast(t('Link copied — paste it into a note'), 'success')
   } catch {
-    toast('Link ready — use Insert ▸ Link in a note to add it', 'success')
+    toast(t('Link ready — use Insert ▸ Link in a note to add it'), 'success')
   }
 }
 

@@ -6,6 +6,8 @@
 ;   annotations and settings survive both uninstalling and updating.
 
 !macro customInstall
+  ; Record where Athar is installed so Windows' Apps list can show it.
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "InstallLocation" "$INSTDIR"
   ; Keep an existing desktop shortcut on updates; otherwise ask (default "Yes", also for silent installs).
   ${ifNot} ${isUpdated}
     MessageBox MB_YESNO|MB_ICONQUESTION "Create a desktop shortcut for Athar?" /SD IDYES IDNO atharSkipDesktopShortcut

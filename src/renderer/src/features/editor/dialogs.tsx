@@ -3,6 +3,7 @@ import { normalize } from '@shared/text'
 import { BookOpen, FileText } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui'
+import { useT, t } from '../../i18n'
 import { folderPath, isLive, useLibrary } from '../../state/library'
 import { updateSettings, useSettings } from '../../state/settings'
 import { toast } from '../../state/ui'
@@ -21,7 +22,7 @@ import {
 } from '../islamic/data'
 import { buildLink, parseLink, pendingLink } from '../links/links'
 import type { IslamicBlockContent } from './extensions/islamic'
-import { ComponentFields, FootnoteFields, HeadingFields, PageFields, TypographyFields } from './FormatFields'
+import { ComponentFields, FootnoteFields, HeadingFields, TypographyFields } from './FormatFields'
 
 const remember = (key: string, fallback: string): string => {
   try {
@@ -102,7 +103,7 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
 
   return (
     <Dialog
-      title={existing ? `Edit ${TITLES[kind].toLowerCase()}` : TITLES[kind]}
+      title={existing ? t('Edit {value}', { value: TITLES[kind].toLowerCase() }) : TITLES[kind]}
       size="wide"
       onClose={onClose}
       onSubmit={submit}
@@ -116,14 +117,14 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
                 onClose()
               }}
             >
-              Insert empty block
+              {t('Insert empty block')}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={submit}>
-            {existing ? 'Update' : 'Insert'}
+            {existing ? t('Update') : t('Insert')}
           </button>
         </>
       }
@@ -131,7 +132,7 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       {kind === 'quran' && (
         <div className="field-row" style={{ flexWrap: 'wrap' }}>
           <div className="grow">
-            <label className="form-label">Sūrah</label>
+            <label className="form-label">{t('Sūrah')}</label>
             <select className="field" style={{ width: '100%' }} value={surah} onChange={(event) => setSurah(Number(event.target.value))}>
               {SURAHS.map((name, index) => (
                 <option key={name} value={index + 1}>
@@ -141,11 +142,11 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
             </select>
           </div>
           <div>
-            <label className="form-label">Āyah</label>
+            <label className="form-label">{t('Āyah')}</label>
             <input className="field" style={{ width: 80 }} inputMode="numeric" placeholder="e.g. 30" value={ayahFrom} onChange={(event) => setAyahFrom(event.target.value.replace(/\D/g, ''))} />
           </div>
           <div>
-            <label className="form-label">to (optional)</label>
+            <label className="form-label">{t('to (optional)')}</label>
             <input className="field" style={{ width: 80 }} inputMode="numeric" value={ayahTo} onChange={(event) => setAyahTo(event.target.value.replace(/\D/g, ''))} />
           </div>
         </div>
@@ -153,13 +154,13 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       {kind === 'scholar' && (
         <div className="field-row">
           <div className="grow">
-            <label className="form-label">Scholar</label>
-            <input className="field" style={{ width: '100%' }} dir="auto" placeholder="e.g. Shaykh Ibn Bāz" value={scholar} onChange={(event) => setScholar(event.target.value)} />
+            <label className="form-label">{t('Scholar')}</label>
+            <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('e.g. Shaykh Ibn Bāz')} value={scholar} onChange={(event) => setScholar(event.target.value)} />
           </div>
           <div>
-            <label className="form-label">Honorific</label>
+            <label className="form-label">{t('Honorific')}</label>
             <select className="field arabic" style={{ width: 190 }} value={honorific} onChange={(event) => setHonorific(event.target.value)}>
-              <option value="">None</option>
+              <option value="">{t('None')}</option>
               {honorifics.map((entry) => (
                 <option key={entry.id} value={entry.arabic}>
                   {entry.arabic}
@@ -170,31 +171,31 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
         </div>
       )}
 
-      <label className="form-label">Arabic text</label>
+      <label className="form-label">{t('Arabic text')}</label>
       <textarea className="field arabic" dir="rtl" lang="ar" rows={3} style={{ width: '100%', fontSize: 19, lineHeight: 1.9 }} value={arabic} onChange={(event) => setArabic(event.target.value)} />
       {kind === 'quran' && !existing && (
         <label className="row hint" style={{ margin: '4px 0 0' }}>
-          <input type="checkbox" checked={appendNumber} onChange={(event) => setAppendNumber(event.target.checked)} /> Add the āyah number after the verse ({toArabicDigits(Number(ayahFrom) || 30)})
+          <input type="checkbox" checked={appendNumber} onChange={(event) => setAppendNumber(event.target.checked)} /> {t('Add the āyah number after the verse (')}{toArabicDigits(Number(ayahFrom) || 30)})
         </label>
       )}
 
       <label className="form-label" style={{ marginTop: 12 }}>
-        Translation
+        {t('Translation')}
       </label>
       <textarea className="field" dir="auto" rows={3} style={{ width: '100%' }} value={translation} onChange={(event) => setTranslation(event.target.value)} />
 
       {kind === 'quran' && (
         <div className="field-row" style={{ marginTop: 12 }}>
           <div className="grow">
-            <label className="form-label">Translation used (optional)</label>
-            <input className="field" style={{ width: '100%' }} placeholder="e.g. The Noble Qur’an, al-Hilālī and Khān" value={translator} onChange={(event) => setTranslator(event.target.value)} />
+            <label className="form-label">{t('Translation used (optional)')}</label>
+            <input className="field" style={{ width: '100%' }} placeholder={t('e.g. The Noble Qur’an, al-Hilālī and Khān')} value={translator} onChange={(event) => setTranslator(event.target.value)} />
           </div>
           <div>
-            <label className="form-label">Reference style</label>
+            <label className="form-label">{t('Reference style')}</label>
             <select className="field" value={refStyle} onChange={(event) => setRefStyle(event.target.value as QuranRefStyle)}>
               <option value="numeric">(25:30)</option>
-              <option value="named">(Sūrah al-Furqān 25:30)</option>
-              <option value="bracket">[al-Furqān: 30]</option>
+              <option value="named">{t('(Sūrah al-Furqān 25:30)')}</option>
+              <option value="bracket">{t('[al-Furqān: 30]')}</option>
             </select>
           </div>
         </div>
@@ -202,8 +203,8 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       {kind === 'hadith' && (
         <div className="field-row" style={{ marginTop: 12 }}>
           <div className="grow">
-            <label className="form-label">Collection or source</label>
-            <input className="field" style={{ width: '100%' }} list="athar-hadith-collections" placeholder="e.g. Ṣaḥīḥ Muslim" value={collection} onChange={(event) => setCollection(event.target.value)} />
+            <label className="form-label">{t('Collection or source')}</label>
+            <input className="field" style={{ width: '100%' }} list="athar-hadith-collections" placeholder={t('e.g. Ṣaḥīḥ Muslim')} value={collection} onChange={(event) => setCollection(event.target.value)} />
             <datalist id="athar-hadith-collections">
               {HADITH_COLLECTIONS.map((name) => (
                 <option key={name} value={name} />
@@ -211,11 +212,11 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
             </datalist>
           </div>
           <div>
-            <label className="form-label">Ḥadīth number</label>
+            <label className="form-label">{t('Ḥadīth number')}</label>
             <input className="field" style={{ width: 110 }} placeholder="e.g. 35" value={number} onChange={(event) => setNumber(event.target.value)} />
           </div>
           <div>
-            <label className="form-label">Grading (optional)</label>
+            <label className="form-label">{t('Grading (optional)')}</label>
             <input className="field" style={{ width: 130 }} list="athar-hadith-grades" value={grade} onChange={(event) => setGrade(event.target.value)} />
             <datalist id="athar-hadith-grades">
               {HADITH_GRADES.map((name) => (
@@ -228,13 +229,13 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       {kind === 'scholar' && (
         <>
           <label className="form-label" style={{ marginTop: 12 }}>
-            Source or reference (optional)
+            {t('Source or reference (optional)')}
           </label>
-          <input className="field" dir="auto" style={{ width: '100%' }} placeholder="e.g. Majmūʿ al-Fatāwā 1/23" value={source} onChange={(event) => setSource(event.target.value)} />
+          <input className="field" dir="auto" style={{ width: '100%' }} placeholder={t('e.g. Majmūʿ al-Fatāwā 1/23')} value={source} onChange={(event) => setSource(event.target.value)} />
         </>
       )}
       <p className="hint" style={{ marginBottom: 0 }}>
-        Every part stays editable in the note after inserting. Leave a field blank to fill it in later.
+        {t('Every part stays editable in the note after inserting. Leave a field blank to fill it in later.')}
       </p>
     </Dialog>
   )
@@ -277,7 +278,7 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
     let href: string
     if (mode === 'library') {
       if (!target) {
-        toast('Choose a document to link to.')
+        toast(t('Choose a document to link to.'))
         return
       }
       href = buildLink({ itemId: target.id, page: target.kind === 'pdf' && Number(page) > 0 ? Number(page) : undefined, quote: targetId === initial?.itemId ? quote : undefined })
@@ -293,7 +294,7 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
 
   return (
     <Dialog
-      title={initialHref ? 'Edit link' : 'Insert link'}
+      title={initialHref ? t('Edit link') : t('Insert link')}
       size="wide"
       onClose={onClose}
       onSubmit={submit}
@@ -307,29 +308,29 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
                 onClose()
               }}
             >
-              Remove link
+              {t('Remove link')}
             </button>
           )}
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" onClick={submit}>
-            {initialHref ? 'Update' : 'Insert'}
+            {initialHref ? t('Update') : t('Insert')}
           </button>
         </>
       }
     >
       <div className="segmented" style={{ marginBottom: 12 }}>
         <button className={mode === 'library' ? 'on' : ''} onClick={() => setMode('library')}>
-          A note or PDF in Athar
+          {t('A note or PDF in Athar')}
         </button>
         <button className={mode === 'web' ? 'on' : ''} onClick={() => setMode('web')}>
-          Web address
+          {t('Web address')}
         </button>
       </div>
       {mode === 'library' ? (
         <>
-          <input className="field" style={{ width: '100%' }} dir="auto" placeholder="Search your notes and books…" value={query} onChange={(event) => setQuery(event.target.value)} data-autofocus />
+          <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('Search your notes and books…')} value={query} onChange={(event) => setQuery(event.target.value)} data-autofocus />
           <div className="link-list">
             {documents.map((item) => (
               <button key={item.id} className={`menu-item ${item.id === targetId ? 'focused' : ''}`} onClick={() => setTargetId(item.id)}>
@@ -342,50 +343,40 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
                 </span>
               </button>
             ))}
-            {documents.length === 0 && <div className="hint" style={{ padding: 12 }}>No documents match.</div>}
+            {documents.length === 0 && <div className="hint" style={{ padding: 12 }}>{t('No documents match.')}</div>}
           </div>
           {target?.kind === 'pdf' && (
             <div className="field-row" style={{ marginTop: 10 }}>
-              <label>Open at page (optional)</label>
+              <label>{t('Open at page (optional)')}</label>
               <input className="field" style={{ width: 90, flex: 'none' }} inputMode="numeric" value={page} onChange={(event) => setPage(event.target.value.replace(/\D/g, ''))} />
-              {target.pageCount ? <span className="hint">of {target.pageCount}</span> : null}
+              {target.pageCount ? <span className="hint">{t('of')} {target.pageCount}</span> : null}
             </div>
           )}
           {quote && targetId === initial?.itemId && (
             <p className="hint" dir="auto">
-              Links to the passage: “{quote.slice(0, 120)}
+              {t('Links to the passage: “')}{quote.slice(0, 120)}
               {quote.length > 120 ? '…' : ''}”
             </p>
           )}
         </>
       ) : (
-        <input className="field" style={{ width: '100%' }} placeholder="https://…" value={url} onChange={(event) => setUrl(event.target.value)} data-autofocus />
+        <input className="field" style={{ width: '100%' }} placeholder={t('https://…')} value={url} onChange={(event) => setUrl(event.target.value)} data-autofocus />
       )}
       {needsText && (
         <>
           <label className="form-label" style={{ marginTop: 12 }}>
-            Text to display
+            {t('Text to display')}
           </label>
-          <input className="field" style={{ width: '100%' }} dir="auto" placeholder="Leave blank to use the document name" value={text} onChange={(event) => setText(event.target.value)} />
+          <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('Leave blank to use the document name')} value={text} onChange={(event) => setText(event.target.value)} />
         </>
       )}
     </Dialog>
   )
 }
 
-// ───────────────────────── Document setup ─────────────────────────
+// ───────────────────────── Document styles ─────────────────────────
 
-type SetupTab = 'page' | 'text' | 'headings' | 'quran' | 'hadith' | 'scholar' | 'footnotes'
-
-const SETUP_TABS: { id: SetupTab; label: string }[] = [
-  { id: 'page', label: 'Page' },
-  { id: 'text', label: 'Text' },
-  { id: 'headings', label: 'Headings' },
-  { id: 'quran', label: 'Qur’an' },
-  { id: 'hadith', label: 'Ḥadīth' },
-  { id: 'scholar', label: 'Scholar quotes' },
-  { id: 'footnotes', label: 'Footnotes & numbering' }
-]
+type SetupTab = 'text' | 'headings' | 'quran' | 'hadith' | 'scholar' | 'footnotes'
 
 interface DocumentSetupProps {
   page: PageSetup
@@ -396,50 +387,54 @@ interface DocumentSetupProps {
   onClose: () => void
 }
 
-export function DocumentSetupDialog({ page: initialPage, format: initialFormat, initialTab = 'page', onChange, onClose }: DocumentSetupProps): ReactNode {
+/** File → Document styles: the note's fonts, heading styles, Islamic component styles and footnotes. */
+export function DocumentSetupDialog({ page, format: initialFormat, initialTab = 'text', onChange, onClose }: DocumentSetupProps): ReactNode {
+  const t = useT()
   const [tab, setTab] = useState<SetupTab>(initialTab)
-  const [page, setPage] = useState(initialPage)
   const [format, setFormat] = useState(initialFormat)
-  const changePage = (next: PageSetup): void => {
-    setPage(next)
-    onChange(next, format)
-  }
+  const tabs: { id: SetupTab; label: string }[] = [
+    { id: 'text', label: t('Text') },
+    { id: 'headings', label: t('Headings') },
+    { id: 'quran', label: t('Qur’an') },
+    { id: 'hadith', label: t('Ḥadīth') },
+    { id: 'scholar', label: t('Scholar quotes') },
+    { id: 'footnotes', label: t('Footnotes') }
+  ]
   const changeFormat = (next: NoteFormat): void => {
     setFormat(next)
     onChange(page, next)
   }
   return (
     <Dialog
-      title="Document setup"
+      title={t('Document styles')}
       size="wide"
       onClose={onClose}
       footer={
         <>
           <button
             className="btn ghost left"
-            title="New notes will start with this page setup and formatting"
+            title={t('New notes will start with these styles')}
             onClick={() => {
-              updateSettings({ defaultPage: structuredClone(page), defaultFormat: structuredClone(format) })
-              toast('Saved as the default for new notes', 'success')
+              updateSettings({ defaultFormat: structuredClone(format) })
+              toast(t('Saved as the default for new notes'), 'success')
             }}
           >
-            Use as default for new notes
+            {t('Use as default for new notes')}
           </button>
           <button className="btn primary" onClick={onClose}>
-            Done
+            {t('Done')}
           </button>
         </>
       }
     >
       <div className="tab-strip">
-        {SETUP_TABS.map((entry) => (
+        {tabs.map((entry) => (
           <button key={entry.id} className={tab === entry.id ? 'on' : ''} onClick={() => setTab(entry.id)}>
             {entry.label}
           </button>
         ))}
       </div>
       <div style={{ minHeight: 330 }}>
-        {tab === 'page' && <PageFields page={page} onChange={changePage} />}
         {tab === 'text' && <TypographyFields format={format} onChange={changeFormat} />}
         {tab === 'headings' && <HeadingFields format={format} onChange={changeFormat} />}
         {(tab === 'quran' || tab === 'hadith' || tab === 'scholar') && <ComponentFields format={format} kind={tab} onChange={changeFormat} />}

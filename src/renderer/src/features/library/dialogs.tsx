@@ -1,8 +1,11 @@
 import type { LibraryItem } from '@shared/types'
-import { ChevronDown, ChevronRight, Folder, Library, RotateCcw, Trash2 } from 'lucide-react'
+import { normalize } from '@shared/text'
+import { ChevronDown, ChevronRight, Folder, Library, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Dialog, confirmDialog } from '../../components/ui'
-import { childrenOf, deletePermanently, emptyTrash, folderPath, moveItems, restoreItems, useLibrary } from '../../state/library'
+import { useT, t } from '../../i18n'
+import { childrenOf, deletePermanently, emptyTrash, folderPath, isLive, makeCopy, moveItems, restoreItems, useLibrary } from '../../state/library'
+import { openItem } from '../../state/workspace'
 import { kindIcon } from './Sidebar'
 
 // ───────────────────────── Move to… ─────────────────────────
@@ -59,16 +62,16 @@ export function MoveDialog({ item, onClose }: { item: LibraryItem; onClose: () =
   }
   return (
     <Dialog
-      title={`Move “${item.name}”`}
+      title={t('Move “{name}”', { name: item.name })}
       onClose={onClose}
       onSubmit={submit}
       footer={
         <>
           <button className="btn" onClick={onClose}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button className="btn primary" disabled={chosen === item.parentId} onClick={submit}>
-            Move here
+            {t('Move here')}
           </button>
         </>
       }
@@ -76,7 +79,7 @@ export function MoveDialog({ item, onClose }: { item: LibraryItem; onClose: () =
       <div className="link-list" style={{ height: 300, marginTop: 0 }}>
         <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingLeft: 8 }} onClick={() => setChosen(null)}>
           <Library size={15} className="kind folder" />
-          <span className="name">Library (top level)</span>
+          <span className="name">{t('Library (top level)')}</span>
         </div>
         {roots.map((folder) => (
           <FolderNode key={folder.id} folder={folder} depth={1} items={items} blocked={blocked} chosen={chosen} onChoose={setChosen} />
@@ -107,7 +110,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
   }
   return (
     <Dialog
-      title="Trash"
+      title={t('Trash')}
       size="wide"
       onClose={onClose}
       footer={
@@ -116,23 +119,23 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
             className="btn danger left"
             disabled={!trashed.length}
             onClick={async () => {
-              if (await confirmDialog({ title: 'Empty the Trash?', message: `${trashed.length} item${trashed.length === 1 ? '' : 's'} and everything inside will be deleted permanently. This cannot be undone.`, confirmLabel: 'Delete permanently', danger: true })) {
+              if (await confirmDialog({ title: t('Empty the Trash?'), message: t('{count} item{value} and everything inside will be deleted permanently. This cannot be undone.', { count: trashed.length, value: trashed.length === 1 ? '' : 's' }), confirmLabel: t('Delete permanently'), danger: true })) {
                 await emptyTrash()
               }
             }}
           >
-            Empty Trash
+            {t('Empty Trash')}
           </button>
           <button className="btn primary" onClick={onClose}>
-            Done
+            {t('Done')}
           </button>
         </>
       }
     >
       {trashed.length === 0 ? (
         <div className="empty-state" style={{ height: 160 }}>
-          <p>The Trash is empty.</p>
-          <p className="hint">Deleted folders, notes and PDFs are kept here until you remove them permanently.</p>
+          <p>{t('The Trash is empty.')}</p>
+          <p className="hint">{t('Deleted folders, notes and PDFs are kept here until you remove them permanently.')}</p>
         </div>
       ) : (
         trashed.map((item) => {
@@ -146,18 +149,18 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
                   {item.name}
                 </div>
                 <div className="hint truncate">
-                  {path.length ? path.join(' › ') : 'Library'}
-                  {inside ? ` · contains ${inside} item${inside === 1 ? '' : 's'}` : ''} · deleted {new Date(item.deletedAt ?? 0).toLocaleDateString()}
+                  {path.length ? path.join(' › ') : t('Library')}
+                  {inside ? t(' · contains {inside} item{value}', { inside: inside, value: inside === 1 ? '' : 's' }) : ''} {t('· deleted')} {new Date(item.deletedAt ?? 0).toLocaleDateString()}
                 </div>
               </div>
               <button className="btn small" onClick={() => void restoreItems([item.id])}>
-                <RotateCcw size={13} /> Restore
+                <RotateCcw size={13} /> {t('Restore')}
               </button>
               <button
                 className="icon-btn"
-                title="Delete permanently"
+                title={t('Delete permanently')}
                 onClick={async () => {
-                  if (await confirmDialog({ title: 'Delete permanently?', message: `“${item.name}”${inside ? ` and the ${inside} item${inside === 1 ? '' : 's'} inside it` : ''} will be deleted permanently. This cannot be undone.`, confirmLabel: 'Delete permanently', danger: true })) {
+                  if (await confirmDialog({ title: t('Delete permanently?'), message: t('“{name}”{value} will be deleted permanently. This cannot be undone.', { name: item.name, value: inside ? ` and the ${inside} item${inside === 1 ? '' : 's'} inside it` : '' }), confirmLabel: t('Delete permanently'), danger: true })) {
                     await deletePermanently([item.id])
                   }
                 }}
@@ -168,6 +171,123 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
           )
         })
       )}
+    </Dialog>
+  )
+}
+
+// ───────────────────────── Make a copy ─────────────────────────
+
+/** A folder tree to choose a destination from (the library's top level included). */
+function FolderPicker({ chosen, onChoose, blocked = new Set<string>() }: { chosen: string | null; onChoose: (id: string | null) => void; blocked?: Set<string> }): ReactNode {
+  const t = useT()
+  const items = useLibrary((state) => state.items)
+  const roots = childrenOf(null, items, { key: 'name', dir: 'asc' }).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
+  return (
+    <div className="link-list" style={{ height: 220, marginTop: 0 }}>
+      <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingLeft: 8 }} onClick={() => onChoose(null)}>
+        <Library size={15} className="kind folder" />
+        <span className="name">{t('Library (top level)')}</span>
+      </div>
+      {roots.map((folder) => (
+        <FolderNode key={folder.id} folder={folder} depth={1} items={items} blocked={blocked} chosen={chosen} onChoose={(id) => onChoose(id)} />
+      ))}
+    </div>
+  )
+}
+
+/** Google Docs' "Make a copy": choose a name and a folder; notes, PDFs and whole folders can be copied. */
+export function MakeCopyDialog({ item, onClose }: { item: LibraryItem; onClose: () => void }): ReactNode {
+  const t = useT()
+  const [name, setName] = useState(t('Copy of {name}', { name: item.name }))
+  const [parentId, setParentId] = useState<string | null>(item.parentId)
+  const [includeComments, setIncludeComments] = useState(true)
+  const [includeAnnotations, setIncludeAnnotations] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const submit = async (): Promise<void> => {
+    if (!name.trim() || busy) return
+    setBusy(true)
+    const copy = await makeCopy(item.id, { name: name.trim(), parentId, includeComments, includeAnnotations })
+    setBusy(false)
+    if (!copy) return
+    onClose()
+    if (copy.kind !== 'folder') openItem(copy.id)
+  }
+  return (
+    <Dialog
+      title={item.kind === 'folder' ? t('Copy folder') : t('Make a copy')}
+      size="wide"
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            {t('Cancel')}
+          </button>
+          <button className="btn primary" disabled={!name.trim() || busy} onClick={() => void submit()}>
+            {busy ? t('Copying…') : t('Make a copy')}
+          </button>
+        </>
+      }
+    >
+      <label className="form-label">{t('Name')}</label>
+      <input className="field" style={{ width: '100%', marginBottom: 12 }} dir="auto" value={name} onChange={(event) => setName(event.target.value)} />
+      <label className="form-label">{t('Folder')}</label>
+      <FolderPicker chosen={parentId} onChoose={setParentId} blocked={item.kind === 'folder' ? new Set([item.id]) : undefined} />
+      {(item.kind === 'note' || item.kind === 'folder') && (
+        <label className="row" style={{ marginTop: 12 }}>
+          <input type="checkbox" checked={includeComments} onChange={(event) => setIncludeComments(event.target.checked)} />
+          {t('Copy comments')}
+        </label>
+      )}
+      {(item.kind === 'pdf' || item.kind === 'folder') && (
+        <label className="row" style={{ marginTop: 8 }}>
+          <input type="checkbox" checked={includeAnnotations} onChange={(event) => setIncludeAnnotations(event.target.checked)} />
+          {t('Copy PDF highlights, drawings and bookmarks')}
+        </label>
+      )}
+      {item.kind === 'folder' && <p className="hint">{t('Everything inside the folder is copied too.')}</p>}
+    </Dialog>
+  )
+}
+
+// ───────────────────────── Open (File → Open) ─────────────────────────
+
+export function QuickOpenDialog({ onClose }: { onClose: () => void }): ReactNode {
+  const t = useT()
+  const items = useLibrary((state) => state.items)
+  const byId = useLibrary((state) => state.byId)
+  const [query, setQuery] = useState('')
+  const list = useMemo(() => {
+    const needle = normalize(query)
+    return items
+      .filter((entry) => entry.kind !== 'folder' && isLive(entry, byId) && (!needle || normalize(entry.name).includes(needle)))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 100)
+  }, [items, byId, query])
+  const open = (id: string): void => {
+    onClose()
+    openItem(id)
+  }
+  return (
+    <Dialog title={t('Open a note or book')} size="wide" onClose={onClose} onSubmit={() => list[0] && open(list[0].id)}>
+      <span className="search-inline" style={{ display: 'flex' }}>
+        <Search size={14} />
+        <input className="field" style={{ flex: 1 }} dir="auto" placeholder={t('Search your library')} value={query} onChange={(event) => setQuery(event.target.value)} data-autofocus />
+      </span>
+      <div className="link-list" style={{ height: 320 }}>
+        {list.map((entry) => (
+          <button key={entry.id} className="menu-item" onClick={() => open(entry.id)}>
+            {kindIcon(entry)}
+            <span className="truncate" dir="auto">
+              {entry.name}
+            </span>
+            <span className="shortcut truncate" style={{ maxWidth: 240 }}>
+              {folderPath(entry, byId).join(' › ') || t('Library')}
+            </span>
+          </button>
+        ))}
+        {!list.length && <p className="hint" style={{ padding: 12 }}>{t('Nothing matches.')}</p>}
+      </div>
     </Dialog>
   )
 }

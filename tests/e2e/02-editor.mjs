@@ -1,4 +1,4 @@
-import { check, failureCount, launch, passWelcome, shot } from './harness.mjs'
+import { check, failureCount, launch, passWelcome, setStyle, shot } from './harness.mjs'
 
 const { app, page } = await launch()
 await passWelcome(page)
@@ -12,7 +12,7 @@ const editor = page.locator('.note-content')
 await editor.click()
 
 // Title + mixed Arabic / English text
-await page.selectOption('select[title="Paragraph style"]', 'h1')
+await setStyle(page, 'h1')
 await page.keyboard.type('EXPLANATION OF THE IMPORTANT LESSONS')
 await page.keyboard.press('Enter')
 await page.keyboard.type('Shaykh Ibn Bāz')
@@ -20,7 +20,7 @@ await page.keyboard.press('Alt+1') // honorific shortcut
 await page.keyboard.type(' starts with Bismillāhi ar-Raḥmān ar-Raḥīm - ')
 await page.keyboard.insertText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ')
 await page.keyboard.press('Enter')
-await page.click('button[title="Bulleted list"]')
+await page.click('button[title^="Bulleted list"]')
 await page.keyboard.type('When we put the name of Allah before the action, there is barakah in it')
 await page.keyboard.press('Control+Alt+f')
 await page.keyboard.type('Shaykh Ibn ʿUthaymīn mentions this difference')
@@ -60,7 +60,7 @@ await shot(page, '10-editor')
 
 const html = await editor.innerHTML(); if (process.env.DUMP) console.log(html.slice(0, 2600))
 check('title heading exists', /<h1[^>]*>EXPLANATION OF THE IMPORTANT LESSONS<\/h1>/.test(html))
-check('honorific inserted with its mark', html.includes('<span class="honorific" dir="rtl" lang="ar">رحمه الله</span>'))
+check('honorific inserted with its mark', html.includes('<span class="honorific" dir="rtl" lang="ar">رحمه اللّٰه</span>'))
 check('Arabic with diacritics kept intact', html.includes('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'))
 check('transliteration characters kept', html.includes('ḥ ṣ ḍ ṭ ẓ ʿ ā ī ū'))
 check('footnote created', (await page.locator('.note-content .fn').count()) === 1)
@@ -72,7 +72,7 @@ check('Qur’an reference generated', ref === '(25:30; T: The Noble Qur’an, al
 const arabicPara = page.locator('.note-content > p', { hasText: 'الحمد لله رب العالمين' })
 check('Arabic paragraph is right-to-left', (await arabicPara.evaluate((el) => getComputedStyle(el).direction)) === 'rtl')
 check('page is white in the black theme', (await page.locator('.page-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(255, 255, 255)')
-const saved = await page.waitForFunction(() => document.querySelector('.save-state')?.textContent === 'Saved', null, { timeout: 8000 }).then(() => true, () => false)
+const saved = await page.waitForFunction(() => document.querySelector('.save-state')?.textContent .startsWith('Saved'), null, { timeout: 8000 }).then(() => true, () => false)
 check('note autosaved', saved)
 
 // Font coverage: which requested fonts actually render the transliteration letters?

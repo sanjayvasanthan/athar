@@ -33,6 +33,7 @@ export const paths = {
   templatesDir: () => join(dataRoot(), 'templates'),
   note: (id: string) => join(dataRoot(), 'notes', `${id}.json`),
   noteText: (id: string) => join(dataRoot(), 'notes', `${id}.txt`),
+  noteHistory: (id: string) => join(dataRoot(), 'history', id),
   pdf: (id: string) => join(dataRoot(), 'pdfs', `${id}.pdf`),
   pdfState: (id: string) => join(dataRoot(), 'pdfs', `${id}.state.json`),
   pdfText: (id: string) => join(dataRoot(), 'pdfs', `${id}.text.json`),

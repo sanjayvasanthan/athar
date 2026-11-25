@@ -1,5 +1,6 @@
-import { EMPTY_DOC, SCHEMA_VERSION, withDefaults, defaultFormat, defaultPage } from '@shared/defaults'
-import type { LibraryItem, NoteDoc, PdfState } from '@shared/types'
+import { EMPTY_DOC, SCHEMA_VERSION, defaultFormat, defaultHeaderFooter, defaultPage, withDefaults } from '@shared/defaults'
+import type { CopyOptions, HeaderFooter, LibraryItem, NoteDoc, PdfState, VersionInfo } from '@shared/types'
+import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, extname } from 'node:path'
@@ -144,6 +145,9 @@ class Library {
         page: structuredClone(template ? template.page : settings.defaultPage),
         format: structuredClone(template ? template.format : settings.defaultFormat),
         ink: {},
+        headerFooter: structuredClone(template?.headerFooter ?? defaultHeaderFooter()),
+        comments: [],
+        languages: [...settings.defaultLanguages],
         updatedAt: item.updatedAt
       }
       await writeJsonAtomic(paths.note(item.id), doc, false)
@@ -215,24 +219,47 @@ class Library {
   }
 
   duplicate(id: string): Promise<LibraryItem> {
+    const source = this.items.get(id)
+    return this.makeCopy(id, { name: `Copy of ${source?.name ?? 'document'}`, parentId: source?.parentId ?? null, includeComments: true, includeAnnotations: true })
+  }
+
+  /** "Make a copy": notes, PDFs, or whole folders with everything inside them. */
+  makeCopy(id: string, options: CopyOptions): Promise<LibraryItem> {
     return this.mutate(async () => {
       const source = this.items.get(id)
-      if (!source || source.kind === 'folder') throw new Error('Only notes and PDFs can be duplicated.')
-      const copy = this.newItem(source.kind, source.parentId, `${source.name} (copy)`)
-      copy.pageCount = source.pageCount
-      copy.sizeBytes = source.sizeBytes
-      if (source.kind === 'note') {
-        const doc = await this.readNote(source.id)
-        await writeJsonAtomic(paths.note(copy.id), { ...doc, id: copy.id, updatedAt: copy.updatedAt }, false)
-        await fs.copyFile(paths.noteText(source.id), paths.noteText(copy.id)).catch(() => undefined)
-      } else {
-        await fs.copyFile(paths.pdf(source.id), paths.pdf(copy.id))
-        await fs.copyFile(paths.pdfText(source.id), paths.pdfText(copy.id)).catch(() => undefined)
-        const state = await readJsonSafe<PdfState>(paths.pdfState(source.id))
-        if (state) await writeJsonAtomic(paths.pdfState(copy.id), { ...state, id: copy.id }, false)
+      if (!source) throw new Error('That item no longer exists.')
+      const target = this.validParent(options.parentId)
+      if (source.kind === 'folder' && target !== null && (target === source.id || this.descendants(source.id).some((child) => child.id === target))) {
+        throw new Error('A folder cannot be copied into itself.')
       }
-      return copy
+      return this.copyInto(source, target, options.name.trim() || source.name, options)
     })
+  }
+
+  private async copyInto(source: LibraryItem, parentId: string | null, name: string, options: CopyOptions): Promise<LibraryItem> {
+    // Take the list of children before the copy exists, so a folder copied next to itself is not walked twice.
+    const children = source.kind === 'folder' ? this.childrenOf(source.id).filter((child) => child.deletedAt === null) : []
+    const copy = this.newItem(source.kind, parentId, name)
+    copy.pageCount = source.pageCount
+    copy.sizeBytes = source.sizeBytes
+    if (source.kind === 'note') {
+      const doc = await this.readNote(source.id)
+      const comments = options.includeComments ? doc.comments : []
+      const content = options.includeComments ? doc.content : stripCommentMarks(doc.content)
+      await writeJsonAtomic(paths.note(copy.id), { ...doc, id: copy.id, content, comments, updatedAt: copy.updatedAt }, false)
+      await fs.copyFile(paths.noteText(source.id), paths.noteText(copy.id)).catch(() => undefined)
+    } else if (source.kind === 'pdf') {
+      await fs.copyFile(paths.pdf(source.id), paths.pdf(copy.id))
+      await fs.copyFile(paths.pdfText(source.id), paths.pdfText(copy.id)).catch(() => undefined)
+      const state = await readJsonSafe<PdfState>(paths.pdfState(source.id))
+      if (state) {
+        const kept = options.includeAnnotations ? state : { ...state, annotations: {}, bookmarks: [] }
+        await writeJsonAtomic(paths.pdfState(copy.id), { ...kept, id: copy.id }, false)
+      }
+    } else {
+      for (const child of children) await this.copyInto(child, copy.id, child.name, options)
+    }
+    return copy
   }
 
   trash(ids: string[]): Promise<void> {
@@ -298,6 +325,7 @@ class Library {
   private async removeFiles(item: LibraryItem): Promise<void> {
     if (item.kind === 'note') {
       await removeQuiet(paths.note(item.id), `${paths.note(item.id)}.bak`, paths.noteText(item.id))
+      await fs.rm(paths.noteHistory(item.id), { recursive: true, force: true })
     } else if (item.kind === 'pdf') {
       await removeQuiet(
         paths.pdf(item.id),
@@ -321,7 +349,10 @@ class Library {
       content: doc.content ?? EMPTY_DOC,
       page: withDefaults(doc.page, defaultPage()),
       format: withDefaults(doc.format, defaultFormat()),
-      ink: doc.ink ?? {}
+      ink: doc.ink ?? {},
+      headerFooter: withDefaults<HeaderFooter>(doc.headerFooter, defaultHeaderFooter('none')),
+      comments: Array.isArray(doc.comments) ? doc.comments : [],
+      languages: Array.isArray(doc.languages) && doc.languages.length ? doc.languages : ['en', 'ar']
     }
   }
 
@@ -335,12 +366,82 @@ class Library {
     const now = Date.now()
     await writeJsonAtomic(paths.note(doc.id), { ...doc, schemaVersion: SCHEMA_VERSION, updatedAt: now })
     await writeFileAtomic(paths.noteText(doc.id), plainText, false)
+    await this.snapshot(doc, plainText, now).catch((error) => console.warn('Could not record a version', error))
     // Touch the index entry without blocking the save on it.
     void this.mutate(() => {
       const item = this.items.get(doc.id)
       if (item) item.updatedAt = now
     })
     return now
+  }
+
+  // ───────────────────────── Version history ─────────────────────────
+  //
+  // A copy of a note is kept at most every five minutes while it is being edited,
+  // so earlier versions can be restored. Older versions are thinned out: all from
+  // the last day, one per hour for a week, one per day after that (up to 200).
+
+  private async snapshot(doc: NoteDoc, plainText: string, now: number): Promise<void> {
+    const folder = paths.noteHistory(doc.id)
+    const versions = await this.listVersions(doc.id)
+    if (versions[0] && now - versions[0].createdAt < 5 * 60_000) return
+    const words = plainText.trim() ? plainText.trim().split(/\s+/).length : 0
+    await fs.mkdir(folder, { recursive: true })
+    await writeJsonAtomic(join(folder, `${now}-${words}.json`), { ...doc, schemaVersion: SCHEMA_VERSION, updatedAt: now }, false)
+    await this.pruneVersions(doc.id, [{ id: String(now), createdAt: now, sizeBytes: 0, words }, ...versions], now)
+  }
+
+  private async pruneVersions(id: string, versions: VersionInfo[], now: number): Promise<void> {
+    const keep = new Set<string>()
+    const buckets = new Set<string>()
+    for (const version of versions) {
+      const age = now - version.createdAt
+      const bucket = age < 86_400_000 ? version.id : age < 7 * 86_400_000 ? `h${Math.floor(version.createdAt / 3_600_000)}` : `d${Math.floor(version.createdAt / 86_400_000)}`
+      if (buckets.has(bucket) || keep.size >= 200) continue
+      buckets.add(bucket)
+      keep.add(version.id)
+    }
+    for (const version of versions) {
+      if (!keep.has(version.id)) await removeQuiet(join(paths.noteHistory(id), `${version.id}-${version.words}.json`))
+    }
+  }
+
+  async listVersions(id: string): Promise<VersionInfo[]> {
+    assertId(id)
+    let names: string[] = []
+    try {
+      names = await fs.readdir(paths.noteHistory(id))
+    } catch {
+      return []
+    }
+    const out: VersionInfo[] = []
+    for (const name of names) {
+      const match = /^(\d+)-(\d+)\.json$/.exec(name)
+      if (!match) continue
+      const stat = await fs.stat(join(paths.noteHistory(id), name))
+      out.push({ id: match[1], createdAt: Number(match[1]), words: Number(match[2]), sizeBytes: stat.size })
+    }
+    return out.sort((a, b) => b.createdAt - a.createdAt)
+  }
+
+  async loadVersion(id: string, versionId: string): Promise<NoteDoc> {
+    assertId(id)
+    if (!/^\d+$/.test(versionId)) throw new Error('Invalid version')
+    const version = (await this.listVersions(id)).find((entry) => entry.id === versionId)
+    if (!version) throw new Error('That version no longer exists.')
+    const stored = await readJsonSafe<NoteDoc>(join(paths.noteHistory(id), `${version.id}-${version.words}.json`))
+    if (!stored) throw new Error('That version could not be read.')
+    const doc = migrate('note', stored)
+    return {
+      ...doc,
+      id,
+      page: withDefaults(doc.page, defaultPage()),
+      format: withDefaults(doc.format, defaultFormat()),
+      ink: doc.ink ?? {},
+      headerFooter: withDefaults<HeaderFooter>(doc.headerFooter, defaultHeaderFooter('none')),
+      comments: doc.comments ?? [],
+      languages: doc.languages ?? ['en', 'ar']
+    }
   }
 
   // ───────────────────────── PDFs ─────────────────────────
@@ -385,3 +486,16 @@ class Library {
 }
 
 export const library = new Library()
+
+/** Remove comment highlights from a note's content (used when copying without comments). */
+function stripCommentMarks(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(stripCommentMarks)
+  if (!node || typeof node !== 'object') return node
+  const out: Record<string, unknown> = { ...(node as Record<string, unknown>) }
+  if (Array.isArray(out.marks)) {
+    out.marks = (out.marks as { type: string }[]).filter((mark) => mark.type !== 'comment')
+    if (!(out.marks as unknown[]).length) delete out.marks
+  }
+  if (Array.isArray(out.content)) out.content = (out.content as unknown[]).map(stripCommentMarks)
+  return out
+}

@@ -67,7 +67,9 @@ The editor is Tiptap (ProseMirror) with custom extensions in `extensions/`:
 | `footnote.ts` | Footnotes as inline nodes with editable content |
 | `islamic.ts` | Qur'an / ḥadīth / scholar blocks, shaded box, page break |
 | `formatting.ts` | Font family and size, paragraph direction and spacing, the honorific mark |
-| `find.ts` | Find-in-note with diacritic-insensitive matching |
+| `find.ts` | Find and replace with diacritic-insensitive matching |
+| `docs.ts` | Comment highlights, table of contents, page-number field |
+| `tables.ts` | Table properties, sorting and column commands |
 
 ### Pagination
 
@@ -130,6 +132,18 @@ between snapshots). The same layer is used over note pages and over PDF pages.
   pages, exports, PDF reading and annotation, split view, search, links, trash, themes, backup and restore,
   templates, a 30-page document, and persistence across restarts. `07-installed.mjs` runs against an
   installed copy.
+
+## Interface languages (`i18n`)
+
+`t('English text')` looks the text up in the current language. `scripts/i18n-extract.mjs` collects every such
+string into `keys.ts`; each file in `locales/` is a list in exactly that order, where an empty entry keeps the
+English. New strings are appended, so every locale needs an entry added at the end (a unit test checks this).
+Notes are never translated or mirrored, and the methodology statement is always shown as written.
+
+## Version history
+
+`library.ts` snapshots a note into `history/<id>/` every few minutes while it is edited and thins out old
+versions. Restoring one keeps the current version in the history.
 
 ## Extending Athar
 

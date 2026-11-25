@@ -31,7 +31,8 @@ export interface SortOrder {
 
 // ───────────────────────── Page setup ─────────────────────────
 
-export type PageSizeName = 'A4' | 'Letter' | 'Custom'
+/** The page sizes offered by Google Docs, plus custom dimensions. */
+export type PageSizeName = 'Letter' | 'Tabloid' | 'Legal' | 'Statement' | 'Executive' | 'Folio' | 'A3' | 'A4' | 'A5' | 'B4' | 'B5' | 'Custom'
 export type PageOrientation = 'portrait' | 'landscape'
 export type PageStyle = 'blank' | 'lined' | 'dotted' | 'grid'
 
@@ -57,6 +58,8 @@ export interface Typography {
   paragraphSpacingPt: number
   /** Honorific size relative to surrounding text. */
   honorificScale: number
+  /** Empty string = honorifics use the surrounding text's font; otherwise a fixed font. */
+  honorificFont: string
 }
 
 export interface HeadingStyle {
@@ -157,6 +160,26 @@ export type InkPages = Record<number, InkElement[]>
 
 // ───────────────────────── Documents on disk ─────────────────────────
 
+/** Header and footer content, as small ProseMirror documents. */
+export interface HeaderFooter {
+  header: unknown | null
+  footer: unknown | null
+  /** Used on the first page when differentFirst is on. */
+  firstHeader: unknown | null
+  firstFooter: unknown | null
+  differentFirst: boolean
+}
+
+export interface NoteComment {
+  id: string
+  text: string
+  /** The commented text at the time the comment was made. */
+  quote: string
+  createdAt: number
+  updatedAt: number
+  resolved: boolean
+}
+
 export interface NoteDoc {
   schemaVersion: number
   id: string
@@ -165,7 +188,18 @@ export interface NoteDoc {
   page: PageSetup
   format: NoteFormat
   ink: InkPages
+  headerFooter: HeaderFooter
+  comments: NoteComment[]
+  /** Document languages (BCP 47 codes), used for spell checking and exports. */
+  languages: string[]
   updatedAt: number
+}
+
+export interface VersionInfo {
+  id: string
+  createdAt: number
+  sizeBytes: number
+  words: number
 }
 
 export interface PdfBookmark {
@@ -194,7 +228,16 @@ export interface Template {
   content: unknown
   page: PageSetup
   format: NoteFormat
+  headerFooter?: HeaderFooter
   updatedAt: number
+}
+
+export interface CopyOptions {
+  name: string
+  /** null = top level of the library */
+  parentId: string | null
+  includeComments: boolean
+  includeAnnotations: boolean
 }
 
 // ───────────────────────── Settings ─────────────────────────
@@ -210,6 +253,7 @@ export interface Honorific {
 }
 
 export type ThemeName = 'black' | 'white'
+export type DrawCursor = 'dot' | 'outline' | 'crosshair' | 'pen'
 
 export interface Settings {
   schemaVersion: number
@@ -231,6 +275,13 @@ export interface Settings {
   }
   spellcheck: boolean
   autosaveDelayMs: number
+  /** Interface language code, or 'auto' to follow the computer. */
+  uiLanguage: string
+  /** Languages given to new notes. */
+  defaultLanguages: string[]
+  drawing: { cursor: DrawCursor; cursorSize: number }
+  /** Installed fonts added through "More fonts", shown at the top of the font menu. */
+  myFonts: string[]
 }
 
 export interface WorkspaceState {

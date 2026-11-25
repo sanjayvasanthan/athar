@@ -1,5 +1,6 @@
 import type {
   BackupInfo,
+  CopyOptions,
   ExportResult,
   LibraryItem,
   NoteDoc,
@@ -8,6 +9,7 @@ import type {
   Settings,
   Template,
   ThemeName,
+  VersionInfo,
   WorkspaceState
 } from './types'
 
@@ -15,6 +17,19 @@ export interface AppInfo {
   version: string
   dataDir: string
   backupDir: string
+  platform: string
+  /** The computer's language, e.g. "en-GB" or "ar". */
+  locale: string
+}
+
+/** What was under the pointer when the user right-clicked in a page. */
+export interface ContextMenuInfo {
+  x: number
+  y: number
+  misspelledWord: string
+  suggestions: string[]
+  isEditable: boolean
+  selectionText: string
 }
 
 export interface FileFilter {
@@ -33,6 +48,15 @@ export interface AtharApi {
   /** The renderer has written all pending changes; the window may now close. */
   flushed(): Promise<void>
 
+  // Spelling
+  /** Languages Windows (or macOS) can spell-check. */
+  spellcheckLanguages(): Promise<string[]>
+  setSpellcheckLanguages(codes: string[]): Promise<string[]>
+  replaceMisspelling(word: string): Promise<void>
+  addToDictionary(word: string): Promise<void>
+  /** Clipboard and selection commands, run by the browser engine (works for paste, unlike scripts). */
+  editCommand(command: 'cut' | 'copy' | 'paste' | 'pasteAndMatchStyle' | 'selectAll'): Promise<void>
+
   // Settings and workspace
   getSettings(): Promise<Settings>
   saveSettings(settings: Settings): Promise<void>
@@ -49,6 +73,7 @@ export interface AtharApi {
   moveItems(ids: string[], parentId: string | null): Promise<void>
   setPinned(id: string, pinned: boolean): Promise<void>
   duplicateItem(id: string): Promise<LibraryItem>
+  makeCopy(id: string, options: CopyOptions): Promise<LibraryItem>
   trashItems(ids: string[]): Promise<void>
   restoreItems(ids: string[]): Promise<void>
   deletePermanently(ids: string[]): Promise<void>
@@ -57,6 +82,8 @@ export interface AtharApi {
   // Notes
   loadNote(id: string): Promise<NoteDoc>
   saveNote(doc: NoteDoc, plainText: string): Promise<number>
+  listVersions(id: string): Promise<VersionInfo[]>
+  loadVersion(id: string, versionId: string): Promise<NoteDoc>
 
   // PDFs
   loadPdfState(id: string): Promise<PdfState>
@@ -76,6 +103,8 @@ export interface AtharApi {
 
   // Export
   exportNotePdf(id: string, suggestedName: string): Promise<ExportResult>
+  /** Open the system print dialog for a note. */
+  printNote(id: string): Promise<ExportResult>
   saveFile(suggestedName: string, filters: FileFilter[], data: Uint8Array | string): Promise<ExportResult>
   /** Called by the hidden print window once the note is laid out. */
   printReady(pageCount: number): Promise<void>
@@ -95,6 +124,11 @@ export const API_METHODS = [
   'openDataFolder',
   'showItemInFolder',
   'flushed',
+  'spellcheckLanguages',
+  'setSpellcheckLanguages',
+  'replaceMisspelling',
+  'addToDictionary',
+  'editCommand',
   'getSettings',
   'saveSettings',
   'getWorkspace',
@@ -107,12 +141,15 @@ export const API_METHODS = [
   'moveItems',
   'setPinned',
   'duplicateItem',
+  'makeCopy',
   'trashItems',
   'restoreItems',
   'deletePermanently',
   'emptyTrash',
   'loadNote',
   'saveNote',
+  'listVersions',
+  'loadVersion',
   'loadPdfState',
   'savePdfState',
   'loadPdfText',
@@ -123,6 +160,7 @@ export const API_METHODS = [
   'deleteTemplate',
   'search',
   'exportNotePdf',
+  'printNote',
   'saveFile',
   'printReady',
   'createBackup',
@@ -135,6 +173,7 @@ export type AtharEvent =
   | { type: 'library-changed' }
   | { type: 'restored' }
   | { type: 'flush-saves' }
+  | ({ type: 'context-menu' } & ContextMenuInfo)
 
 export const IPC_PREFIX = 'athar:'
 export const EVENT_CHANNEL = 'athar:event'
