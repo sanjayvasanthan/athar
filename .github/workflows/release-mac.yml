@@ -38,7 +38,7 @@ jobs:
         run: npm ci
 
       - name: Build the macOS installers
-        run: npm run dist:mac -- --publish never
+        run: npm run dist:mac -- --arm64 --x64 --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
 

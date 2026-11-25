@@ -18,7 +18,7 @@
     "pack": "npm run build && npm run licenses && electron-builder --win --dir",
     "dist": "npm run build && npm run licenses && electron-builder --win nsis",
     "i18n:extract": "node scripts/i18n-extract.mjs",
-    "dist:mac": "npm run build && npm run licenses && electron-builder --mac dmg"
+    "dist:mac": "npm run build && npm run licenses && electron-builder --mac dmg --arm64 --x64"
   },
   "devDependencies": {
     "@fontsource/amiri": "^5.3.0",
