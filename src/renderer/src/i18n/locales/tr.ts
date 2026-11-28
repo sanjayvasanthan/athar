@@ -722,7 +722,12 @@ const strings: string[] = [
   "Yakınlaştır (Ctrl+=)",
   "Yakınlaştır / uzaklaştır / sıfırla",
   "Uzaklaştır", // 720
-  "Uzaklaştır (Ctrl+−)"
+  "Uzaklaştır (Ctrl+−)",
+  "Athar’ı yeniden yükle",
+  "Burada bir sorun oluştu.",
+  "Tekrar dene",
+  "Çalışmanız kaydedildi. Tekrar deneyin; yine olursa Athar’ı yeniden başlatın.",
+  "Bir çizginin üstünde kitap adı, hoca ve ders videoları ile PDF bağlantıları; numaralı sayfalarda."
 ]
 
 export default strings

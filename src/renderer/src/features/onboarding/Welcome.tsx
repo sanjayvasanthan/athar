@@ -66,7 +66,7 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
             <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your interface')}</h1>
             <p>{t('Pick a black or a white interface. Your note pages are always white, and you can change this at any time in Settings.')}</p>
             <div className="theme-choice">
-              {(['black', 'white'] as const).map((name) => (
+              {(['white', 'black'] as const).map((name) => (
                 <button key={name} className={`theme-card ${theme === name ? 'on' : ''}`} onClick={() => updateSettings({ theme: name })}>
                   <div className="preview" style={{ background: name === 'black' ? '#050506' : '#edf0f3' }}>
                     <div className="side" style={{ background: name === 'black' ? '#0b0b0c' : '#ffffff' }} />

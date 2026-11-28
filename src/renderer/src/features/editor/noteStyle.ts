@@ -29,12 +29,13 @@ export function pageMetrics(page: PageSetup): PageMetrics {
   }
 }
 
-export function paginationConfig(page: PageSetup, format: NoteFormat, gap: number): PaginationConfig {
+export function paginationConfig(page: PageSetup, format: NoteFormat, gap: number, firstMarginTop?: number): PaginationConfig {
   const metrics = pageMetrics(page)
   return {
     pageWidth: metrics.width,
     pageHeight: metrics.height,
     marginTop: metrics.marginTop,
+    firstMarginTop: firstMarginTop ?? metrics.marginTop,
     marginRight: metrics.marginRight,
     marginBottom: metrics.marginBottom,
     marginLeft: metrics.marginLeft,

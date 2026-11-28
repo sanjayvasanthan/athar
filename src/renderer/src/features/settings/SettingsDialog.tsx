@@ -75,8 +75,8 @@ function Appearance(): ReactNode {
           value={settings.theme}
           onChange={(theme) => updateSettings({ theme })}
           options={[
-            { value: 'black', label: t('Black') },
-            { value: 'white', label: t('White') }
+            { value: 'white', label: t('White') },
+            { value: 'black', label: t('Black') }
           ]}
         />
       </div>

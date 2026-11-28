@@ -71,7 +71,7 @@ const ref = await page.locator('.ib[data-islamic="quran"] .ib-ref').textContent(
 check('Qur’an reference generated', ref === '(25:30; T: The Noble Qur’an, al-Hilālī and Khān)', ref)
 const arabicPara = page.locator('.note-content > p', { hasText: 'الحمد لله رب العالمين' })
 check('Arabic paragraph is right-to-left', (await arabicPara.evaluate((el) => getComputedStyle(el).direction)) === 'rtl')
-check('page is white in the black theme', (await page.locator('.page-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(255, 255, 255)')
+check('page is white in the default (white) theme', (await page.locator('.page-sheet').first().evaluate((el) => getComputedStyle(el).backgroundColor)) === 'rgb(255, 255, 255)')
 const saved = await page.waitForFunction(() => document.querySelector('.save-state')?.textContent .startsWith('Saved'), null, { timeout: 8000 }).then(() => true, () => false)
 check('note autosaved', saved)
 

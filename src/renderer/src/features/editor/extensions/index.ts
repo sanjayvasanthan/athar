@@ -14,6 +14,7 @@ import { TextAlign } from '@tiptap/extension-text-align'
 import { TextStyle } from '@tiptap/extension-text-style'
 import { Underline } from '@tiptap/extension-underline'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { StarterKit } from '@tiptap/starter-kit'
 import { followLink } from '../../links/links'
 import { Find } from './find'
@@ -41,6 +42,30 @@ const AtharImage = Image.extend({
         renderHTML: (attrs) => (attrs.width ? { 'data-width': attrs.width, style: `width: ${attrs.width}` } : {})
       }
     }
+  }
+})
+
+/** Lines inside a text selection are highlighted with it (the browser does not do this for <hr>). Notes and headers. */
+const LineSelection = Extension.create({
+  name: 'lineSelection',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('athar-line-selection'),
+        props: {
+          decorations: (state) => {
+            const { from, to, empty } = state.selection
+            if (empty) return null
+            const lines: Decoration[] = []
+            state.doc.nodesBetween(from, to, (node, pos) => {
+              if (node.type.name === 'horizontalRule') lines.push(Decoration.node(pos, pos + node.nodeSize, { class: 'in-selection' }))
+              return !node.isTextblock
+            })
+            return lines.length ? DecorationSet.create(state.doc, lines) : null
+          }
+        }
+      })
+    ]
   }
 })
 
@@ -112,7 +137,6 @@ export function buildHeaderExtensions(): Extensions {
       codeBlock: false,
       code: false,
       blockquote: false,
-      horizontalRule: false,
       bulletList: false,
       orderedList: false,
       listItem: false,
@@ -128,7 +152,8 @@ export function buildHeaderExtensions(): Extensions {
     Link.configure({ openOnClick: false, autolink: true, protocols: ['athar'], HTMLAttributes: { rel: null, target: null } }),
     Formatting,
     Honorific,
-    PageNumber
+    PageNumber,
+    LineSelection
   ]
 }
 
@@ -182,8 +207,11 @@ export function buildExtensions(): Extensions {
     IbRef,
     Callout,
     PageBreak,
-    Pagination,
+    // configure() makes a new instance: Tiptap keeps extension storage on the instance, and every
+    // open note needs its own page list (a shared one let a short note hide a long note's pages).
+    Pagination.configure(),
     Find,
+    LineSelection,
     EditorBehaviour
   ]
 }

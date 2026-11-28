@@ -722,7 +722,12 @@ const strings: string[] = [
   "Zoom avant (Ctrl+=)",
   "Zoom avant / arrière / réinitialiser",
   "Zoom arrière", // 720
-  "Zoom arrière (Ctrl+−)"
+  "Zoom arrière (Ctrl+−)",
+  "Recharger Athar",
+  "Un problème est survenu ici.",
+  "Réessayer",
+  "Votre travail est enregistré. Réessayez et, si cela se reproduit, redémarrez Athar.",
+  "Titre du livre, enseignant et liens vers les vidéos du cours et le PDF au-dessus d’une ligne, sur des pages numérotées."
 ]
 
 export default strings

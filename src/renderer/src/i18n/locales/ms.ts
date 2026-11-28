@@ -722,7 +722,12 @@ const strings: string[] = [
   "Zum masuk (Ctrl+=)",
   "Zum masuk / keluar / set semula",
   "Zum keluar", // 720
-  "Zum keluar (Ctrl+−)"
+  "Zum keluar (Ctrl+−)",
+  "Muat semula Athar",
+  "Berlaku masalah di sini.",
+  "Cuba lagi",
+  "Kerja anda telah disimpan. Cuba lagi, dan jika ia berulang, mulakan semula Athar.",
+  "Tajuk kitab, guru, dan pautan ke video kuliah serta PDF di atas satu garisan, pada halaman bernombor."
 ]
 
 export default strings

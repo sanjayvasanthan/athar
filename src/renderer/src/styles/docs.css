@@ -2,8 +2,9 @@
 
 /* ───────── Toolbar ───────── */
 .docs-toolbar .main-row {
-  flex-wrap: wrap;
-  row-gap: 2px;
+  /* One line, like Google Docs: what does not fit moves into the ⋮ menu. */
+  flex-wrap: nowrap;
+  overflow: hidden;
   gap: 0;
   padding: 4px 6px;
   margin: 6px 8px 4px;
@@ -38,7 +39,7 @@
   font-size: 12.5px;
 }
 .tb-style {
-  width: 112px;
+  width: 106px;
   justify-content: space-between;
 }
 .tb-font {
@@ -551,9 +552,27 @@
 }
 .hf-options.header {
   top: calc(100% + 14px);
+  transform-origin: top left;
 }
 .hf-options.footer {
   bottom: calc(100% + 14px);
+  transform-origin: bottom left;
+}
+/* The page is scaled with the zoom; these controls are not. */
+.hf-options,
+.hf-label {
+  transform: scale(calc(1 / var(--zoom, 1)));
+}
+.hf-options {
+  /* No wider than the page text once unscaled; it wraps instead. */
+  max-width: calc(100% * var(--zoom, 1));
+  box-sizing: border-box;
+}
+.hf-label.header {
+  transform-origin: top left;
+}
+.hf-label.footer {
+  transform-origin: bottom left;
 }
 .hf-options .btn.ghost {
   color: #202124;
@@ -647,12 +666,12 @@ html.print-mode .hf-options {
 }
 .page-setup {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
 }
 .margin-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, max-content));
   gap: 10px 14px;
 }
 .search-inline {
@@ -899,4 +918,50 @@ html.print-mode .hf-options {
 }
 .settings-note {
   margin: -4px 0 10px 160px;
+}
+
+/* Toolbar groups that move into the ⋮ menu when the window is narrow. */
+.tb-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.tb-overflow-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  max-width: 340px;
+  padding: 4px 6px 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.tb-overflow-strip .tb-group + .tb-group {
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--border);
+}
+.docs-toolbar .main-row > :not(.tb-spacer) {
+  flex-shrink: 0;
+}
+
+/* In a narrow pane (a small window, or two documents side by side) the status bar drops its least useful parts. */
+.note-pane {
+  container: note / inline-size;
+}
+@container note (max-width: 760px) {
+  .status-bar .save-state,
+  .status-bar .save-state + .tb-sep {
+    display: none;
+  }
+}
+@container note (max-width: 520px) {
+  .status-bar .tb-sep,
+  .status-bar button[title='Word count'] {
+    display: none;
+  }
+}
+/* A fixed width, so the toolbar does not reflow as the zoom changes. */
+.tb-zoom {
+  width: 56px;
+  justify-content: space-between;
 }

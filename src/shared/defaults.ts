@@ -132,8 +132,8 @@ export function defaultFormat(platform: Platform = currentPlatform()): NoteForma
   }
 }
 
-/** A footer with the page number on the right, as in the reference study notes. */
-export function defaultHeaderFooter(pageNumbers: NoteFormat['pageNumbers'] = 'bottom-right'): HeaderFooter {
+/** New notes start blank, as in Google Docs: page numbers are added from Insert ▸ Page numbers. */
+export function defaultHeaderFooter(pageNumbers: NoteFormat['pageNumbers'] = 'none'): HeaderFooter {
   const footer =
     pageNumbers === 'none'
       ? null
@@ -149,23 +149,55 @@ export function defaultHonorifics(): Honorific[] {
     { id: 'rahimahullah', arabic: `رحمه ${ALLAH}`, transliteration: 'Raḥimahullāh', quick: true, shortcut: 'Alt+1' },
     { id: 'hafizahullah', arabic: `حفظه ${ALLAH}`, transliteration: 'Ḥafiẓahullāh', quick: true, shortcut: 'Alt+2' },
     { id: 'sallallahu', arabic: `صلى ${ALLAH} عليه وسلم`, transliteration: 'Ṣallallāhu ʿalayhi wa sallam', quick: true, shortcut: 'Alt+3' },
-    { id: 'alayhissalam', arabic: 'عليه السلام', transliteration: 'ʿAlayhis-salām', quick: true, shortcut: 'Alt+4' },
+    { id: 'subhanahu', arabic: 'سبحانه وتعالى', transliteration: 'Subḥānahu wa taʿālā', quick: true, shortcut: 'Alt+4' },
     { id: 'salla-glyph', arabic: 'ﷺ', transliteration: 'Ṣallallāhu ʿalayhi wa sallam (symbol)', quick: false, shortcut: '' },
-    { id: 'subhanahu', arabic: 'سبحانه وتعالى', transliteration: 'Subḥānahu wa taʿālā', quick: false, shortcut: '' },
+    { id: 'alayhissalam', arabic: 'عليه السلام', transliteration: 'ʿAlayhis-salām', quick: false, shortcut: '' },
     { id: 'radiyallahu-anhu', arabic: `رضي ${ALLAH} عنه`, transliteration: 'Raḍiyallāhu ʿanhu', quick: false, shortcut: '' },
     { id: 'radiyallahu-anha', arabic: `رضي ${ALLAH} عنها`, transliteration: 'Raḍiyallāhu ʿanhā', quick: false, shortcut: '' },
     { id: 'radiyallahu-anhum', arabic: `رضي ${ALLAH} عنهم`, transliteration: 'Raḍiyallāhu ʿanhum', quick: false, shortcut: '' }
   ]
 }
 
+/** Raise when the built-in honorific buttons change, so unchanged older settings follow (see below). */
+export const HONORIFIC_DEFAULTS = 2
+
+/**
+ * 1.1.1 made Subḥānahu wa taʿālā the fourth button (Alt+4) instead of ʿAlayhis-salām. Settings that still
+ * have the old built-in arrangement get the new one, once; anyone who rearranged their honorifics keeps theirs.
+ */
+export function upgradeHonorificDefaults<T extends Partial<Settings>>(settings: T): T & { honorificDefaults: number } {
+  if ((settings.honorificDefaults ?? 1) >= HONORIFIC_DEFAULTS) return settings as T & { honorificDefaults: number }
+  const list = Array.isArray(settings.honorifics) ? settings.honorifics.map((entry) => ({ ...entry })) : null
+  if (list) {
+    const salam = list.findIndex((entry) => entry.id === 'alayhissalam')
+    const subhanahu = list.findIndex((entry) => entry.id === 'subhanahu')
+    const unchanged =
+      salam >= 0 &&
+      subhanahu >= 0 &&
+      list[salam].quick &&
+      list[salam].shortcut === 'Alt+4' &&
+      !list[subhanahu].quick &&
+      !list[subhanahu].shortcut
+    if (unchanged) {
+      list[subhanahu] = { ...list[subhanahu], quick: true, shortcut: 'Alt+4' }
+      list[salam] = { ...list[salam], quick: false, shortcut: '' }
+      // The buttons follow the order of the list, so Subḥānahu wa taʿālā takes the fourth place.
+      ;[list[salam], list[subhanahu]] = [list[subhanahu], list[salam]]
+      return { ...settings, honorifics: list, honorificDefaults: HONORIFIC_DEFAULTS }
+    }
+  }
+  return { ...settings, honorificDefaults: HONORIFIC_DEFAULTS }
+}
+
 export function defaultSettings(platform: Platform = currentPlatform()): Settings {
   return {
     schemaVersion: SCHEMA_VERSION,
     onboardingDone: false,
-    theme: 'black',
+    theme: 'white',
     defaultPage: defaultPage(),
     defaultFormat: defaultFormat(platform),
     honorifics: defaultHonorifics(),
+    honorificDefaults: HONORIFIC_DEFAULTS,
     shortcuts: {},
     sort: { key: 'name', dir: 'asc' },
     sidebarWidth: 280,

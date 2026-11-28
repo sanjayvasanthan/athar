@@ -122,8 +122,11 @@ await page.click('.comment-card button[title="Mark as resolved and hide"]')
 check('comment can be resolved', (await page.locator('.comment-card:not(.resolved)').count()) === 0)
 
 // ── Headers and footers ──
-const footerText = await page.locator('.hf-zone.footer .hf-text').first().innerText()
-check('new notes have a page number in the footer', footerText.trim() === '1', footerText)
+check('new notes start without page numbers, like Google Docs', (await page.locator('.note-pane:visible .hf-zone .hf-text').count()) === 0)
+await insertMenu(page, 'Page numbers', 'Bottom right')
+await page.waitForTimeout(300)
+const footerText = await page.locator('.note-pane:visible .hf-zone.footer .hf-text').first().innerText()
+check('Insert ▸ Page numbers adds them to the footer', footerText.trim() === '1', footerText)
 await insertMenu(page, 'Headers & footers', 'Header')
 await page.waitForSelector('.hf-editor')
 await page.keyboard.type('Kitāb at-Tawḥīd — ')

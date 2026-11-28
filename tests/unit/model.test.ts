@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { METHODOLOGY_STATEMENT, defaultFormat, defaultHonorifics, defaultPage, defaultSettings, pagePixels, withDefaults } from '@shared/defaults'
+import { METHODOLOGY_STATEMENT, defaultFormat, defaultHonorifics, defaultPage, defaultSettings, pagePixels, upgradeHonorificDefaults, withDefaults } from '@shared/defaults'
 import { builtinTemplates } from '@shared/templates'
 import { hadithReference, quranReference, scholarReference, SURAHS, toArabicDigits } from '@/features/islamic/data'
 import { toMarkdown } from '@/features/export/markdown'
@@ -36,7 +36,7 @@ describe('defaults', () => {
 describe('templates', () => {
   it('provides built-in templates that cannot be confused with custom ones', () => {
     const templates = builtinTemplates(defaultPage(), defaultFormat())
-    expect(templates.length).toBeGreaterThanOrEqual(5)
+    expect(templates.map((template) => template.id)).toEqual(['builtin-blank', 'builtin-lesson'])
     expect(templates.every((template) => template.builtin && template.id.startsWith('builtin-'))).toBe(true)
   })
 })
@@ -112,5 +112,53 @@ describe('Markdown export', () => {
     expect(markdown).toContain('- Outer\n    1. Inner')
     expect(markdown).toContain('> ٱقْرَأْ\n>\n> Read!\n>\n> (96:1)')
     expect(markdown).toContain('[^1]: A source')
+  })
+})
+
+describe('built-in templates', () => {
+  it('always use Calibri on Windows and Carlito on the Mac, whatever the default font', () => {
+    const format = { ...defaultFormat('win32'), typography: { ...defaultFormat('win32').typography, enFont: 'Poppins', arFont: 'Amiri' } }
+    for (const template of builtinTemplates(defaultPage(), format, 'win32')) expect([template.format.typography.enFont, template.format.typography.arFont]).toEqual(['Calibri', 'Calibri'])
+    for (const template of builtinTemplates(defaultPage(), format, 'darwin')) expect([template.format.typography.enFont, template.format.typography.arFont]).toEqual(['Carlito', 'Noto Naskh Arabic'])
+  })
+
+  it('gives Lesson notes a first-page-only title header with a line, a blank body, and page numbers', () => {
+    const lesson = builtinTemplates(defaultPage(), defaultFormat())[1]
+    const header = (lesson.headerFooter?.firstHeader as { content: { type: string; content?: { text: string }[] }[] }).content
+    expect(header.map((block) => block.content?.[0]?.text ?? block.type)).toEqual(['Book Title', 'Taught by Ustadh/Shaykh', 'Lecture Videos | PDF', 'horizontalRule'])
+    expect(lesson.headerFooter?.differentFirst).toBe(true)
+    expect(lesson.headerFooter?.header).toBeNull()
+    expect(JSON.stringify(lesson.headerFooter?.footer)).toContain('pageNumber')
+    expect(JSON.stringify(lesson.headerFooter?.firstFooter)).toContain('pageNumber')
+    expect((lesson.content as { content: unknown[] }).content).toEqual([{ type: 'paragraph', attrs: {} }])
+    expect(builtinTemplates(defaultPage(), defaultFormat())[0].headerFooter?.footer).toBeNull()
+  })
+
+})
+
+describe('honorific buttons', () => {
+  it('offers Subḥānahu wa taʿālā as the fourth button and keeps ʿAlayhis-salām in the list', () => {
+    const list = defaultHonorifics()
+    expect(list.filter((entry) => entry.quick).map((entry) => entry.id)).toEqual(['rahimahullah', 'hafizahullah', 'sallallahu', 'subhanahu'])
+    expect(list.find((entry) => entry.id === 'subhanahu')?.shortcut).toBe('Alt+4')
+    expect(list.some((entry) => entry.id === 'alayhissalam' && !entry.quick)).toBe(true)
+  })
+
+  it('brings unchanged older settings up to date, once', () => {
+    const old = defaultHonorifics().map((entry) =>
+      entry.id === 'alayhissalam' ? { ...entry, quick: true, shortcut: 'Alt+4' } : entry.id === 'subhanahu' ? { ...entry, quick: false, shortcut: '' } : entry
+    )
+    const upgraded = upgradeHonorificDefaults({ honorifics: old })
+    expect(upgraded.honorifics!.filter((entry) => entry.quick).map((entry) => entry.id)).toContain('subhanahu')
+    expect(upgraded.honorifics!.find((entry) => entry.id === 'alayhissalam')?.quick).toBe(false)
+    expect(upgraded.honorificDefaults).toBe(2)
+    // Someone who later puts ʿAlayhis-salām back keeps it.
+    const chosen = upgradeHonorificDefaults({ honorifics: old, honorificDefaults: 2 })
+    expect(chosen.honorifics).toBe(old)
+  })
+
+  it('leaves honorifics that were rearranged alone', () => {
+    const custom = defaultHonorifics().map((entry) => (entry.id === 'alayhissalam' ? { ...entry, quick: true, shortcut: 'Alt+9' } : entry))
+    expect(upgradeHonorificDefaults({ honorifics: custom }).honorifics).toEqual(custom)
   })
 })

@@ -4,6 +4,7 @@ import { DockviewReact, themeLight, type DockviewApi, type DockviewReadyEvent, t
 import 'dockview-react/dist/styles/dockview.css'
 import { BookOpen, FilePlus2, FileText, FileUp, FolderPlus, LayoutTemplate, SquareSplitHorizontal, SquareSplitVertical, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Logo } from '../../components/Logo'
 import { t, useT } from '../../i18n'
 import { createFolder, isLive, onExpandedChange, revealItem, targetFolderId, useLibrary } from '../../state/library'
@@ -15,7 +16,35 @@ import { PdfViewer } from '../pdf/PdfViewer'
 
 // ───────────────────────── Panels ─────────────────────────
 
-function NotePanel({ params }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
+/**
+ * When a tab is chosen, the keyboard goes to its document, so typing and shortcuts work straight away
+ * (unless the user is busy in another text field).
+ */
+const focusPanel = new Map<string, () => void>()
+
+function useFocusWhenActive(api: IDockviewPanelProps['api']): React.RefObject<HTMLDivElement> {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const focus = (): void => {
+      requestAnimationFrame(() => {
+        const current = document.activeElement as HTMLElement | null
+        const busy = current && !current.closest('.dv-tab') && current.closest('input, textarea, select, [contenteditable="true"], .dialog')
+        if (busy || ref.current?.contains(current)) return
+        ref.current?.querySelector<HTMLElement>('.note-content, .pdf-pane')?.focus({ preventScroll: true })
+      })
+    }
+    focusPanel.set(api.id, focus)
+    const disposable = api.onDidActiveChange(({ isActive }) => isActive && focus())
+    return () => {
+      disposable.dispose()
+      if (focusPanel.get(api.id) === focus) focusPanel.delete(api.id)
+    }
+  }, [api])
+  return ref
+}
+
+function NotePanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
+  const focusRef = useFocusWhenActive(api)
   const { itemId } = params
   const name = useLibrary((state) => state.byId.get(itemId)?.name ?? 'Note')
   const source = useMemo<DocSource>(
@@ -34,16 +63,21 @@ function NotePanel({ params }: IDockviewPanelProps<{ itemId: string }>): ReactNo
   )
   source.title = name
   return (
-    <div className="dock-panel">
-      <NoteEditor source={source} />
+    <div className="dock-panel" ref={focusRef}>
+      <ErrorBoundary>
+        <NoteEditor source={source} />
+      </ErrorBoundary>
     </div>
   )
 }
 
-function PdfPanel({ params }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
+function PdfPanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
+  const focusRef = useFocusWhenActive(api)
   return (
-    <div className="dock-panel">
-      <PdfViewer itemId={params.itemId} />
+    <div className="dock-panel" ref={focusRef}>
+      <ErrorBoundary>
+        <PdfViewer itemId={params.itemId} />
+      </ErrorBoundary>
     </div>
   )
 }
@@ -51,6 +85,7 @@ function PdfPanel({ params }: IDockviewPanelProps<{ itemId: string }>): ReactNod
 /** Custom templates are edited with the same editor as notes. */
 function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string }>): ReactNode {
   const { templateId } = params
+  const focusRef = useFocusWhenActive(api)
   const template = useRef<Template | null>(null)
   const source = useMemo<DocSource>(
     () => ({
@@ -61,7 +96,7 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
         const found = (await window.athar.api.listTemplates()).find((entry) => entry.id === templateId)
         if (!found) throw new Error('This template no longer exists.')
         template.current = found
-        api.setTitle(`Template: ${found.name}`)
+        api.setTitle(t('Template: {name}', { name: found.name }))
         return { schemaVersion: SCHEMA_VERSION, id: found.id, content: found.content, page: found.page, format: found.format, ink: {}, headerFooter: found.headerFooter ?? defaultHeaderFooter(), comments: [], languages: ['en', 'ar'], updatedAt: found.updatedAt } satisfies NoteDoc
       },
       save: async (doc) => {
@@ -73,8 +108,10 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
     [templateId, api]
   )
   return (
-    <div className="dock-panel">
-      <NoteEditor source={source} />
+    <div className="dock-panel" ref={focusRef}>
+      <ErrorBoundary>
+        <NoteEditor source={source} />
+      </ErrorBoundary>
     </div>
   )
 }
@@ -95,6 +132,8 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
     <div
       className="doc-tab"
       title={title}
+      // Clicking the tab of the document already shown also hands it the keyboard.
+      onClick={() => focusPanel.get(api.id)?.()}
       onAuxClick={(event) => event.button === 1 && close()}
       onContextMenu={(event) =>
         openContextMenu(event, [

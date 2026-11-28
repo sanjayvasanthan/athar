@@ -23,6 +23,8 @@ export interface PaginationConfig {
   pageWidth: number
   pageHeight: number
   marginTop: number
+  /** Top margin of the first page, when its header is taller than the others (defaults to marginTop). */
+  firstMarginTop?: number
   marginRight: number
   marginBottom: number
   marginLeft: number
@@ -153,7 +155,7 @@ function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult
   const localY = (clientY: number): number => (clientY - rootRect.top) / scale
 
   const step = config.pageHeight + config.gap
-  const contentTop = (page: number): number => page * step + config.marginTop
+  const contentTop = (page: number): number => page * step + (page === 0 ? (config.firstMarginTop ?? config.marginTop) : config.marginTop)
   const contentBottom = (page: number): number => page * step + config.pageHeight - config.marginBottom
   const contentHeight = config.pageHeight - config.marginTop - config.marginBottom
 

@@ -722,5 +722,10 @@ export const KEYS: string[] = [
   "Zoom in (Ctrl+=)",
   "Zoom in / out / reset",
   "Zoom out",
-  "Zoom out (Ctrl+−)"
+  "Zoom out (Ctrl+−)",
+  "Reload Athar",
+  "Something went wrong here.",
+  "Try again",
+  "Your work is saved. Try again, and if it keeps happening, restart Athar.",
+  "Book title, teacher, and links to the lecture videos and PDF above a line, on numbered pages."
 ]

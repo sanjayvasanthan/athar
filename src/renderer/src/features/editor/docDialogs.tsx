@@ -62,6 +62,7 @@ export function PageSetupDialog({ page: initial, onApply, onClose }: { page: Pag
   return (
     <Dialog
       title={t('Page setup')}
+      size="wide"
       onClose={onClose}
       onSubmit={submit}
       footer={

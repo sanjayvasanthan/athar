@@ -124,7 +124,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   const [draftComment, setDraftComment] = useState<string | null>(null)
   const [hfEditing, setHfEditing] = useState<HFEditing | null>(null)
   const [hfEditor, setHfEditor] = useState<Editor | null>(null)
-  const [hfHeights, setHfHeights] = useState({ header: 0, footer: 0 })
+  // Rendered header and footer heights: on the first page, and on the pages after it (they differ with "Different first page").
+  const [hfHeights, setHfHeights] = useState({ firstHeader: 0, firstFooter: 0, header: 0, footer: 0 })
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const findInput = useRef<HTMLInputElement>(null)
@@ -132,12 +133,15 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   const gap = printMode ? 0 : PAGE_GAP
 
   // Headers and footers live in the margins; a tall one pushes the body text further in, as in Google Docs.
+  const needed = (height: number): number => (height ? (HEADER_OFFSET + height + 8) / MM_TO_PX : 0)
   const layoutPage = useMemo<PageSetup>(() => {
-    const neededTop = hfHeights.header ? (HEADER_OFFSET + hfHeights.header + 8) / MM_TO_PX : 0
-    const neededBottom = hfHeights.footer ? (HEADER_OFFSET + hfHeights.footer + 8) / MM_TO_PX : 0
-    return { ...page, margins: { ...page.margins, top: Math.max(page.margins.top, neededTop), bottom: Math.max(page.margins.bottom, neededBottom) } }
+    const top = Math.max(page.margins.top, needed(hfHeights.header))
+    const bottom = Math.max(page.margins.bottom, needed(hfHeights.footer), needed(hfHeights.firstFooter))
+    return { ...page, margins: { ...page.margins, top, bottom } }
   }, [page, hfHeights])
   const metrics = pageMetrics(layoutPage)
+  // The first page has its own top margin when its header is taller (for example a title block shown only there).
+  const firstMarginTop = pageMetrics({ ...layoutPage, margins: { ...layoutPage.margins, top: Math.max(page.margins.top, needed(hfHeights.firstHeader)) } }).marginTop
   const baseMetrics = pageMetrics(page)
 
   // ───────────────────────── Saving ─────────────────────────
@@ -256,7 +260,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   useEffect(() => {
     if (!editor) return
     const storage = editor.storage.pagination as PaginationStorage
-    storage.config = paginationConfig(layoutPage, format, gap)
+    storage.config = paginationConfig(layoutPage, format, gap, firstMarginTop)
     storage.onLayout = (next) => {
       setPages(next)
       window.dispatchEvent(new Event('athar:layout'))
@@ -280,7 +284,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
       storage.onLayout = null
       storage.onStable = null
     }
-  }, [editor, layoutPage, format, gap, printMode, onPrintReady])
+  }, [editor, layoutPage, firstMarginTop, format, gap, printMode, onPrintReady])
 
   const highestInkPage = Math.max(-1, ...Object.keys(ink.pages).map(Number))
   const sheetCount = Math.max(pages.length, highestInkPage + 1)
@@ -687,11 +691,27 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     height: totalHeight,
     transform: zoom === 1 ? undefined : `scale(${zoom})`,
     '--pg-w': `${metrics.width}px`,
-    '--stack-h': `${totalHeight}px`
+    '--stack-h': `${totalHeight}px`,
+    '--pg-mt-first': `${firstMarginTop}px`,
+    // Controls drawn on the page (header and footer options) divide by this to keep their normal size.
+    '--zoom': String(zoom)
   } as React.CSSProperties
 
-  const onHfMeasure = useCallback((header: number, footer: number) => {
-    setHfHeights((current) => (Math.abs(current.header - header) < 1 && Math.abs(current.footer - footer) < 1 ? current : { header, footer }))
+  const same = (a: number, b: number): boolean => Math.abs(a - b) < 1
+  // Page 1 reports the first-page heights; page 2 the others. A one-page note has nothing after the first page
+  // yet, so it uses the first page's heights for both unless the first page is different.
+  const differentFirst = headerFooter.differentFirst
+  const onFirstMeasure = useCallback(
+    (header: number, footer: number) =>
+      setHfHeights((current) => {
+        const next = { ...current, firstHeader: header, firstFooter: footer }
+        if (!differentFirst) Object.assign(next, { header, footer })
+        return same(current.firstHeader, next.firstHeader) && same(current.firstFooter, next.firstFooter) && same(current.header, next.header) && same(current.footer, next.footer) ? current : next
+      }),
+    [differentFirst]
+  )
+  const onRestMeasure = useCallback((header: number, footer: number) => {
+    setHfHeights((current) => (same(current.header, header) && same(current.footer, footer) ? current : { ...current, header, footer }))
   }, [])
 
   const stack = (
@@ -715,7 +735,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
             height={metrics.height}
             marginLeft={metrics.marginLeft}
             marginRight={metrics.marginRight}
-            marginTop={metrics.marginTop}
+            marginTop={index === 0 ? firstMarginTop : metrics.marginTop}
             marginBottom={metrics.marginBottom}
             editing={hfEditing}
             readOnly={printMode || viewing}
@@ -723,7 +743,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
             onStopEdit={stopHeaderEdit}
             onChange={setHeaderFooter}
             onEditor={setHfEditor}
-            onMeasure={index === Math.min(1, sheetCount - 1) ? onHfMeasure : undefined}
+            onMeasure={index === 0 ? onFirstMeasure : index === 1 ? onRestMeasure : undefined}
           />
         ))}
         {Array.from({ length: sheetCount }, (_, index) => (

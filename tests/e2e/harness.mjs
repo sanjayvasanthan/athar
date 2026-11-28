@@ -21,6 +21,8 @@ export async function launch({ fresh = true, dataDir = join(outDir, 'user-data')
   })
   page.on('pageerror', (error) => console.log('[page error]', error.message))
   await page.waitForLoadState('domcontentloaded')
+  // A fixed, roomy window, so every toolbar button is on the bar (narrower windows move some into the ⋮ menu).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1440, 900))
   return { app, page, dataDir }
 }
 
@@ -62,7 +64,11 @@ export async function stubOpenDialog(app, filePaths) {
 export async function textOutsidePages(page) {
   return page.evaluate(() => {
     // Use the note that is currently visible (other tabs may hold hidden editors).
-    const root = [...document.querySelectorAll('.note-content')].find((element) => element.checkVisibility({ visibilityProperty: true }))
+    const root = [...document.querySelectorAll('.note-content')].find((element) => {
+      const rect = element.getBoundingClientRect()
+      const probe = document.elementFromPoint(rect.left + Math.min(rect.width, 400) / 2, Math.max(rect.top, 0) + 40)
+      return rect.width > 0 && !!probe && element.closest('.note-pane').contains(probe)
+    }) ?? [...document.querySelectorAll('.note-content')].find((element) => element.checkVisibility({ visibilityProperty: true }))
     const stack = root.closest('.page-stack')
     const sheets = [...stack.querySelectorAll('.page-sheet')].map((sheet) => sheet.getBoundingClientRect())
     const style = getComputedStyle(stack)

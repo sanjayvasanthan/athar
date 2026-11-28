@@ -262,6 +262,8 @@ export interface Settings {
   defaultPage: PageSetup
   defaultFormat: NoteFormat
   honorifics: Honorific[]
+  /** Which built-in honorific arrangement the list was last brought up to date with (see upgradeHonorificDefaults). */
+  honorificDefaults: number
   /** Command id → chord; overrides the built-in defaults. */
   shortcuts: Record<string, string>
   sort: SortOrder

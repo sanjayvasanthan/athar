@@ -80,9 +80,19 @@ export function HeaderFooterLayer(props: LayerProps): ReactNode {
   const footerRef = useRef<HTMLDivElement>(null)
   const contentWidth = width - marginLeft - marginRight
 
+  // Report only real changes: reporting on every render queues an update each time, and React then keeps
+  // replaying older ones, so the page re-renders forever (this blanked the window in 1.1.0).
+  const reported = useRef<[number, number] | null>(null)
   useLayoutEffect(() => {
     if (!onMeasure) return
-    const measure = (): void => onMeasure(headerRef.current?.offsetHeight ?? 0, footerRef.current?.offsetHeight ?? 0)
+    const measure = (): void => {
+      const header = headerRef.current?.offsetHeight ?? 0
+      const footer = footerRef.current?.offsetHeight ?? 0
+      const last = reported.current
+      if (last && Math.abs(last[0] - header) < 1 && Math.abs(last[1] - footer) < 1) return
+      reported.current = [header, footer]
+      onMeasure(header, footer)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     if (headerRef.current) observer.observe(headerRef.current)

@@ -29,7 +29,12 @@ function isTextField(element: Element | null): element is HTMLInputElement | HTM
   return false
 }
 
-export function insertHonorific(honorific: Honorific): boolean {
+/**
+ * `target` is the editor whose toolbar was used; keyboard shortcuts pass none and go to the focused field
+ * or the note last typed in.
+ */
+export function insertHonorific(honorific: Honorific, target?: Editor | null): boolean {
+  if (target && !target.isDestroyed && target.isEditable) return target.chain().focus().insertHonorific(honorific.arabic).run()
   const focused = document.activeElement
   if (isTextField(focused)) {
     // Collapse to the end of any selection so existing text is never overwritten.

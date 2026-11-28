@@ -722,7 +722,12 @@ const strings: string[] = [
   "Vergrößern (Strg+=)",
   "Vergrößern / verkleinern / zurücksetzen",
   "Verkleinern", // 720
-  "Verkleinern (Strg+−)"
+  "Verkleinern (Strg+−)",
+  "Athar neu laden",
+  "Hier ist etwas schiefgelaufen.",
+  "Erneut versuchen",
+  "Ihre Arbeit ist gespeichert. Versuchen Sie es erneut und starten Sie Athar neu, falls es wieder passiert.",
+  "Buchtitel, Lehrer und Links zu den Vortragsvideos und zum PDF über einer Linie, auf nummerierten Seiten."
 ]
 
 export default strings

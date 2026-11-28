@@ -77,7 +77,12 @@ export const Footnote = Node.create({
           if (!$to.parent.isTextblock || !$to.parent.type.spec.content?.includes('inline')) return false
           if (dispatch) {
             const placeholder = 'Footnote'
-            const node = this.type.create({ id: newId() }, state.schema.text(placeholder))
+            // The footnote is written in the same font as the text it belongs to (its size stays the footnote size).
+            const textStyle = state.schema.marks.textStyle
+            const marks = (state.storedMarks ?? $to.marks())
+              .filter((mark) => mark.type === textStyle && mark.attrs.fontFamily)
+              .map((mark) => textStyle.create({ ...mark.attrs, fontSize: null }))
+            const node = this.type.create({ id: newId() }, state.schema.text(placeholder, marks))
             const pos = state.selection.to
             tr.insert(pos, node)
             // Select the placeholder so typing replaces it straight away.
@@ -181,6 +186,19 @@ export const Footnote = Node.create({
           return tr
         },
         props: {
+          // Right after a footnote at the end of a line the browser shows the caret inside the footnote text,
+          // so typed characters would land in the footnote. Insert them in the main text ourselves.
+          handleKeyDown(view, event) {
+            if (view.composing || event.key.length !== 1 || event.metaKey || (event.ctrlKey && !event.altKey)) return false
+            const { state } = view
+            const { selection } = state
+            if (!selection.empty || footnoteAround(state)) return false
+            const before = selection.$from.nodeBefore
+            if (before?.type !== type) return false
+            const marks = state.storedMarks ?? state.doc.resolve(selection.from - before.nodeSize).marks()
+            view.dispatch(state.tr.insert(selection.from, state.schema.text(event.key, marks)).scrollIntoView())
+            return true
+          },
           handleClickOn(view, _pos, node, nodePos, event) {
             if (node.type !== type) return false
             const target = event.target as HTMLElement

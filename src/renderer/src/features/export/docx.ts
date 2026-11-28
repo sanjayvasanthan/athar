@@ -393,7 +393,11 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
   const hf = note.headerFooter
   const part = (json: unknown): Paragraph[] => {
     const nodes = (json as PMJson | null)?.content ?? []
-    return nodes.map((paragraph) => new Paragraph({ alignment: alignment(paragraph), bidirectional: startsRtl(paragraph), children: runs(paragraph.content, context) }))
+    return nodes.map((paragraph) =>
+      paragraph.type === 'horizontalRule'
+        ? new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '8A8A8A', space: 1 } }, children: [] })
+        : new Paragraph({ alignment: alignment(paragraph), bidirectional: startsRtl(paragraph), children: runs(paragraph.content, context) })
+    )
   }
   const headers = hf?.header || (hf?.differentFirst && hf.firstHeader) ? { default: new Header({ children: part(hf.header) }), ...(hf.differentFirst ? { first: new Header({ children: part(hf.firstHeader) }) } : {}) } : undefined
   const footers = hf?.footer || (hf?.differentFirst && hf.firstFooter) ? { default: new Footer({ children: part(hf.footer) }), ...(hf.differentFirst ? { first: new Footer({ children: part(hf.firstFooter) }) } : {}) } : undefined

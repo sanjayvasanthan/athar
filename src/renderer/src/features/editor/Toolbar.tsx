@@ -69,7 +69,7 @@ import {
   Sigma,
   Scaling
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, Popover, TEXT_COLORS } from '../../components/ui'
 import { FONTS, isFontAvailable } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
@@ -158,6 +158,18 @@ interface ToolbarProps {
   defaultFont: string
   defaultLineHeight: number
   actions: DocActions
+}
+
+/** Font, size and colour at the cursor. Right after a footnote, the text before it decides (what typing will use). */
+function currentTextStyle(editor: Editor): { fontFamily?: string; fontSize?: string; color?: string } {
+  const { state } = editor
+  const { selection } = state
+  const before = selection.empty && !state.storedMarks ? selection.$from.nodeBefore : null
+  if (before?.type.name === 'footnote') {
+    const mark = state.doc.resolve(selection.from - before.nodeSize).marks().find((entry) => entry.type.name === 'textStyle')
+    return (mark?.attrs ?? {}) as { fontFamily?: string; fontSize?: string; color?: string }
+  }
+  return editor.getAttributes('textStyle') as { fontFamily?: string; fontSize?: string; color?: string }
 }
 
 /** Keep focus (and the text selection) in the editor when a toolbar control is clicked. */
@@ -351,7 +363,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
   const [sizeText, setSizeText] = useState('')
 
   const chain = (): ReturnType<Editor['chain']> => editor.chain().focus()
-  const textStyle = editor.getAttributes('textStyle') as { fontFamily?: string; fontSize?: string; color?: string }
+  const textStyle = currentTextStyle(editor)
   const highlight = editor.getAttributes('highlight') as { color?: string }
   const headingLevel = editor.isActive('heading') ? Number(editor.getAttributes('heading').level) : 0
   const blockAttrs = editor.isActive('heading') ? editor.getAttributes('heading') : editor.getAttributes('paragraph')
@@ -558,7 +570,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
 
   const quick = honorifics.filter((entry) => entry.quick)
   const honorificMenu: MenuEntry[] = [
-    ...honorifics.map((entry) => ({ label: `${entry.arabic}  —  ${entry.transliteration}`, arabic: true, shortcut: entry.shortcut ? keyLabel(entry.shortcut) : undefined, onSelect: () => void insertHonorific(entry) })),
+    ...honorifics.map((entry) => ({ label: `${entry.arabic}  —  ${entry.transliteration}`, arabic: true, shortcut: entry.shortcut ? keyLabel(entry.shortcut) : undefined, onSelect: () => void insertHonorific(entry, editor) })),
     { separator: true },
     { label: tr('Manage honorifics…'), icon: <Settings2 size={15} />, onSelect: () => window.dispatchEvent(new CustomEvent('athar:open-settings', { detail: 'honorifics' })) }
   ]
@@ -614,10 +626,244 @@ export function Toolbar(props: ToolbarProps): ReactNode {
     </>
   )
 
+  // The right-hand part of the toolbar, in groups. Groups that do not fit move into the ⋮ menu, as in Google Docs.
+  const groups: { id: string; node: ReactNode }[] = [
+    { id: 'size', node: (
+      <>
+        {button(`${tr('Decrease font size')} (${keyLabel('Ctrl+Shift+,')})`, <Minus size={14} />, () => chain().stepFontSize(-1, defaultFontSize).run())}
+        <Dropdown
+          trigger={({ onClick }) => (
+            <input
+              className="tb-size"
+              value={sizeText}
+              disabled={disabled}
+              title={tr('Font size')}
+              onClick={onClick}
+              onChange={(event) => setSizeText(event.target.value.replace(/[^\d.]/g, ''))}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  applySize(Number(sizeText))
+                  editor.commands.focus()
+                }
+                event.stopPropagation()
+              }}
+              onBlur={() => setSizeText(String(Math.round(currentSize * 10) / 10))}
+            />
+          )}
+        >
+          {(close) => <MenuList items={SIZES.map((size) => ({ label: String(size), checked: currentSize === size, onSelect: () => applySize(size) }))} onDone={close} />}
+        </Dropdown>
+        {button(`${tr('Increase font size')} (${keyLabel('Ctrl+Shift+.')})`, <Plus size={14} />, () => chain().stepFontSize(1, defaultFontSize).run())}
+      </>
+    ) },
+    { id: 'format', node: (
+      <>
+        {button(`${tr('Bold')} (${keyLabel('Ctrl+B')})`, <Bold size={16} />, () => chain().toggleBold().run(), editor.isActive('bold'))}
+        {button(`${tr('Italic')} (${keyLabel('Ctrl+I')})`, <Italic size={16} />, () => chain().toggleItalic().run(), editor.isActive('italic'))}
+        {button(`${tr('Underline')} (${keyLabel('Ctrl+U')})`, <Underline size={16} />, () => chain().toggleUnderline().run(), editor.isActive('underline'))}
+        <Dropdown
+          trigger={({ onClick }) => (
+            <button className="icon-btn" title={tr('Text colour')} disabled={disabled} onClick={onClick}>
+              <span className="tb-stack">
+                <Baseline size={15} />
+                <span className="tb-color-bar" style={{ background: textStyle.color ?? '#000000' }} />
+              </span>
+            </button>
+          )}
+        >
+          {(close) => (
+            <ColorGrid
+              colors={TEXT_COLORS}
+              value={textStyle.color}
+              allowNone
+              noneLabel={tr('Automatic')}
+              onPick={(color) => {
+                if (color) chain().setColor(color).run()
+                else chain().unsetColor().run()
+                close()
+              }}
+            />
+          )}
+        </Dropdown>
+        <Dropdown
+          trigger={({ onClick }) => (
+            <button className={`icon-btn ${editor.isActive('highlight') ? 'active' : ''}`} title={tr('Highlight colour')} disabled={disabled} onClick={onClick}>
+              <span className="tb-stack">
+                <Highlighter size={15} />
+                <span className="tb-color-bar" style={{ background: highlight.color ?? '#fff59d' }} />
+              </span>
+            </button>
+          )}
+        >
+          {(close) => (
+            <ColorGrid
+              colors={HIGHLIGHT_COLORS}
+              value={highlight.color}
+              allowNone
+              noneLabel={tr('None')}
+              onPick={(color) => {
+                if (color) chain().setHighlight({ color }).run()
+                else chain().unsetHighlight().run()
+                close()
+              }}
+            />
+          )}
+        </Dropdown>
+      </>
+    ) },
+    { id: 'insert', node: (
+      <>
+        {button(`${tr('Insert link')} (${keyLabel('Ctrl+K')})`, <Link2 size={16} />, () => openLinkDialog(editor), inLink)}
+        {!limited && button(`${tr('Add comment')} (${keyLabel('Ctrl+Alt+M')})`, <MessageSquarePlus size={16} />, actions.addComment)}
+        {!limited && button(tr('Insert image'), <ImageIcon size={16} />, () => fileInput.current?.click())}
+      </>
+    ) },
+    { id: 'paragraph', node: (
+      <>
+        <Dropdown
+          trigger={({ onClick }) => (
+            <button className="icon-btn" title={tr('Align')} disabled={disabled} onClick={onClick}>
+              {alignIcon}
+              <ChevronDown size={11} />
+            </button>
+          )}
+        >
+          {(close) => <MenuList items={alignMenu} onDone={close} />}
+        </Dropdown>
+        <Dropdown
+          trigger={({ onClick }) => (
+            <button className="icon-btn" title={tr('Line & paragraph spacing')} disabled={disabled} onClick={onClick}>
+              <WrapText size={16} />
+            </button>
+          )}
+        >
+          {(close) => <MenuList items={spacingMenu} onDone={close} />}
+        </Dropdown>
+      </>
+    ) },
+    { id: 'lists', node: !limited && (
+      <>
+        {button(`${tr('Checklist')} (${keyLabel('Ctrl+Shift+9')})`, <ListChecks size={16} />, () => chain().toggleTaskList().run(), editor.isActive('taskList'))}
+        <span className="split-btn">
+          {button(`${tr('Bulleted list')} (${keyLabel('Ctrl+Shift+8')})`, <List size={16} />, () => chain().toggleBulletList().run(), editor.isActive('bulletList'))}
+          <Dropdown
+            trigger={({ onClick }) => (
+              <button className="icon-btn caret" title={tr('Bullet styles')} disabled={disabled} onClick={onClick}>
+                <ChevronDown size={11} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="list-styles">
+                {BULLET_STYLES.map((style) => (
+                  <button
+                    key={style.preview}
+                    className="list-style"
+                    onClick={() => {
+                      close()
+                      if (!editor.isActive('bulletList')) chain().toggleBulletList().run()
+                      chain().setListStyle(style.value).run()
+                    }}
+                  >
+                    {style.preview}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Dropdown>
+        </span>
+        <span className="split-btn">
+          {button(`${tr('Numbered list')} (${keyLabel('Ctrl+Shift+7')})`, <ListOrdered size={16} />, () => chain().toggleOrderedList().run(), editor.isActive('orderedList'))}
+          <Dropdown
+            trigger={({ onClick }) => (
+              <button className="icon-btn caret" title={tr('Numbering styles')} disabled={disabled} onClick={onClick}>
+                <ChevronDown size={11} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="list-styles">
+                {NUMBER_STYLES.map((style) => (
+                  <button
+                    key={style.preview}
+                    className="list-style"
+                    onClick={() => {
+                      close()
+                      if (!editor.isActive('orderedList')) chain().toggleOrderedList().run()
+                      chain().setListStyle(style.value).run()
+                    }}
+                  >
+                    {style.preview}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Dropdown>
+        </span>
+      </>
+    ) },
+  ].filter((entry) => entry.node)
+
+  // Fit the toolbar on one line: measure what is fixed, then show as many groups as there is room for.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const groupWidths = useRef<Record<string, number>>({})
+  const [visibleGroups, setVisibleGroups] = useState(99)
+  const fitRef = useRef<() => void>(() => undefined)
+  fitRef.current = () => {
+    const row = rowRef.current
+    if (!row || !row.offsetParent) return
+    // Widths include margins (the separators have some).
+    const outer = (element: HTMLElement): number => {
+      const style = getComputedStyle(element)
+      return element.getBoundingClientRect().width + parseFloat(style.marginLeft) + parseFloat(style.marginRight)
+    }
+    let fixed = 0
+    for (const child of Array.from(row.children) as HTMLElement[]) {
+      if (child.classList.contains('tb-group')) groupWidths.current[child.dataset.group ?? ''] = outer(child)
+      else if (!child.classList.contains('tb-spacer')) fixed += outer(child)
+    }
+    const style = getComputedStyle(row)
+    let room = row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - fixed - 2
+    let count = 0
+    for (const entry of groups) {
+      const width = groupWidths.current[entry.id]
+      if (width === undefined || width > room) break
+      room -= width
+      count++
+    }
+    // Groups not measured yet are shown so they can be measured.
+    if (count < groups.length && groupWidths.current[groups[count].id] === undefined) count = groups.length
+    setVisibleGroups((current) => (current === count ? current : count))
+  }
+  // Re-fit when the row or anything in it changes size, including when a font finishes loading
+  // (the labels of some languages are wider once their font is in).
+  const fitObserver = useRef<ResizeObserver | null>(null)
+  useLayoutEffect(() => {
+    fitRef.current()
+    const row = rowRef.current
+    if (row && fitObserver.current) for (const child of Array.from(row.children)) fitObserver.current.observe(child)
+  })
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+    const refit = (): void => fitRef.current()
+    const observer = new ResizeObserver(refit)
+    fitObserver.current = observer
+    observer.observe(row)
+    for (const child of Array.from(row.children)) observer.observe(child)
+    document.fonts.addEventListener('loadingdone', refit)
+    void document.fonts.ready.then(refit)
+    return () => {
+      observer.disconnect()
+      fitObserver.current = null
+      document.fonts.removeEventListener('loadingdone', refit)
+    }
+  }, [])
+
   return (
     <div className={`docs-toolbar ${viewing ? 'viewing' : ''}`} onMouseDown={keepFocus}>
       {/* ── The Google Docs–style toolbar ── */}
-      <div className="toolbar main-row">
+      <div className="toolbar main-row" ref={rowRef}>
         <Dropdown
           trigger={({ onClick, open }) => (
             <button className={`tb-file ${open ? 'open' : ''}`} onClick={onClick}>
@@ -685,7 +931,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         {button(tr('Paint format'), <Paintbrush size={16} />, () => setPainting(painting ? null : { marks: [...(editor.state.storedMarks ?? editor.state.selection.$from.marks())], block: { textAlign: blockAttrs.textAlign, lineHeight: blockAttrs.lineHeight, spaceBefore: blockAttrs.spaceBefore, spaceAfter: blockAttrs.spaceAfter, indent: blockAttrs.indent, firstLine: blockAttrs.firstLine, dir: blockAttrs.dir } }), !!painting)}
         <Dropdown
           trigger={({ onClick }) => (
-            <button className="tb-select tb-dd" title={tr('Zoom')} onClick={onClick}>
+            <button className="tb-select tb-dd tb-zoom" title={tr('Zoom')} onClick={onClick}>
               {Math.round(zoom * 100)}%<ChevronDown size={12} />
             </button>
           )}
@@ -716,168 +962,12 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         >
           {(close) => <FontMenu current={currentFont} onDone={close} onPick={(name) => chain().setFontFamily(name).run()} />}
         </Dropdown>
-        <span className="tb-sep" />
-        {button(`${tr('Decrease font size')} (${keyLabel('Ctrl+Shift+,')})`, <Minus size={14} />, () => chain().stepFontSize(-1, defaultFontSize).run())}
-        <Dropdown
-          trigger={({ onClick }) => (
-            <input
-              className="tb-size"
-              value={sizeText}
-              disabled={disabled}
-              title={tr('Font size')}
-              onClick={onClick}
-              onChange={(event) => setSizeText(event.target.value.replace(/[^\d.]/g, ''))}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  applySize(Number(sizeText))
-                  editor.commands.focus()
-                }
-                event.stopPropagation()
-              }}
-              onBlur={() => setSizeText(String(Math.round(currentSize * 10) / 10))}
-            />
-          )}
-        >
-          {(close) => <MenuList items={SIZES.map((size) => ({ label: String(size), checked: currentSize === size, onSelect: () => applySize(size) }))} onDone={close} />}
-        </Dropdown>
-        {button(`${tr('Increase font size')} (${keyLabel('Ctrl+Shift+.')})`, <Plus size={14} />, () => chain().stepFontSize(1, defaultFontSize).run())}
-        <span className="tb-sep" />
-        {button(`${tr('Bold')} (${keyLabel('Ctrl+B')})`, <Bold size={16} />, () => chain().toggleBold().run(), editor.isActive('bold'))}
-        {button(`${tr('Italic')} (${keyLabel('Ctrl+I')})`, <Italic size={16} />, () => chain().toggleItalic().run(), editor.isActive('italic'))}
-        {button(`${tr('Underline')} (${keyLabel('Ctrl+U')})`, <Underline size={16} />, () => chain().toggleUnderline().run(), editor.isActive('underline'))}
-        <Dropdown
-          trigger={({ onClick }) => (
-            <button className="icon-btn" title={tr('Text colour')} disabled={disabled} onClick={onClick}>
-              <span className="tb-stack">
-                <Baseline size={15} />
-                <span className="tb-color-bar" style={{ background: textStyle.color ?? '#000000' }} />
-              </span>
-            </button>
-          )}
-        >
-          {(close) => (
-            <ColorGrid
-              colors={TEXT_COLORS}
-              value={textStyle.color}
-              allowNone
-              noneLabel={tr('Automatic')}
-              onPick={(color) => {
-                if (color) chain().setColor(color).run()
-                else chain().unsetColor().run()
-                close()
-              }}
-            />
-          )}
-        </Dropdown>
-        <Dropdown
-          trigger={({ onClick }) => (
-            <button className={`icon-btn ${editor.isActive('highlight') ? 'active' : ''}`} title={tr('Highlight colour')} disabled={disabled} onClick={onClick}>
-              <span className="tb-stack">
-                <Highlighter size={15} />
-                <span className="tb-color-bar" style={{ background: highlight.color ?? '#fff59d' }} />
-              </span>
-            </button>
-          )}
-        >
-          {(close) => (
-            <ColorGrid
-              colors={HIGHLIGHT_COLORS}
-              value={highlight.color}
-              allowNone
-              noneLabel={tr('None')}
-              onPick={(color) => {
-                if (color) chain().setHighlight({ color }).run()
-                else chain().unsetHighlight().run()
-                close()
-              }}
-            />
-          )}
-        </Dropdown>
-        <span className="tb-sep" />
-        {button(`${tr('Insert link')} (${keyLabel('Ctrl+K')})`, <Link2 size={16} />, () => openLinkDialog(editor), inLink)}
-        {!limited && button(`${tr('Add comment')} (${keyLabel('Ctrl+Alt+M')})`, <MessageSquarePlus size={16} />, actions.addComment)}
-        {!limited && button(tr('Insert image'), <ImageIcon size={16} />, () => fileInput.current?.click())}
-        <span className="tb-sep" />
-        <Dropdown
-          trigger={({ onClick }) => (
-            <button className="icon-btn" title={tr('Align')} disabled={disabled} onClick={onClick}>
-              {alignIcon}
-              <ChevronDown size={11} />
-            </button>
-          )}
-        >
-          {(close) => <MenuList items={alignMenu} onDone={close} />}
-        </Dropdown>
-        <Dropdown
-          trigger={({ onClick }) => (
-            <button className="icon-btn" title={tr('Line & paragraph spacing')} disabled={disabled} onClick={onClick}>
-              <WrapText size={16} />
-            </button>
-          )}
-        >
-          {(close) => <MenuList items={spacingMenu} onDone={close} />}
-        </Dropdown>
-        {!limited && (
-          <>
-            {button(`${tr('Checklist')} (${keyLabel('Ctrl+Shift+9')})`, <ListChecks size={16} />, () => chain().toggleTaskList().run(), editor.isActive('taskList'))}
-            <span className="split-btn">
-              {button(`${tr('Bulleted list')} (${keyLabel('Ctrl+Shift+8')})`, <List size={16} />, () => chain().toggleBulletList().run(), editor.isActive('bulletList'))}
-              <Dropdown
-                trigger={({ onClick }) => (
-                  <button className="icon-btn caret" title={tr('Bullet styles')} disabled={disabled} onClick={onClick}>
-                    <ChevronDown size={11} />
-                  </button>
-                )}
-              >
-                {(close) => (
-                  <div className="list-styles">
-                    {BULLET_STYLES.map((style) => (
-                      <button
-                        key={style.preview}
-                        className="list-style"
-                        onClick={() => {
-                          close()
-                          if (!editor.isActive('bulletList')) chain().toggleBulletList().run()
-                          chain().setListStyle(style.value).run()
-                        }}
-                      >
-                        {style.preview}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </Dropdown>
-            </span>
-            <span className="split-btn">
-              {button(`${tr('Numbered list')} (${keyLabel('Ctrl+Shift+7')})`, <ListOrdered size={16} />, () => chain().toggleOrderedList().run(), editor.isActive('orderedList'))}
-              <Dropdown
-                trigger={({ onClick }) => (
-                  <button className="icon-btn caret" title={tr('Numbering styles')} disabled={disabled} onClick={onClick}>
-                    <ChevronDown size={11} />
-                  </button>
-                )}
-              >
-                {(close) => (
-                  <div className="list-styles">
-                    {NUMBER_STYLES.map((style) => (
-                      <button
-                        key={style.preview}
-                        className="list-style"
-                        onClick={() => {
-                          close()
-                          if (!editor.isActive('orderedList')) chain().toggleOrderedList().run()
-                          chain().setListStyle(style.value).run()
-                        }}
-                      >
-                        {style.preview}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </Dropdown>
-            </span>
-          </>
-        )}
+        {groups.slice(0, visibleGroups).map((entry) => (
+          <span key={entry.id} className="tb-group" data-group={entry.id}>
+            <span className="tb-sep" />
+            {entry.node}
+          </span>
+        ))}
         <Dropdown
           align="end"
           trigger={({ onClick }) => (
@@ -886,7 +976,20 @@ export function Toolbar(props: ToolbarProps): ReactNode {
             </button>
           )}
         >
-          {(close) => <MenuList items={overflowMenu} onDone={close} />}
+          {(close) => (
+            <div>
+              {visibleGroups < groups.length && (
+                <div className="tb-overflow-strip">
+                  {groups.slice(visibleGroups).map((entry) => (
+                    <span key={entry.id} className="tb-group">
+                      {entry.node}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <MenuList items={overflowMenu} onDone={close} />
+            </div>
+          )}
         </Dropdown>
         {(compact || limited) && (
           <>
@@ -933,7 +1036,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
             </button>
             <span className="tb-sep" />
             {quick.map((entry) => (
-              <button key={entry.id} className="tb-honorific" disabled={disabled} title={`${entry.transliteration}${entry.shortcut ? ` (${keyLabel(entry.shortcut)})` : ''}`} onClick={() => insertHonorific(entry)}>
+              <button key={entry.id} className="tb-honorific" disabled={disabled} title={`${entry.transliteration}${entry.shortcut ? ` (${keyLabel(entry.shortcut)})` : ''}`} onClick={() => insertHonorific(entry, editor)}>
                 {entry.arabic}
               </button>
             ))}

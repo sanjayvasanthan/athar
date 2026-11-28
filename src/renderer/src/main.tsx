@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { PrintView } from './features/export/PrintView'
 import { arabicFamily, latinFamily } from './fonts/fonts'
 import './styles/tokens.css'
@@ -16,4 +17,4 @@ latinFamily('Calibri')
 
 const printNoteId = new URLSearchParams(location.search).get('print')
 
-createRoot(document.getElementById('root')!).render(printNoteId ? <PrintView noteId={printNoteId} /> : <App />)
+createRoot(document.getElementById('root')!).render(<ErrorBoundary>{printNoteId ? <PrintView noteId={printNoteId} /> : <App />}</ErrorBoundary>)

@@ -722,7 +722,12 @@ const strings: string[] = [
   "Perbesar (Ctrl+=)",
   "Perbesar / perkecil / atur ulang",
   "Perkecil", // 720
-  "Perkecil (Ctrl+−)"
+  "Perkecil (Ctrl+−)",
+  "Muat ulang Athar",
+  "Terjadi masalah di sini.",
+  "Coba lagi",
+  "Pekerjaan Anda tersimpan. Coba lagi, dan jika terus terjadi, mulai ulang Athar.",
+  "Judul kitab, pengajar, dan tautan ke video kajian serta PDF di atas sebuah garis, pada halaman bernomor."
 ]
 
 export default strings

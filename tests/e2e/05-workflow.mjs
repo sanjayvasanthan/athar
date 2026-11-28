@@ -22,20 +22,31 @@ const waitSaved = () => page.waitForFunction(() => [...document.querySelectorAll
 // ── A note created from a template ──
 await page.click('.sidebar-head button[title^="New note from template"]')
 await page.waitForSelector('.template-card')
-check('built-in templates listed', (await page.locator('.template-card').count()) >= 5)
+check('built-in templates listed (Blank note and Lesson notes)', (await page.locator('.template-card').count()) === 2)
 await page.click('.template-card:has-text("Lesson notes")')
 await page.fill('.dialog input[placeholder]', 'Sharḥ Lesson 3')
 await page.click('.dialog .btn.primary')
 await page.waitForSelector('.note-content')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(600)
-check('template content inserted', (await page.locator('.note-content h1').textContent()) === 'LESSON TITLE' && (await page.locator('.note-content .ib').count()) === 2)
+const lesson = await page.evaluate(() => {
+  const content = document.querySelector('.note-content')
+  return {
+    lines: [...content.children].map((element) => element.tagName === 'HR' ? '—' : element.textContent.trim()),
+    font: getComputedStyle(content).fontFamily,
+    footer: document.querySelector('.note-pane .hf-zone.footer .hf-text')?.textContent.trim(),
+    header: document.querySelector('.note-pane .hf-zone.header .hf-text')?.textContent ?? ''
+  }
+})
+check('template inserted (a blank page under a first-page title header)', JSON.stringify(lesson.lines) === JSON.stringify(['']) && lesson.header.includes('Book Title'), JSON.stringify(lesson))
+check('the template is in Calibri, with page numbers at the bottom right', lesson.font.includes('Athar Calibri') && lesson.footer === '1', JSON.stringify(lesson))
 await shot(page, '40-template-note')
 
 // Type something searchable, in Arabic and transliteration
-await page.locator('.note-content p', { hasText: 'Opening statement' }).click()
+// (The template leaves an empty line under its heading for the notes themselves.)
+await page.locator('.note-content > p').last().click()
 await page.keyboard.press('End')
-await page.keyboard.type(' — the ḥadīth of Jibrīl explains Islām, Īmān and Iḥsān. ')
+await page.keyboard.type('Opening statement — the ḥadīth of Jibrīl explains Islām, Īmān and Iḥsān. ')
 await page.keyboard.insertText('قَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم')
 
 // ── Handwriting on the note ──
@@ -169,16 +180,16 @@ await page.keyboard.press('Control+Shift+D')
 await page.waitForTimeout(300)
 await row('Sharḥ Lesson 3').click()
 await page.waitForSelector('.note-content')
-const white = await page.evaluate(() => ({
+const black = await page.evaluate(() => ({
   theme: document.documentElement.dataset.theme,
   page: getComputedStyle(document.querySelector('.page-sheet')).backgroundColor,
   bg: getComputedStyle(document.body).backgroundColor,
   accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
 }))
-check('white theme applied to the interface', white.theme === 'white' && white.bg === 'rgb(255, 255, 255)')
-check('page stays white and the accent stays light blue', white.page === 'rgb(255, 255, 255)' && white.accent === '#5bb8f5', JSON.stringify(white))
+check('black theme applied to the interface (white is the default)', black.theme === 'black' && black.bg !== 'rgb(255, 255, 255)', JSON.stringify(black))
+check('page stays white and the accent stays light blue', black.page === 'rgb(255, 255, 255)' && black.accent === '#5bb8f5', JSON.stringify(black))
 await page.waitForTimeout(500)
-await shot(page, '43-white-theme')
+await shot(page, '43-black-theme')
 
 // ── Backup, permanent delete, restore ──
 await page.keyboard.press('Control+,')
@@ -215,14 +226,14 @@ if (!names.includes('Sharḥ Lesson 3')) {
   names = await rowNames()
 }
 check('restoring the backup brings the note back', names.includes('Sharḥ Lesson 3'), JSON.stringify(names))
-check('theme setting survived the restore', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'white')
+check('theme setting survived the restore', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'black')
 
 // ── Settings persist after a restart ──
 await page.waitForTimeout(800)
 await app.close()
 ;({ app, page } = await launch({ fresh: false, dataDir }))
 await page.waitForSelector('.sidebar .tree-row', { timeout: 20000 })
-check('theme persists between sessions', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'white')
+check('theme persists between sessions', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'black')
 check('favourite persists between sessions', (await page.locator('.sidebar-section', { hasText: 'Favourites' }).count()) === 1)
 await app.close()
 

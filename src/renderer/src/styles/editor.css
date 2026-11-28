@@ -130,7 +130,8 @@ textarea.ink-text-edit {
   margin: 0;
   width: var(--pg-w);
   min-height: var(--stack-h);
-  padding: var(--pg-mt) var(--pg-mr) var(--pg-mb) var(--pg-ml);
+  /* The first page may start lower than the rest (a taller first-page header). */
+  padding: var(--pg-mt-first, var(--pg-mt)) var(--pg-mr) var(--pg-mb) var(--pg-ml);
   outline: none;
   color: var(--page-ink);
   caret-color: #000;
@@ -218,12 +219,24 @@ textarea.ink-text-edit {
 .note-content li::marker {
   font-family: var(--doc-en), var(--doc-fallback);
 }
-.note-content hr {
+/* A horizontal line: drawn 1px thick in the middle of a taller strip, so it is easy to click (and select,
+   copy or delete) without changing how it looks. */
+.note-content hr,
+.hf-content hr {
+  height: 13px;
   border: 0;
-  border-top: 1px solid #8a8a8a;
-  margin: 9pt 0;
+  margin: calc(9pt - 6px) 0;
+  background: linear-gradient(#8a8a8a, #8a8a8a) center / 100% 1px no-repeat;
+  cursor: default;
 }
+/* Selected on its own (a click), or as part of a text selection: highlighted like selected text. */
 .note-content hr.ProseMirror-selectednode,
+.note-content hr.in-selection,
+.hf-content hr.ProseMirror-selectednode,
+.hf-content hr.in-selection {
+  background-color: rgba(91, 184, 245, 0.35);
+  outline: none;
+}
 .note-content img.ProseMirror-selectednode {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -301,7 +314,9 @@ textarea.ink-text-edit {
 }
 
 /* Placeholders for empty component fields */
-.note-content .is-empty[data-placeholder]::before {
+/* Only blocks that have a placeholder text show one. An empty ::before on a table row would become an
+   extra, invisible table cell and push the whole row to the side. */
+.note-content .is-empty[data-placeholder]:not([data-placeholder='']):not(tr):not(table):not(.tableWrapper)::before {
   content: attr(data-placeholder);
   float: inline-start;
   height: 0;
@@ -687,7 +702,8 @@ textarea.ink-text-edit {
 }
 .status-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
   align-items: center;
   gap: 2px 10px;
   min-height: 26px;
