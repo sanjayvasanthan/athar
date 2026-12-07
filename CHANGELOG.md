@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 ### Fixed
 - Changing the font or size of words in a Qur’an, ḥadīth or scholar quotation, a shaded box, a list or a table
