@@ -727,7 +727,8 @@ const strings: string[] = [
   "Berlaku masalah di sini.",
   "Cuba lagi",
   "Kerja anda telah disimpan. Cuba lagi, dan jika ia berulang, mulakan semula Athar.",
-  "Tajuk kitab, guru, dan pautan ke video kuliah serta PDF di atas satu garisan, pada halaman bernombor."
+  "Tajuk kitab, guru, dan pautan ke video kuliah serta PDF di atas satu garisan, pada halaman bernombor.",
+  "cth. Syeikh Ibn ʿUthaymīn berkata: “…”"
 ]
 
 export default strings

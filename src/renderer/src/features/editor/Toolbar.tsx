@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { Mark as PMMark } from '@tiptap/pm/model'
-import type { ComponentFrame, ComponentKind } from '@shared/types'
+import type { ComponentKind } from '@shared/types'
 import {
   AlignCenter,
   AlignJustify,
@@ -71,7 +71,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, Popover, TEXT_COLORS } from '../../components/ui'
-import { FONTS, isFontAvailable } from '../../fonts/fonts'
+import { FONTS, isFontAvailable, runFontStack } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
 import { openDialog, toast, type MenuEntry } from '../../state/ui'
@@ -81,7 +81,7 @@ import { insertHonorific } from '../islamic/honorifics'
 import { followLink } from '../links/links'
 import { CustomSpacingDialog, SpecialCharactersDialog, TableGridPicker, TablePropertiesDialog, sortCurrentColumn } from './docDialogs'
 import { IslamicBlockDialog, LinkDialog } from './dialogs'
-import { calloutAround, islamicBlockAround } from './extensions/islamic'
+import { calloutAround, cursorFontFamily } from './extensions/islamic'
 import { MoreFontsDialog } from './MoreFonts'
 
 /** Re-render the calling component whenever the editor's state changes (at most once per frame). */
@@ -203,8 +203,23 @@ async function readImage(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.88)
 }
 
+const KIND_PREFIX: Record<ComponentKind, string> = { quran: 'q', hadith: 'h', scholar: 's' }
+
+/**
+ * The font the Arabic of a block appears in: the font on its text, else the one chosen in the toolbar
+ * (a new block is written in it), else the note's style for this kind of block.
+ */
+export function blockArabicFont(editor: Editor, kind: ComponentKind, textFont?: string | null): string {
+  const font = textFont ?? cursorFontFamily(editor.state)
+  const style = getComputedStyle(editor.view.dom)
+  if (!font) return style.getPropertyValue(`--${KIND_PREFIX[kind]}-ar-font`).trim()
+  // The stack ends with the note's own fonts, named through CSS variables that only exist inside the note.
+  return runFontStack(font).replace(/var\((--[\w-]+)\)/g, (_match, name: string) => style.getPropertyValue(name).trim())
+}
+
 export function openIslamicDialog(editor: Editor, kind: ComponentKind): void {
-  openDialog((close) => <IslamicBlockDialog kind={kind} onClose={close} onSubmit={(content) => editor.commands.insertIslamicBlock(kind, content)} />)
+  const arabicFont = blockArabicFont(editor, kind)
+  openDialog((close) => <IslamicBlockDialog kind={kind} arabicFont={arabicFont} onClose={close} onSubmit={(content) => editor.commands.insertIslamicBlock(kind, content)} />)
 }
 
 export function openLinkDialog(editor: Editor): void {
@@ -231,7 +246,6 @@ export function openSpecialCharacters(editor: Editor): void {
 
 const ZOOMS = [0.5, 0.75, 0.9, 1, 1.25, 1.5, 2]
 const SIZES = [8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72, 96]
-const CALLOUT_COLORS = ['#f3f3f3', '#eaf4fd', '#e9f5ea', '#fff8e1', '#fdecea', '#f3e9fb']
 const BULLET_STYLES: { value: string | null; preview: string }[] = [
   { value: null, preview: '●  ○  ■' },
   { value: '"❖  "', preview: '❖  ➢  ■' },
@@ -370,7 +384,6 @@ export function Toolbar(props: ToolbarProps): ReactNode {
   const direction: string | null = blockAttrs.dir ?? null
   const inTable = editor.isActive('table')
   const inLink = editor.isActive('link')
-  const islamic = limited ? null : islamicBlockAround(editor.state)
   const callout = limited ? null : calloutAround(editor.state)
   const inImage = editor.isActive('image')
   const currentSize = textStyle.fontSize ? parseFloat(textStyle.fontSize) : defaultFontSize
@@ -536,13 +549,16 @@ export function Toolbar(props: ToolbarProps): ReactNode {
   ]
   const alignIcon = editor.isActive({ textAlign: 'center' }) ? <AlignCenter size={16} /> : editor.isActive({ textAlign: 'right' }) ? <AlignRight size={16} /> : editor.isActive({ textAlign: 'justify' }) ? <AlignJustify size={16} /> : <AlignLeft size={16} />
 
+  // Text direction has its own buttons on the bar; these entries keep it in the menu search.
+  const directionMenu: MenuEntry[] = [
+    { label: tr('Left-to-right text'), icon: <PilcrowRight size={15} />, shortcut: keyLabel('Ctrl+Alt+L'), checked: direction === 'ltr', onSelect: () => chain().setDirection(direction === 'ltr' ? null : 'ltr').run() },
+    { label: tr('Right-to-left text'), icon: <PilcrowLeft size={15} />, shortcut: keyLabel('Ctrl+Alt+R'), checked: direction === 'rtl', onSelect: () => chain().setDirection(direction === 'rtl' ? null : 'rtl').run() }
+  ]
+
   const overflowMenu: MenuEntry[] = [
     { label: tr('Decrease indent'), icon: <IndentDecrease size={15} />, shortcut: keyLabel('Ctrl+['), onSelect: () => chain().changeIndent(-1).run() },
     { label: tr('Increase indent'), icon: <IndentIncrease size={15} />, shortcut: keyLabel('Ctrl+]'), onSelect: () => chain().changeIndent(1).run() },
     { label: tr('Clear formatting'), icon: <RemoveFormatting size={15} />, shortcut: keyLabel('Ctrl+\\'), onSelect: () => chain().unsetAllMarks().run() },
-    { separator: true },
-    { label: tr('Left-to-right text'), icon: <PilcrowRight size={15} />, shortcut: keyLabel('Ctrl+Alt+L'), checked: direction === 'ltr', onSelect: () => chain().setDirection(direction === 'ltr' ? null : 'ltr').run() },
-    { label: tr('Right-to-left text'), icon: <PilcrowLeft size={15} />, shortcut: keyLabel('Ctrl+Alt+R'), checked: direction === 'rtl', onSelect: () => chain().setDirection(direction === 'rtl' ? null : 'rtl').run() },
     { separator: true },
     { label: tr('Strikethrough'), icon: <Strikethrough size={15} />, shortcut: keyLabel('Alt+Shift+5'), checked: editor.isActive('strike'), onSelect: () => chain().toggleStrike().run() },
     { label: tr('Superscript'), icon: <Superscript size={15} />, shortcut: keyLabel('Ctrl+.'), checked: editor.isActive('superscript'), onSelect: () => chain().toggleSuperscript().run() },
@@ -562,7 +578,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
   ]
 
   const allCommands = useMemo(
-    () => flatten([...fileMenu, ...insertMenu, ...styleMenu, ...alignMenu, ...spacingMenu, ...overflowMenu]),
+    () => flatten([...fileMenu, ...insertMenu, ...styleMenu, ...alignMenu, ...spacingMenu, ...directionMenu, ...overflowMenu]),
     // The menus are rebuilt every render; the search only needs the current set when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [editor.state, limited]
@@ -574,25 +590,6 @@ export function Toolbar(props: ToolbarProps): ReactNode {
     { separator: true },
     { label: tr('Manage honorifics…'), icon: <Settings2 size={15} />, onSelect: () => window.dispatchEvent(new CustomEvent('athar:open-settings', { detail: 'honorifics' })) }
   ]
-
-  const editIslamic = (): void => {
-    if (!islamic) return
-    const { node } = islamic
-    openDialog((close) => (
-      <IslamicBlockDialog
-        kind={node.attrs.kind}
-        existing={{ arabic: node.child(0).textContent, translation: node.child(1).textContent, meta: node.attrs.meta ?? {} }}
-        onClose={close}
-        onSubmit={(content) => editor.chain().focus().updateIslamicBlock(content).run()}
-      />
-    ))
-  }
-
-  const frameMenu: MenuEntry[] = ([null, 'plain', 'bar', 'box'] as (ComponentFrame | null)[]).map((frame) => ({
-    label: frame === null ? tr('Use note default') : frame === 'plain' ? tr('No frame') : frame === 'bar' ? tr('Side bar') : tr('Shaded box'),
-    checked: (islamic?.node.attrs.frame ?? null) === frame,
-    onSelect: () => chain().setIslamicFrame(frame).run()
-  }))
 
   const applySize = (value: number): void => {
     if (Number.isFinite(value) && value >= 1 && value <= 400) chain().setFontSize(`${value}pt`).run()
@@ -739,6 +736,8 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         >
           {(close) => <MenuList items={spacingMenu} onDone={close} />}
         </Dropdown>
+        {button(`${tr('Left-to-right text')} (${keyLabel('Ctrl+Alt+L')})`, <PilcrowRight size={16} />, () => chain().setDirection(direction === 'ltr' ? null : 'ltr').run(), direction === 'ltr')}
+        {button(`${tr('Right-to-left text')} (${keyLabel('Ctrl+Alt+R')})`, <PilcrowLeft size={16} />, () => chain().setDirection(direction === 'rtl' ? null : 'rtl').run(), direction === 'rtl')}
       </>
     ) },
     { id: 'lists', node: !limited && (
@@ -1069,7 +1068,8 @@ export function Toolbar(props: ToolbarProps): ReactNode {
       )}
 
       {/* ── Tools for whatever the cursor is in ── */}
-      {!drawMode && !viewing && (inLink || islamic || callout || inTable || inImage) && (
+      {/* Qur’an / ḥadīth / scholar blocks and shaded boxes have their options in a panel on the right (BlockPanel). */}
+      {!drawMode && !viewing && (inLink || inTable || inImage) && (
         <div className="toolbar secondary context">
           {inLink && (
             <>
@@ -1084,43 +1084,6 @@ export function Toolbar(props: ToolbarProps): ReactNode {
               <button className="icon-btn" onClick={() => chain().extendMarkRange('link').unsetLink().run()}>
                 <Unlink size={15} />
                 <span className="label">{tr('Remove')}</span>
-              </button>
-              <span className="tb-sep" />
-            </>
-          )}
-          {islamic && (
-            <>
-              <span className="tb-label">{islamic.node.attrs.kind === 'quran' ? tr('Qur’an') : islamic.node.attrs.kind === 'hadith' ? tr('Ḥadīth') : tr('Scholar')}</span>
-              <button className="icon-btn" onClick={editIslamic}>
-                <span className="label">{tr('Edit details…')}</span>
-              </button>
-              <Dropdown
-                trigger={({ onClick }) => (
-                  <button className="icon-btn" onClick={onClick}>
-                    <span className="label">{tr('Frame')}</span>
-                    <ChevronDown size={11} />
-                  </button>
-                )}
-              >
-                {(close) => <MenuList items={frameMenu} onDone={close} />}
-              </Dropdown>
-              <button className="icon-btn" title={tr('Style every block of this kind in the note')} onClick={actions.documentStyles}>
-                <span className="label">{tr('Style all…')}</span>
-              </button>
-              <button className="icon-btn" title={tr('Delete this block')} onClick={() => chain().deleteRange({ from: islamic.pos, to: islamic.pos + islamic.node.nodeSize }).run()}>
-                <Trash2 size={15} />
-              </button>
-              <span className="tb-sep" />
-            </>
-          )}
-          {callout && (
-            <>
-              <span className="tb-label">{tr('Box')}</span>
-              {CALLOUT_COLORS.map((color) => (
-                <button key={color} className={`color-swatch ${callout.node.attrs.color === color ? 'selected' : ''}`} style={{ background: color }} title={tr('Box colour')} onClick={() => chain().setCalloutColor(color).run()} />
-              ))}
-              <button className="icon-btn" onClick={() => chain().lift('callout').run()}>
-                <span className="label">{tr('Remove box')}</span>
               </button>
               <span className="tb-sep" />
             </>

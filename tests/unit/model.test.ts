@@ -57,9 +57,9 @@ describe('Islamic references', () => {
   it('formats ḥadīth and scholar references', () => {
     expect(hadithReference({ collection: 'Ṣaḥīḥ Muslim', number: '35' })).toBe('(Ṣaḥīḥ Muslim 35)')
     expect(hadithReference({ collection: 'Sunan Ibn Mājah', number: '1079', grade: 'Ṣaḥīḥ' })).toBe('(Sunan Ibn Mājah 1079; Ṣaḥīḥ)')
-    const reference = scholarReference({ scholar: 'Shaykh Ibn Bāz', honorific: 'رحمه الله', source: 'Majmūʿ al-Fatāwā 1/23' })
-    expect(reference.map((node) => node.text).join('')).toBe('— Shaykh Ibn Bāz رحمه الله, Majmūʿ al-Fatāwā 1/23')
-    expect(reference[2].marks).toEqual([{ type: 'honorific' }])
+    // The scholar's name is written in the quotation itself; the reference is only the source.
+    expect(scholarReference({ source: 'Majmūʿ al-Fatāwā 1/23' })).toEqual([{ type: 'text', text: '(Majmūʿ al-Fatāwā 1/23)' }])
+    expect(scholarReference({ source: '  ' })).toEqual([])
   })
 
   it('writes āyah numbers in Arabic-Indic digits', () => {

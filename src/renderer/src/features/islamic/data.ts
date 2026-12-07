@@ -75,18 +75,17 @@ export function hadithReference(meta: HadithMeta): string {
 }
 
 export interface ScholarMeta {
-  scholar: string
-  honorific?: string
   source?: string
+  /** Blocks made before 1.2 had the scholar's name and honorific as separate details; it is now written in the text. */
+  scholar?: string
+  honorific?: string
 }
 
-/** Attribution line for a scholar quotation, as ProseMirror inline JSON so the honorific keeps its mark. */
+/**
+ * Reference line for a scholar quotation: just the source, in brackets. The scholar's name is written in the
+ * quotation itself ("Shaykh Ibn ʿUthaymīn said: …" / «قال الشيخ ابن عثيمين: …»), as one would in running notes.
+ */
 export function scholarReference(meta: ScholarMeta): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [{ type: 'text', text: `— ${meta.scholar.trim()}` }]
-  if (meta.honorific) {
-    out.push({ type: 'text', text: ' ' })
-    out.push({ type: 'text', text: meta.honorific, marks: [{ type: 'honorific' }] })
-  }
-  if (meta.source?.trim()) out.push({ type: 'text', text: `, ${meta.source.trim()}` })
-  return out
+  const source = meta.source?.trim()
+  return source ? [{ type: 'text', text: `(${source})` }] : []
 }

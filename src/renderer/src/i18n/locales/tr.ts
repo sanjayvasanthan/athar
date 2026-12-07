@@ -727,7 +727,8 @@ const strings: string[] = [
   "Burada bir sorun oluştu.",
   "Tekrar dene",
   "Çalışmanız kaydedildi. Tekrar deneyin; yine olursa Athar’ı yeniden başlatın.",
-  "Bir çizginin üstünde kitap adı, hoca ve ders videoları ile PDF bağlantıları; numaralı sayfalarda."
+  "Bir çizginin üstünde kitap adı, hoca ve ders videoları ile PDF bağlantıları; numaralı sayfalarda.",
+  "ör. Şeyh İbn Useymin dedi ki: “…”"
 ]
 
 export default strings

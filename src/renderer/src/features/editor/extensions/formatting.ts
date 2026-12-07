@@ -1,6 +1,7 @@
 import { Extension, Mark, mergeAttributes } from '@tiptap/core'
 import type { Mark as PMMark } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
+import { TextStyle } from '@tiptap/extension-text-style'
 import { runFontStack } from '../../../fonts/fonts'
 
 export type TextDirection = 'ltr' | 'rtl' | null
@@ -299,5 +300,34 @@ export const Honorific = Mark.create({
   },
   renderHTML({ HTMLAttributes }) {
     return ['span', mergeAttributes(HTMLAttributes, { class: 'honorific', dir: 'rtl', lang: 'ar' }), 0]
+  }
+})
+
+/**
+ * Tiptap's text style, with a corrected "remove empty text style" step.
+ *
+ * The original checks every node in the selection, including the blocks around
+ * it, and treats a list, table, shaded box or Qur'an/ḥadīth block (none of which
+ * carry text styles themselves) as "empty", removing the text style from
+ * everything inside it. Changing the font or size of a few words in a list or a
+ * quotation then wiped out their colour, font and size. Only text is checked here.
+ */
+export const SafeTextStyle = TextStyle.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      removeEmptyTextStyle:
+        () =>
+        ({ tr }) => {
+          const { from, to } = tr.selection
+          tr.doc.nodesBetween(from, to, (node, pos) => {
+            if (!node.isInline) return true
+            const styled = node.marks.some((mark) => mark.type === this.type && Object.values(mark.attrs).some((value) => !!value))
+            if (!styled && node.marks.some((mark) => mark.type === this.type)) tr.removeMark(pos, pos + node.nodeSize, this.type)
+            return false
+          })
+          return true
+        }
+    }
   }
 })

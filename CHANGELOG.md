@@ -1,6 +1,34 @@
 # Changelog
 
-## 1.1.1 (not released yet)
+## Unreleased
+
+### Fixed
+- Changing the font or size of words in a Qur’an, ḥadīth or scholar quotation, a shaded box, a list or a table
+  removed their colour (a ḥadīth translation turned green again) and the new font did not apply.
+- After triple-clicking a line that was already selected, the next toolbar change (a font, for example) applied
+  to one word only.
+- A ḥadīth inserted with the ḥadīth button had much wider line spacing than the same text pasted into the note.
+  Quotations now use the note’s own line spacing; only fonts whose vowel marks would touch the next line get
+  more room (Amiri, Amiri Quran, Scheherazade New, Noto Kufi Arabic, Noto Naskh Arabic and Tahoma — Calibri,
+  Arial, Times New Roman, Segoe UI and Courier New fit in ordinary spacing).
+- Arabic copied from Google Docs lost the shadda and small alif over the name of Allah (الله): fonts there draw
+  them by themselves. Pasted text now has them written in, so they show in every font.
+
+### Improved
+- Qur’an, ḥadīth and scholar quotations are written in the font chosen in the toolbar, and the dialog shows the
+  Arabic in that font while you type or paste it. Qur’an quotations no longer default to Amiri Quran, and ḥadīth
+  translations are no longer green: blocks follow the note’s own fonts and colours.
+- The options for a quotation (Edit details, Frame, Style all, Delete) and for a shaded box are the same buttons as
+  before, in a strip down the right-hand side instead of a bar above the page.
+- Scholar quotations are just the Arabic and the translation, with an optional source: write the scholar's name in
+  the text itself (“Shaykh Ibn ʿUthaymīn said: …”). They no longer have a blue side line or italics.
+- A blank line separates the Arabic of a Qur’an, ḥadīth or scholar quotation from its translation.
+- Shaded boxes can be any colour, as well as the ready-made ones.
+- The left-to-right and right-to-left buttons are on the toolbar instead of the ⋮ menu.
+- Click the left or right half of a horizontal line to put the caret before or after it, as in Google Docs: type
+  or press Enter to add a line there, or Backspace after it to delete it. Double-click a line to select it.
+
+## 1.1.1
 
 ### Fixed
 - A horizontal line could hardly be clicked and was never shown as selected; it now highlights like Google Docs

@@ -227,7 +227,32 @@ textarea.ink-text-edit {
   border: 0;
   margin: calc(9pt - 6px) 0;
   background: linear-gradient(#8a8a8a, #8a8a8a) center / 100% 1px no-repeat;
-  cursor: default;
+  cursor: text;
+  position: relative;
+  overflow: visible;
+}
+/* The caret beside a line (click its left or right half), drawn by the editor: see extensions/lineCaret.ts. */
+.ProseMirror-focused hr.line-caret-before::before,
+.ProseMirror-focused hr.line-caret-after::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 1.5px;
+  height: calc(var(--doc-size, 11pt) * 1.25);
+  transform: translateY(-50%);
+  background: #000;
+  animation: athar-caret-blink 1.06s steps(1) infinite;
+}
+.ProseMirror-focused hr.line-caret-before::before {
+  inset-inline-start: -1px;
+}
+.ProseMirror-focused hr.line-caret-after::after {
+  inset-inline-end: -1px;
+}
+@keyframes athar-caret-blink {
+  50% {
+    opacity: 0;
+  }
 }
 /* Selected on its own (a click), or as part of a text selection: highlighted like selected text. */
 .note-content hr.ProseMirror-selectednode,
@@ -388,6 +413,7 @@ textarea.ink-text-edit {
 }
 .note-content .ib[data-islamic='quran'] {
   --c-ar-font: var(--q-ar-font);
+  --c-ar-lh: var(--q-ar-lh);
   --c-ar-size: var(--q-ar-size);
   --c-ar-color: var(--q-ar-color);
   --c-ar-align: var(--q-ar-align);
@@ -402,6 +428,7 @@ textarea.ink-text-edit {
 }
 .note-content .ib[data-islamic='hadith'] {
   --c-ar-font: var(--h-ar-font);
+  --c-ar-lh: var(--h-ar-lh);
   --c-ar-size: var(--h-ar-size);
   --c-ar-color: var(--h-ar-color);
   --c-ar-align: var(--h-ar-align);
@@ -416,6 +443,7 @@ textarea.ink-text-edit {
 }
 .note-content .ib[data-islamic='scholar'] {
   --c-ar-font: var(--s-ar-font);
+  --c-ar-lh: var(--s-ar-lh);
   --c-ar-size: var(--s-ar-size);
   --c-ar-color: var(--s-ar-color);
   --c-ar-align: var(--s-ar-align);
@@ -429,12 +457,13 @@ textarea.ink-text-edit {
   --c-space: var(--s-space);
 }
 .note-content .ib-arabic {
-  margin: 0 0 3pt;
+  /* One blank line of the note between the Arabic and the translation. */
+  margin: 0 0 calc(var(--doc-size) * var(--doc-lh));
   font-family: var(--c-ar-font);
   font-size: var(--c-ar-size);
   color: var(--c-ar-color);
   text-align: var(--c-ar-align);
-  line-height: 1.95;
+  line-height: var(--c-ar-lh, var(--doc-lh));
 }
 .note-content .ib-translation {
   display: var(--c-ref-display);

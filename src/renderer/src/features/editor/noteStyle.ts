@@ -1,7 +1,7 @@
 import { MM_TO_PX, pagePixels } from '@shared/defaults'
 import type { ComponentKind, NoteFormat, PageSetup } from '@shared/types'
 import type { CSSProperties } from 'react'
-import { ARABIC_SAFETY, arabicFamily, fontInfo, fontStack, latinFamily, runFontStack } from '../../fonts/fonts'
+import { ARABIC_SAFETY, arabicFamily, arabicLineHeightCss, fontInfo, fontStack, latinFamily, runFontStack } from '../../fonts/fonts'
 import type { PaginationConfig } from './extensions/pagination'
 
 export const PAGE_GAP = 22
@@ -95,6 +95,8 @@ export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): C
     // Component Arabic has an explicit point size, so its font alias is used unscaled.
     const arabic = `"${arabicFamily(style.arabicFont || typography.arFont, 1) ?? ARABIC_SAFETY()}"`
     vars[`${prefix}-ar-font`] = `${arabic}, ${docEnglish}, ${fallback}`
+    // The note's line spacing, as for Arabic pasted into an ordinary paragraph; more only for fonts whose marks need it.
+    vars[`${prefix}-ar-lh`] = arabicLineHeightCss(style.arabicFont || typography.arFont)
     vars[`${prefix}-ar-size`] = `${style.arabicSizePt}pt`
     vars[`${prefix}-ar-color`] = style.arabicColor
     vars[`${prefix}-ar-align`] = style.arabicAlign

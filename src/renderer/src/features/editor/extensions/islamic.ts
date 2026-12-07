@@ -49,14 +49,31 @@ export function calloutAround(state: EditorState): { pos: number; node: PMNode }
 
 const textContent = (value?: string): Record<string, unknown>[] | undefined => (value ? [{ type: 'text', text: value }] : undefined)
 
-function blockJson(kind: ComponentKind, content: IslamicBlockContent = {}): Record<string, unknown> {
+/** The font chosen in the toolbar at the cursor (a font mark on the text there, or one waiting to be typed). */
+export function cursorFontFamily(state: EditorState): string | null {
+  const marks = state.storedMarks ?? state.selection.$from.marks()
+  const style = marks.find((mark) => mark.type.name === 'textStyle' && mark.attrs.fontFamily)
+  return (style?.attrs.fontFamily as string | undefined) ?? null
+}
+
+/** Give text items a font mark, keeping any marks they already have (honorifics in a reference). */
+function withFont(items: Record<string, unknown>[] | undefined, font: string | null): Record<string, unknown>[] | undefined {
+  if (!items || !font) return items
+  return items.map((item) => {
+    if (item.type !== 'text') return item
+    const marks = ((item.marks as Record<string, unknown>[] | undefined) ?? []).filter((mark) => mark.type !== 'textStyle')
+    return { ...item, marks: [...marks, { type: 'textStyle', attrs: { fontFamily: font } }] }
+  })
+}
+
+function blockJson(kind: ComponentKind, content: IslamicBlockContent = {}, font: string | null = null): Record<string, unknown> {
   return {
     type: 'islamicBlock',
     attrs: { kind, frame: content.frame ?? null, meta: content.meta ?? {} },
     content: [
-      { type: 'ibArabic', content: textContent(content.arabic) },
-      { type: 'ibTranslation', content: textContent(content.translation) },
-      { type: 'ibRef', content: content.reference?.length ? content.reference : undefined }
+      { type: 'ibArabic', content: withFont(textContent(content.arabic), font) },
+      { type: 'ibTranslation', content: withFont(textContent(content.translation), font) },
+      { type: 'ibRef', content: content.reference?.length ? withFont(content.reference, font) : undefined }
     ]
   }
 }
@@ -129,9 +146,11 @@ export const IslamicBlock = Node.create({
           const emptyParagraph = $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0 && $from.depth === 1
           const at = emptyParagraph ? { from: $from.before(), to: $from.after() } : state.selection.to
           const focusPart = content?.arabic ? (content.translation ? 2 : 1) : 0
+          // The block is written in the font chosen in the toolbar, like any other text typed there.
+          const font = cursorFontFamily(state)
           return chain()
             .focus()
-            .insertContentAt(at, blockJson(kind, content))
+            .insertContentAt(at, blockJson(kind, content, font))
             .command(({ tr, dispatch }) => {
               // Put the cursor in the first part that still needs typing.
               let found: { pos: number; node: PMNode } | null = null
@@ -144,6 +163,11 @@ export const IslamicBlock = Node.create({
                 const start = partStart(target.node, target.pos, focusPart)
                 tr.setSelection(TextSelection.create(tr.doc, start + target.node.child(focusPart).content.size))
               }
+              return true
+            })
+            .command(({ tr }) => {
+              // Keep typing in that font in an empty part too.
+              if (font) tr.setStoredMarks([state.schema.marks.textStyle.create({ fontFamily: font })])
               return true
             })
             .scrollIntoView()
@@ -159,9 +183,14 @@ export const IslamicBlock = Node.create({
             const schema = state.schema
             const fill = (type: string, json?: Record<string, unknown>[]): PMNode => schema.nodes[type].create(null, json?.length ? json.map((item) => schema.nodeFromJSON(item)) : undefined)
             const { node, pos } = around
+            // Rewritten text keeps the font, size and colour the part had.
+            const restyle = (part: PMNode, text?: string): Record<string, unknown>[] | undefined => {
+              const style = part.firstChild?.marks.find((mark) => mark.type.name === 'textStyle')
+              return text ? [{ type: 'text', text, ...(style ? { marks: [style.toJSON()] } : {}) }] : undefined
+            }
             const next = node.type.create({ ...node.attrs, meta: content.meta ?? node.attrs.meta, frame: content.frame === undefined ? node.attrs.frame : content.frame }, [
-              content.arabic === undefined ? node.child(0) : fill('ibArabic', textContent(content.arabic)),
-              content.translation === undefined ? node.child(1) : fill('ibTranslation', textContent(content.translation)),
+              content.arabic === undefined ? node.child(0) : fill('ibArabic', restyle(node.child(0), content.arabic)),
+              content.translation === undefined ? node.child(1) : fill('ibTranslation', restyle(node.child(1), content.translation)),
               content.reference === undefined ? node.child(2) : fill('ibRef', content.reference)
             ])
             tr.replaceWith(pos, pos + node.nodeSize, next)

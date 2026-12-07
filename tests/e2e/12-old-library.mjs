@@ -103,7 +103,7 @@ for (let run = 0; run < 4; run++) {
     check('typing after leaving a footnote goes into the main text', paragraph.footnote === 'The footnote' && paragraph.text.endsWith('and after it'), JSON.stringify(paragraph))
     check('…and keeps the chosen font', (await page.locator('.note-pane:visible .tb-font').textContent()).includes('Calibri'))
 
-    // ── A horizontal line can be clicked, is highlighted, and can be deleted (as in Google Docs) ──
+    // ── A horizontal line can be selected (double-click), is highlighted, and can be deleted (as in Google Docs) ──
     await page.keyboard.press('Enter')
     await insertMenu(page, 'Horizontal line')
     const line = page.locator('.note-pane:visible .note-content hr').first()
@@ -111,9 +111,9 @@ for (let run = 0; run < 4; run++) {
     const before = await lines()
     // (Edits less than 0.6 s apart are undone together, so leave a moment between inserting and deleting.)
     await page.waitForTimeout(800)
-    await line.click()
+    await line.dblclick()
     const highlighted = await line.evaluate((element) => element.classList.contains('ProseMirror-selectednode') && getComputedStyle(element).backgroundColor !== 'rgba(0, 0, 0, 0)')
-    check('clicking a line selects and highlights it', highlighted)
+    check('double-clicking a line selects and highlights it', highlighted)
     await page.keyboard.press('Backspace')
     check('Backspace deletes the selected line', (await lines()) === before - 1)
     await page.keyboard.press('Control+z')

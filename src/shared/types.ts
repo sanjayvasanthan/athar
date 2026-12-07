@@ -264,6 +264,8 @@ export interface Settings {
   honorifics: Honorific[]
   /** Which built-in honorific arrangement the list was last brought up to date with (see upgradeHonorificDefaults). */
   honorificDefaults: number
+  /** Version of the built-in block styles the saved defaults were upgraded to (see upgradeComponentDefaults). */
+  componentDefaults: number
   /** Command id → chord; overrides the built-in defaults. */
   shortcuts: Record<string, string>
   sort: SortOrder

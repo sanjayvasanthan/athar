@@ -11,17 +11,18 @@ import { TableRow } from '@tiptap/extension-table-row'
 import { TaskItem } from '@tiptap/extension-task-item'
 import { TaskList } from '@tiptap/extension-task-list'
 import { TextAlign } from '@tiptap/extension-text-align'
-import { TextStyle } from '@tiptap/extension-text-style'
 import { Underline } from '@tiptap/extension-underline'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { StarterKit } from '@tiptap/starter-kit'
+import { pasteWithAllahMarks } from '../../islamic/arabic'
 import { followLink } from '../../links/links'
 import { Find } from './find'
 import { Footnote } from './footnote'
-import { Formatting, Honorific } from './formatting'
+import { Formatting, Honorific, SafeTextStyle } from './formatting'
 import { CommentMark, PageNumber, TableOfContents } from './docs'
 import { Callout, IbArabic, IbRef, IbTranslation, IslamicBlock, PageBreak } from './islamic'
+import { LineCaretExtension } from './lineCaret'
 import { Pagination } from './pagination'
 import { AtharTable, TableCell, TableCommands, TableHeader } from './tables'
 
@@ -101,10 +102,23 @@ const EditorBehaviour = Extension.create({
             },
             // Find can move the selection while its box has focus. Forget where the caret was last seen, so that
             // clicking back in exactly that place counts as a change instead of leaving the match selected.
+            // Only when the focus comes from a click in the text: focus coming back from a toolbar menu must keep
+            // the selection as it is (after a triple-click the browser's own selection can still be a single word).
             focus: (view) => {
-              if (!view.composing && view.state.selection instanceof TextSelection) (view as unknown as { domObserver: { currentSelection: { clear(): void } } }).domObserver.currentSelection.clear()
+              const internals = view as unknown as { input: { mouseDown: unknown }; domObserver: { currentSelection: { clear(): void } } }
+              if (!view.composing && internals.input.mouseDown && view.state.selection instanceof TextSelection) internals.domObserver.currentSelection.clear()
               return false
             }
+          },
+          // A triple-click on a paragraph that is already selected would leave the editor's selection as it is
+          // while the browser's own selection shrinks to the word clicked (from the double-click before it); the
+          // next toolbar action then applied to that word only. Collapsing first makes the selection be set again.
+          handleTripleClick: (view, pos) => {
+            const $pos = view.state.doc.resolve(pos)
+            if (!$pos.parent.inlineContent) return false
+            const { from, to } = view.state.selection
+            if (from === $pos.start() && to === $pos.end()) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, $pos.start())))
+            return false
           },
           // Ctrl+click (or a plain click in read-only views) follows links.
           handleClick: (view, _pos, event) => {
@@ -115,7 +129,9 @@ const EditorBehaviour = Extension.create({
             return true
           },
           // Images that point at the web are dropped on paste: Athar works offline and never fetches remote content.
-          transformPastedHTML: (html) => html.replace(/<img\b[^>]*\bsrc=["']?(?!data:)[^>]*>/gi, '')
+          transformPastedHTML: (html) => html.replace(/<img\b[^>]*\bsrc=["']?(?!data:)[^>]*>/gi, ''),
+          // Text copied from Google Docs often has the name of Allah without its marks, which the font there drew by itself.
+          transformPasted: (slice) => pasteWithAllahMarks(slice)
         },
         // Always keep an empty paragraph at the end so there is somewhere to click after a block or page break.
         appendTransaction: (_transactions, _old, state) => {
@@ -143,7 +159,7 @@ export function buildHeaderExtensions(): Extensions {
       history: { depth: 100 }
     }),
     Underline,
-    TextStyle,
+    SafeTextStyle,
     Color,
     Highlight.configure({ multicolor: true }),
     Subscript,
@@ -153,7 +169,8 @@ export function buildHeaderExtensions(): Extensions {
     Formatting,
     Honorific,
     PageNumber,
-    LineSelection
+    LineSelection,
+    LineCaretExtension
   ]
 }
 
@@ -170,7 +187,7 @@ export function buildExtensions(): Extensions {
       history: { depth: 300, newGroupDelay: 600 }
     }),
     Underline,
-    TextStyle,
+    SafeTextStyle,
     Color,
     Highlight.configure({ multicolor: true }),
     Subscript,
@@ -212,6 +229,7 @@ export function buildExtensions(): Extensions {
     Pagination.configure(),
     Find,
     LineSelection,
+    LineCaretExtension,
     EditorBehaviour
   ]
 }

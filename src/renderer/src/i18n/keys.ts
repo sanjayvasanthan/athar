@@ -727,5 +727,6 @@ export const KEYS: string[] = [
   "Something went wrong here.",
   "Try again",
   "Your work is saved. Try again, and if it keeps happening, restart Athar.",
-  "Book title, teacher, and links to the lecture videos and PDF above a line, on numbered pages."
+  "Book title, teacher, and links to the lecture videos and PDF above a line, on numbered pages.",
+  "e.g. Shaykh Ibn ʿUthaymīn said: “…”"
 ]

@@ -264,8 +264,69 @@ export function fontStack(enFont: string, arFont: string, arScale = 1): string {
  * draws whatever it can (Arabic and Latin), and the note's own fonts fill in the rest.
  */
 export function runFontStack(name: string): string {
+  registerRunLineHeight(name)
   const arabic = arabicFamily(name, 1)
   return [arabic && `"${arabic}"`, `"${latinFamily(name)}"`, 'var(--doc-ar)', 'var(--doc-en)', 'var(--doc-fallback)'].filter(Boolean).join(', ')
+}
+
+// ───────────────────────── Room for the ḥarakāt ─────────────────────────
+
+/**
+ * Height of fully vowelled Arabic in each bundled font, from the top of the highest mark to the bottom
+ * of the lowest, in ems (measured with a sample full of shaddas, small alifs and kasras).
+ * Installed fonts are measured on this computer instead; for reference, Calibri is 1.31, Segoe UI 1.38,
+ * Courier New 1.27, Arial and Times New Roman 1.18, and Tahoma 1.53.
+ */
+const BUNDLED_INK: Record<string, number> = { Amiri: 2.04, 'Amiri Quran': 2.01, 'Scheherazade New': 1.96, 'Noto Kufi Arabic': 1.68, 'Noto Naskh Arabic': 1.52 }
+const VOWELLED = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ فَسَيَكْفِيكَهُمُ إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ لِيُؤْتِيَ'
+/** Fonts taller than this need more than ordinary line spacing, or the marks of one line touch the next. */
+const TALL_INK = 1.45
+const inkCache = new Map<string, number>()
+
+function arabicInk(name: string): number {
+  const known = BUNDLED_INK[name] ?? inkCache.get(name)
+  if (known !== undefined) return known
+  let ink = 0
+  try {
+    const context = document.createElement('canvas').getContext('2d')
+    if (context) {
+      context.font = `100px "${name}", monospace`
+      const metrics = context.measureText(VOWELLED)
+      ink = (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent) / 100
+    }
+  } catch {
+    // Measuring is only a refinement: without it the note's own spacing is used.
+  }
+  inkCache.set(name, ink)
+  return ink
+}
+
+/**
+ * Line height that keeps the ḥarakāt of one line of this font clear of the next, or null when the
+ * note's ordinary spacing is already enough (Calibri, Arial, Times New Roman, Segoe UI, Courier New).
+ * Fonts with tall marks (Amiri, Amiri Quran, Scheherazade New, Noto Kufi, Noto Naskh, Tahoma) need more.
+ */
+export function arabicLineHeight(name: string): number | null {
+  if (!fontInfo(name).arabic) return null
+  const ink = arabicInk(name)
+  return ink > TALL_INK ? Math.round(ink * 0.9 * 20) / 20 : null
+}
+
+/** CSS line-height for Arabic in a font: the note's spacing, raised only as far as the font needs. */
+export function arabicLineHeightCss(name: string): string {
+  const needed = arabicLineHeight(name)
+  return needed ? `max(var(--doc-lh), ${needed})` : 'var(--doc-lh)'
+}
+
+/** Words given a tall font from the toolbar inside a quotation's Arabic get the room they need too. */
+function registerRunLineHeight(name: string): void {
+  if (typeof document === 'undefined' || registered.has(`lh:${name}`)) return
+  const needed = arabicLineHeight(name)
+  if (!needed) {
+    registered.add(`lh:${name}`)
+    return
+  }
+  addCss(`lh:${name}`, `.note-content .ib-arabic [data-font="${CSS.escape(name)}"]{line-height:max(var(--doc-lh), ${needed});}`)
 }
 
 // ───────────────────────── Availability ─────────────────────────

@@ -727,7 +727,8 @@ const strings: string[] = [
   "Hier ist etwas schiefgelaufen.",
   "Erneut versuchen",
   "Ihre Arbeit ist gespeichert. Versuchen Sie es erneut und starten Sie Athar neu, falls es wieder passiert.",
-  "Buchtitel, Lehrer und Links zu den Vortragsvideos und zum PDF über einer Linie, auf nummerierten Seiten."
+  "Buchtitel, Lehrer und Links zu den Vortragsvideos und zum PDF über einer Linie, auf nummerierten Seiten.",
+  "z. B. Shaykh Ibn ʿUthaymīn sagte: „…“"
 ]
 
 export default strings

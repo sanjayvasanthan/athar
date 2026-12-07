@@ -263,7 +263,7 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
               ...framing,
               bidirectional: true,
               alignment: style.arabicAlign === 'center' ? AlignmentType.CENTER : style.arabicAlign === 'justify' ? AlignmentType.BOTH : AlignmentType.START,
-              spacing: { before: style.spacingPt * 20, after: 60, line: 440 },
+              spacing: { before: style.spacingPt * 20, after: Math.round(context.format.typography.fontSizePt * context.format.typography.lineHeight * 20), line: Math.round(context.format.typography.lineHeight * 240) },
               children: runs(arabic.content, context, { sizePt: style.arabicSizePt, arabicSizePt: style.arabicSizePt, arabicFont: style.arabicFont || context.format.typography.arFont, color: hex(style.arabicColor) })
             })
           )

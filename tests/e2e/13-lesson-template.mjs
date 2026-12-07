@@ -56,12 +56,15 @@ check('page 2 starts at the normal one-inch margin', layout.page2Top !== null &&
 check('every page is numbered at the bottom right', JSON.stringify(layout.footers) === JSON.stringify(Array.from({ length: layout.pages }, (_, index) => String(index + 1))), JSON.stringify(layout.footers))
 check('no text outside the pages', (await textOutsidePages(page)).outside === 0)
 
-// The header line can be selected and deleted like any other line.
+// The header line can be selected and deleted like any other line, and the caret can be put beside it.
 await page.locator('.note-pane:visible .hf-zone.header').first().dblclick()
 await page.waitForSelector('.hf-editor')
 await page.waitForTimeout(800)
 const line = page.locator('.hf-editor hr')
-await line.click()
+const lineBox = await line.boundingBox()
+await page.mouse.click(lineBox.x + lineBox.width - 20, lineBox.y + lineBox.height / 2)
+check('the caret can be put after the header line', await line.evaluate((element) => element.classList.contains('line-caret-after')))
+await line.dblclick()
 check('the header line can be selected', await line.evaluate((element) => element.classList.contains('ProseMirror-selectednode')))
 await page.keyboard.press('Backspace')
 check('…and deleted', (await page.locator('.hf-editor hr').count()) === 0)

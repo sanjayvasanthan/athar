@@ -20,6 +20,7 @@ import {
   type QuranRefStyle,
   type ScholarMeta
 } from '../islamic/data'
+import { withAllahMarks } from '../islamic/arabic'
 import { buildLink, parseLink, pendingLink } from '../links/links'
 import type { IslamicBlockContent } from './extensions/islamic'
 import { ComponentFields, FootnoteFields, HeadingFields, TypographyFields } from './FormatFields'
@@ -49,10 +50,11 @@ interface IslamicDialogProps {
   existing?: { arabic: string; translation: string; meta: Record<string, unknown> }
   onSubmit: (content: IslamicBlockContent) => void
   onClose: () => void
+  /** CSS font-family the Arabic will appear in, so it can be checked while it is typed or pasted. */
+  arabicFont?: string
 }
 
-export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: IslamicDialogProps): ReactNode {
-  const honorifics = useSettings((state) => state.settings.honorifics)
+export function IslamicBlockDialog({ kind, existing, onSubmit, onClose, arabicFont }: IslamicDialogProps): ReactNode {
   const meta = existing?.meta ?? {}
   const [arabic, setArabic] = useState(existing?.arabic ?? '')
   const [translation, setTranslation] = useState(existing?.translation ?? '')
@@ -69,13 +71,11 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
   const [number, setNumber] = useState(String(meta.number ?? ''))
   const [grade, setGrade] = useState(String(meta.grade ?? ''))
   // Scholar
-  const [scholar, setScholar] = useState(String(meta.scholar ?? ''))
-  const [honorific, setHonorific] = useState(String(meta.honorific ?? ''))
   const [source, setSource] = useState(String(meta.source ?? ''))
 
   const submit = (): void => {
     const content: IslamicBlockContent = {}
-    let arabicText = arabic.trim()
+    let arabicText = withAllahMarks(arabic.trim())
     if (kind === 'quran') {
       const from = Number(ayahFrom)
       const quranMeta: QuranMeta = { surah, ayahFrom: from, ayahTo: Number(ayahTo) || undefined, translator: translator.trim(), refStyle }
@@ -90,9 +90,11 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       content.meta = { ...hadithMeta }
       if (hadithMeta.collection) content.reference = [{ type: 'text', text: hadithReference(hadithMeta) }]
     } else {
-      const scholarMeta: ScholarMeta = { scholar: scholar.trim(), honorific, source: source.trim() }
+      const scholarMeta: ScholarMeta = { ...(meta as ScholarMeta), source: source.trim() }
       content.meta = { ...scholarMeta }
-      if (scholarMeta.scholar) content.reference = scholarReference(scholarMeta)
+      // The name is part of the quotation's own text; the reference line is only the source. When editing, a
+      // reference is rewritten only if the source was changed, so older blocks keep their attribution line.
+      if (!existing || scholarMeta.source !== String(meta.source ?? '').trim()) content.reference = scholarReference(scholarMeta)
     }
     // When editing, leave parts whose text was not changed untouched so their formatting survives.
     if (!existing || arabicText !== existing.arabic) content.arabic = arabicText
@@ -151,28 +153,8 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
           </div>
         </div>
       )}
-      {kind === 'scholar' && (
-        <div className="field-row">
-          <div className="grow">
-            <label className="form-label">{t('Scholar')}</label>
-            <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('e.g. Shaykh Ibn Bāz')} value={scholar} onChange={(event) => setScholar(event.target.value)} />
-          </div>
-          <div>
-            <label className="form-label">{t('Honorific')}</label>
-            <select className="field arabic" style={{ width: 190 }} value={honorific} onChange={(event) => setHonorific(event.target.value)}>
-              <option value="">{t('None')}</option>
-              {honorifics.map((entry) => (
-                <option key={entry.id} value={entry.arabic}>
-                  {entry.arabic}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-
       <label className="form-label">{t('Arabic text')}</label>
-      <textarea className="field arabic" dir="rtl" lang="ar" rows={3} style={{ width: '100%', fontSize: 19, lineHeight: 1.9 }} value={arabic} onChange={(event) => setArabic(event.target.value)} />
+      <textarea className="field arabic" dir="rtl" lang="ar" rows={3} style={{ width: '100%', fontSize: 19, lineHeight: 1.9, ...(arabicFont ? { fontFamily: arabicFont } : {}) }} placeholder={kind === 'scholar' ? 'قال الشيخ ابن عثيمين رحمه اللّٰه: «…»' : undefined} value={arabic} onChange={(event) => setArabic(event.target.value)} />
       {kind === 'quran' && !existing && (
         <label className="row hint" style={{ margin: '4px 0 0' }}>
           <input type="checkbox" checked={appendNumber} onChange={(event) => setAppendNumber(event.target.checked)} /> {t('Add the āyah number after the verse (')}{toArabicDigits(Number(ayahFrom) || 30)})
@@ -182,7 +164,7 @@ export function IslamicBlockDialog({ kind, existing, onSubmit, onClose }: Islami
       <label className="form-label" style={{ marginTop: 12 }}>
         {t('Translation')}
       </label>
-      <textarea className="field" dir="auto" rows={3} style={{ width: '100%' }} value={translation} onChange={(event) => setTranslation(event.target.value)} />
+      <textarea className="field" dir="auto" rows={3} style={{ width: '100%' }} placeholder={kind === 'scholar' ? t('e.g. Shaykh Ibn ʿUthaymīn said: “…”') : undefined} value={translation} onChange={(event) => setTranslation(event.target.value)} />
 
       {kind === 'quran' && (
         <div className="field-row" style={{ marginTop: 12 }}>

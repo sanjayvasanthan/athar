@@ -29,6 +29,7 @@ import { HEADER_OFFSET, HeaderFooterLayer, pageNumberContent, type HFEditing } f
 import { PAGE_GAP, noteCssVars, noteDataAttrs, pageMetrics, paginationConfig } from './noteStyle'
 import { addPageAfter, deletePage, movePage } from './pageOps'
 import { Ruler } from './Ruler'
+import { BlockPanel } from './BlockPanel'
 import { CommentsPanel, OutlinePanel } from './SidePanels'
 import { Toolbar, openLinkDialog, useEditorTick, type DocActions, type ExportKind, type SaveState } from './Toolbar'
 
@@ -815,8 +816,11 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
       )}
       <div className="note-body">
         {outlineOpen && editor && <OutlinePanel editor={editor} onClose={() => setOutlineOpen(false)} />}
-        <div className="note-scroll" ref={scrollRef} onScroll={onScroll}>
-          {stack}
+        <div className="note-main">
+          <div className="note-scroll" ref={scrollRef} onScroll={onScroll}>
+            {stack}
+          </div>
+          {editor && !drawMode && !viewing && !hfEditor && <BlockPanel editor={editor} onDocumentStyles={actions.documentStyles} />}
         </div>
         {commentsOpen && editor && (
           <CommentsPanel
