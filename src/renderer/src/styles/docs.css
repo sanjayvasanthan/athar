@@ -717,6 +717,10 @@ html.print-mode .hf-options {
 .athar-dock .dv-drop-target-selection.dv-drop-target-bottom::after {
   content: var(--athar-drop-bottom);
 }
+/* In the tab bar a tab only reorders: the other tabs slide apart to show where it lands, so no box or label. */
+.athar-dock .dv-tabs-and-actions-container .dv-drop-target-selection {
+  display: none !important;
+}
 
 .dialog-section {
   margin: 14px 0 8px;

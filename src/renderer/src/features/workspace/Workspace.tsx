@@ -118,6 +118,9 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
 
 const components = { note: NotePanel, pdf: PdfPanel, template: TemplatePanel }
 
+/** Dragging a tab along the top bar slides the other tabs apart to show where it will land. */
+const dockTheme = { ...themeLight, tabAnimation: 'smooth' as const }
+
 // ───────────────────────── Tabs ─────────────────────────
 
 function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemId?: string; templateId?: string }>): ReactNode {
@@ -258,6 +261,12 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
         api.clear()
       }
     }
+    // Split previews appear only over a document, and never over the pane a lone tab is being
+    // dragged out of (there is nothing to split it from).
+    api.onWillShowOverlay((overlay) => {
+      const data = overlay.getData()
+      if (overlay.kind === 'content' && data && data.groupId === overlay.group?.id && overlay.group.panels.length <= 1) overlay.preventDefault()
+    })
     api.onDidLayoutChange(persist)
     api.onDidActivePanelChange(({ panel }) => {
       if (panel?.id.startsWith(PANEL_PREFIX)) useLibrary.setState({ selectedId: panel.id.slice(PANEL_PREFIX.length) })
@@ -295,7 +304,7 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
     <div className="workspace athar-dock">
       <style>{dropLabels}</style>
       <DockviewReact
-        theme={themeLight}
+        theme={dockTheme}
         components={components}
         defaultTabComponent={DocTab}
         rightHeaderActionsComponent={GroupActions}
