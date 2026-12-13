@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.3.0
+
+### New
+- Choose the interface colour: blue, as before, or pink. Pink recolours the whole interface, the logo included.
+  The introduction now asks for a light or dark interface, then for the colour; both can be changed any time in
+  Settings ▸ Appearance. The colours inside your notes never change with it.
+
+### Improved
+- A bluer, livelier interface: tinted panels, a light that runs round the box you are typing in, primary buttons
+  with moving blue, and buttons that turn blue and lift when you point at them.
+- A flush window: the title bar, the library and the tab bar are one colour, with no dividing lines. In the dark
+  theme the ruler blends in instead of being a white strip.
+- The chosen file, the chosen settings and the dialogs carry a soft L-shaped shadow at the bottom-left instead of
+  a bar or a line. Dragging onto the library no longer lights up the whole panel.
+- Smooth motion throughout: the library slides open and closed, the Qur’an and ḥadīth tools and the ruler slide
+  away (also while you edit a page’s header or footer), menus and dialogs ease in, switching tabs crossfades, a
+  document moved to a new pane fades in, and the introduction slides between its steps.
+- Dragging a tab along the tab bar slides the other tabs aside, as in VS Code; split previews only appear over a
+  document, never over the tab bar or the pane a lone tab comes from.
+- Motion stops when Windows or macOS is set to reduce animations.
+
 ## 1.2.0
 
 ### Fixed
