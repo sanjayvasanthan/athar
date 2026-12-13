@@ -9,6 +9,7 @@ import type {
   Settings,
   Template,
   ThemeName,
+  AccentName,
   VersionInfo,
   WorkspaceState
 } from './types'
@@ -41,7 +42,7 @@ export interface FileFilter {
 export interface AtharApi {
   // App
   getAppInfo(): Promise<AppInfo>
-  setTheme(theme: ThemeName): Promise<void>
+  setTheme(theme: ThemeName, accent: AccentName): Promise<void>
   openExternal(url: string): Promise<void>
   openDataFolder(): Promise<void>
   showItemInFolder(path: string): Promise<void>

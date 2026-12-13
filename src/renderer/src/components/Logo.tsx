@@ -21,8 +21,8 @@ export function Logo({ size = 28, variant = 'tile', className }: LogoProps): Rea
         <>
           <defs>
             <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#8ed4ff" />
-              <stop offset="1" stopColor="#48a8f0" />
+              <stop offset="0" style={{ stopColor: 'var(--logo-top, #8ed4ff)' }} />
+              <stop offset="1" style={{ stopColor: 'var(--logo-bottom, #48a8f0)' }} />
             </linearGradient>
           </defs>
           <rect width="512" height="512" rx="116" fill={`url(#${gradient})`} />

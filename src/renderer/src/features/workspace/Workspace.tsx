@@ -35,8 +35,24 @@ function useFocusWhenActive(api: IDockviewPanelProps['api']): React.RefObject<HT
     }
     focusPanel.set(api.id, focus)
     const disposable = api.onDidActiveChange(({ isActive }) => isActive && focus())
+    // A document that comes into view (its tab chosen, or moved into another pane) fades in over the one it
+    // replaces, which stays a moment underneath (see .dv-render-overlay in motion.css), so the switch never
+    // flashes the empty background. Only opacity animates: panes never animate their size or scale, because
+    // each document is placed over its pane by measuring the pane, and a pane caught mid-animation would be
+    // measured wrong.
+    const fadeIn = (): void => {
+      const element = ref.current
+      if (!element) return
+      element.classList.remove('pane-arrive')
+      void element.offsetWidth
+      element.classList.add('pane-arrive')
+    }
+    const moved = api.onDidGroupChange(fadeIn)
+    const shown = api.onDidVisibilityChange(({ isVisible }) => isVisible && fadeIn())
     return () => {
       disposable.dispose()
+      moved.dispose()
+      shown.dispose()
       if (focusPanel.get(api.id) === focus) focusPanel.delete(api.id)
     }
   }, [api])
@@ -130,7 +146,9 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
     return () => subscription.dispose()
   }, [api])
   const kind = api.component === 'pdf' ? 'pdf' : 'note'
-  const close = (): void => api.close()
+  const close = (): void => {
+    api.close()
+  }
   return (
     <div
       className="doc-tab"
@@ -149,8 +167,22 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
           },
           { label: t('Close all tabs'), onSelect: () => [...containerApi.panels].forEach((panel) => panel.api.close()) },
           { separator: true },
-          { label: t('Split right'), icon: <SquareSplitHorizontal size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'right' }) },
-          { label: t('Split down'), icon: <SquareSplitVertical size={15} />, disabled: api.group.panels.length < 2, onSelect: () => api.moveTo({ group: api.group, position: 'bottom' }) },
+          {
+            label: t('Split right'),
+            icon: <SquareSplitHorizontal size={15} />,
+            disabled: api.group.panels.length < 2,
+            onSelect: () => {
+              api.moveTo({ group: api.group, position: 'right' })
+            }
+          },
+          {
+            label: t('Split down'),
+            icon: <SquareSplitVertical size={15} />,
+            disabled: api.group.panels.length < 2,
+            onSelect: () => {
+              api.moveTo({ group: api.group, position: 'bottom' })
+            }
+          },
           ...(params.itemId ? [{ separator: true } as const, { label: t('Show in library'), onSelect: () => revealItem(params.itemId!) }] : [])
         ])
       }

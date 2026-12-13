@@ -183,7 +183,7 @@ export function buildExtensions(): Extensions {
       heading: { levels: [1, 2, 3, 4] },
       codeBlock: false,
       code: false,
-      dropcursor: { color: '#5bb8f5', width: 2 },
+      dropcursor: { color: 'var(--accent)', width: 2 },
       history: { depth: 300, newGroupDelay: 600 }
     }),
     Underline,

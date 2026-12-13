@@ -1,7 +1,7 @@
 // Athar 1.1: the Google Docs–style editing features and the 1.1 bug fixes.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { check, failureCount, fileMenu, insertMenu, launch, outDir, passWelcome, setStyle, shot, stubSaveDialog } from './harness.mjs'
+import { check, failureCount, fileMenu, insertMenu, launch, outDir, passWelcome, setStyle, shot, stubSaveDialog, tabsSettled } from './harness.mjs'
 
 let { app, page, dataDir } = await launch({ dataDir: join(outDir, 'docs-data') })
 await passWelcome(page)
@@ -184,6 +184,7 @@ await page.waitForFunction(() => document.querySelector('.save-state')?.textCont
 await fileMenu(page, 'Make a copy')
 await page.click('.dialog .dialog-foot .btn.primary')
 await page.waitForSelector('.doc-tab:has-text("Copy of")')
+await tabsSettled(page)
 check('Make a copy opens a copy of the note', (await page.locator('.sidebar .tree-row', { hasText: 'Copy of Untitled note' }).count()) === 1)
 check('the copy keeps its header and comments', ((await page.locator('.note-pane:visible .hf-zone.header .hf-text').first().innerText()) ?? '').includes('Kitāb'))
 

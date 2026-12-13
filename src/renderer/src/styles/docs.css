@@ -217,7 +217,7 @@
   margin-left: -2px;
 }
 .ruler-handle.margin:hover {
-  background: rgba(58, 159, 230, 0.35);
+  background: rgba(var(--accent-strong-rgb), 0.35);
 }
 .ruler-marker {
   position: absolute;
@@ -689,7 +689,7 @@ html.print-mode .hf-options {
 .athar-dock .dv-drop-target-selection {
   border: 2px solid var(--accent) !important;
   border-radius: 8px;
-  background: rgba(91, 184, 245, 0.16) !important;
+  background: rgba(var(--accent-rgb), 0.16) !important;
   transition: all 0.14s ease-out !important;
 }
 .athar-dock .dv-drop-target-selection::after {

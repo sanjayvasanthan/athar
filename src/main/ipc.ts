@@ -26,8 +26,8 @@ const handlers: Handlers = {
   async getAppInfo() {
     return { version: app.getVersion(), dataDir: paths.root(), backupDir: backupFolder(await getSettings()), platform: process.platform, locale: app.getLocale() }
   },
-  async setTheme(_event, theme) {
-    applyTheme(theme)
+  async setTheme(_event, theme, accent) {
+    applyTheme(theme, accent)
   },
   async openExternal(_event, url) {
     if (/^(https?|mailto):/i.test(url)) await shell.openExternal(url)
@@ -177,7 +177,8 @@ const handlers: Handlers = {
         source = result.filePaths[0]
       }
       await restoreBackupFrom(source)
-      applyTheme((await getSettings()).theme)
+      const restored = await getSettings()
+      applyTheme(restored.theme, restored.accent)
       sendEvent({ type: 'restored' })
       return { ok: true, path: source }
     } catch (error) {

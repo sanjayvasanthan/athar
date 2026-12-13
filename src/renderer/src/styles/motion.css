@@ -1,0 +1,721 @@
+/*
+ * Athar's blue: gradients, moving light and smooth transitions on the interface.
+ * Loaded last, so it only layers on top of the other stylesheets. The document
+ * pages themselves stay calm and white. Motion stops when Windows/macOS ask for
+ * reduced motion.
+ *
+ * The look is flush: no dividing lines between the parts of the window (colour
+ * alone separates them), and anything chosen or raised carries a soft blue
+ * L-shaped shadow at its bottom-left corner instead of a line.
+ */
+
+/* An angle that can be animated, so a light can run round a border. */
+@property --beam {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Moving blue is a strip twice as wide as its box, holding the gradient twice, sliding left by half: only a
+   transform changes, so the graphics card moves it without repainting anything. */
+@keyframes athar-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes athar-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+@keyframes athar-beam {
+  to {
+    --beam: 360deg;
+  }
+}
+@keyframes athar-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes athar-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes athar-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+}
+@keyframes athar-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes athar-drift-a {
+  0% {
+    transform: translate(-10%, -8%) scale(1);
+  }
+  50% {
+    transform: translate(12%, 6%) scale(1.15);
+  }
+  100% {
+    transform: translate(-4%, 12%) scale(0.95);
+  }
+}
+@keyframes athar-drift-b {
+  0% {
+    transform: translate(10%, 10%) scale(1.1);
+  }
+  50% {
+    transform: translate(-12%, -6%) scale(0.92);
+  }
+  100% {
+    transform: translate(6%, -12%) scale(1.05);
+  }
+}
+@keyframes athar-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* ───────── Flush shell: one colour from the title bar into the library and the tabs, no lines ───────── */
+body,
+.app,
+.titlebar,
+.sidebar,
+.docs-toolbar .main-row,
+.dv-tabs-and-actions-container,
+.welcome-pane,
+.dock-panel,
+.ruler {
+  transition:
+    background-color var(--med) ease,
+    border-color var(--med) ease,
+    color var(--med) ease;
+}
+.titlebar {
+  /* The same colour Windows paints behind the minimise / close buttons (main/windows.ts). */
+  background: var(--chrome);
+  border-bottom: 0;
+}
+.sidebar {
+  background: var(--sidebar-bg);
+  border-right: 0;
+}
+.sidebar-foot,
+.athar-dock .dv-tabs-and-actions-container,
+.docs-toolbar .toolbar.secondary,
+.toolbar,
+.ruler,
+.pdf-side,
+.note-status,
+.status-bar {
+  border-top: 0;
+  border-bottom: 0;
+  border-right: 0;
+}
+.athar-dock .dockview-theme-light,
+.athar-dock.dockview-theme-light {
+  --dv-tabs-and-actions-container-background-color: var(--chrome);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: transparent;
+  /* The chosen tab is shown by a light blue tint on the tab itself, not a line. */
+  --dv-activegroup-visiblepanel-tab-background-color: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --dv-inactivegroup-visiblepanel-tab-background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+/* Panes side by side are told apart by a narrow gap of the window colour rather than a line. */
+.athar-dock .dv-split-view-container > .dv-view-container > .dv-view:not(:first-child)::before {
+  background-color: var(--chrome) !important;
+}
+
+.titlebar .search-box input {
+  transition:
+    border-color var(--fast) ease,
+    box-shadow var(--med) var(--ease),
+    background-color var(--fast) ease;
+}
+.titlebar .search-box input:hover {
+  border-color: var(--accent);
+  box-shadow: var(--l-shadow-sm);
+}
+
+/* Focused text boxes: a light runs round the border. */
+.titlebar .search-box input:focus,
+.field:focus {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(from var(--beam), rgba(var(--accent-rgb), 0.45), var(--tone-darkest) 10%, var(--blue-deep) 16%, var(--blue-ice) 24%, rgba(var(--accent-rgb), 0.45) 32%, rgba(var(--accent-rgb), 0.45) 50%, var(--tone-darkest) 60%, var(--blue-deep) 66%, var(--blue-ice) 74%, rgba(var(--accent-rgb), 0.45) 82%) border-box;
+  border-width: 1.5px;
+  box-shadow:
+    0 0 0 3px var(--accent-soft),
+    0 0 18px rgba(var(--accent-rgb), 0.32);
+  animation: athar-beam 3.2s linear infinite;
+}
+.field {
+  transition:
+    border-color var(--fast) ease,
+    box-shadow var(--med) var(--ease);
+}
+
+/* ───────── Sidebar ───────── */
+.sidebar-head .title,
+.sidebar-section {
+  color: var(--accent-strong);
+}
+.tree-row {
+  position: relative;
+  transition:
+    background-color var(--fast) ease,
+    box-shadow var(--med) var(--ease),
+    color var(--fast) ease;
+}
+.tree-row:hover {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.tree-row .kind {
+  color: var(--accent);
+  transition: transform var(--med) var(--ease-spring);
+}
+.tree-row:hover .kind {
+  transform: scale(1.15);
+}
+.tree-row.selected {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: var(--l-shadow-sm);
+}
+/* A folder being dropped onto is tinted with the same corner shadow; the library box as a whole never lights up. */
+.tree-row.drop-target {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: var(--l-shadow-sm);
+}
+.sidebar-scroll.drop-root {
+  box-shadow: none;
+}
+.sidebar-resizer {
+  transition: background-color var(--fast) ease;
+}
+.sidebar-resizer:hover,
+.sidebar-resizer.dragging {
+  background: linear-gradient(180deg, transparent, var(--accent) 20%, var(--blue-deep) 80%, transparent);
+}
+/* Showing and hiding the library: the panel slides, and fades a little as it goes. */
+.sidebar-shell {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  transition: width 0.28s var(--ease);
+}
+.sidebar-shell.dragging {
+  transition: none;
+}
+.sidebar-shell > .sidebar {
+  height: 100%;
+  transition:
+    opacity 0.24s ease,
+    transform 0.28s var(--ease);
+}
+.sidebar-shell.closed > .sidebar {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+[dir='rtl'] .sidebar-shell.closed > .sidebar {
+  transform: translateX(24px);
+}
+
+/* ───────── Tabs and panes ───────── */
+.athar-dock .dv-tab {
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease;
+}
+.athar-dock .dv-tab:hover:not(.dv-active-tab) {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
+}
+.dv-active-tab .doc-tab::after {
+  display: none;
+}
+.doc-tab .kind {
+  transition: transform var(--med) var(--ease-spring);
+}
+.dv-tab:hover .doc-tab .kind {
+  transform: scale(1.15);
+}
+/* Switching tabs is a crossfade. The tab library hides the old document and shows the new one a frame later,
+   which would flash the empty background in between. So a document being hidden stays visible (underneath) for
+   a moment longer, while the one coming into view fades in on top of it (Workspace.tsx adds .pane-arrive).
+   Never animate a pane's size, position or scale: each document is laid over its pane by measuring the pane,
+   so a pane caught mid-animation would leave its document in the wrong place. Opacity is safe. */
+.athar-dock .dv-render-overlay {
+  z-index: 1;
+}
+.athar-dock .dv-render-overlay[style*='visibility: hidden'] {
+  z-index: 0;
+  transition: visibility 0s linear 0.22s;
+}
+.dock-panel.pane-arrive {
+  animation: athar-fade-in 0.2s ease-out;
+}
+
+/* ───────── Toolbar ───────── */
+.docs-toolbar .main-row {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-rgb), 0.04) 50%, rgba(var(--accent-rgb), 0.1)), var(--surface-2);
+  box-shadow: none;
+}
+
+/* ───────── Buttons: every one lifts and turns blue under the pointer ───────── */
+.btn,
+.icon-btn,
+.menu-item,
+.segmented button,
+.settings-nav button,
+.tab-strip button,
+.template-card,
+.theme-card,
+.color-swatch,
+.search-result,
+.tb-mode,
+.tb-honorific,
+.list-style,
+.chip,
+.toast-action {
+  transition:
+    background-color var(--fast) ease,
+    border-color var(--fast) ease,
+    color var(--fast) ease,
+    box-shadow var(--med) var(--ease),
+    transform var(--med) var(--ease-spring),
+    padding var(--med) var(--ease),
+    opacity var(--fast) ease,
+    filter var(--fast) ease;
+}
+.icon-btn svg,
+.btn svg,
+.menu-item svg,
+.settings-nav button svg {
+  transition:
+    transform var(--med) var(--ease-spring),
+    color var(--fast) ease;
+}
+.icon-btn:hover:not(:disabled),
+.tb-mode:hover,
+.tb-honorific:hover,
+.list-style:hover {
+  background-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--l-shadow-sm);
+}
+.icon-btn:hover:not(:disabled) svg {
+  transform: scale(1.14);
+}
+.icon-btn.active {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: var(--l-shadow-sm);
+}
+.btn:hover:not(:disabled):not(.primary):not(.danger) {
+  background-color: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--l-shadow-sm);
+}
+.btn.ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+.btn:hover:not(:disabled) svg {
+  transform: scale(1.1);
+}
+.btn.danger:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: -3px 3px 0 0 rgba(229, 83, 75, 0.35), -7px 7px 16px -6px rgba(229, 83, 75, 0.45);
+}
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.95);
+  transition-duration: 0.08s;
+}
+.chip:hover {
+  border-color: var(--accent);
+  box-shadow: var(--l-shadow-sm);
+}
+.color-swatch:hover {
+  box-shadow: var(--l-shadow-sm);
+}
+
+/* Primary buttons: living blue, with a sheen that sweeps across on hover. */
+.btn.primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: transparent;
+  background: var(--blue-sky);
+  box-shadow: var(--l-shadow-sm);
+}
+.btn.primary::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 200%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--tone-dark), var(--blue-sky), var(--tone-light), var(--blue-sky), var(--tone-dark));
+  background-size: 50% 100%;
+  animation: athar-slide 6s linear infinite;
+  will-change: transform;
+  pointer-events: none;
+  transition: filter var(--fast) ease;
+}
+.btn.primary:hover:not(:disabled) {
+  background: var(--blue-sky);
+  border-color: transparent;
+  box-shadow: var(--l-shadow);
+  transform: translateY(-2px);
+}
+.btn.primary:hover:not(:disabled)::before {
+  filter: brightness(0.9) saturate(1.2);
+}
+.btn.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.5) 50%, transparent 65%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.btn.primary:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 0.75s var(--ease);
+}
+
+/* Chosen items in settings and pickers: tinted, with the corner shadow. */
+.settings-nav button:hover:not(.on),
+.tab-strip button:hover:not(.on),
+.segmented button:hover:not(.on) {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+}
+.settings-nav button:hover svg {
+  transform: scale(1.14);
+}
+.settings-nav button.on,
+.tab-strip button.on,
+.segmented button.on {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent-strong);
+  box-shadow: var(--l-shadow-sm);
+}
+.tab-strip {
+  border-bottom: 0;
+}
+.tab-strip button.on {
+  border-bottom-color: transparent !important;
+}
+.template-card:hover,
+.theme-card:hover {
+  border-color: var(--accent);
+  box-shadow: var(--l-shadow);
+  transform: translateY(-2px);
+}
+.template-card.on,
+.theme-card.on {
+  box-shadow: var(--l-shadow);
+}
+.switch {
+  transition:
+    background-color var(--med) ease,
+    box-shadow var(--med) ease;
+}
+.switch.on {
+  background: var(--blue-fill);
+  box-shadow: var(--l-shadow-sm);
+}
+.switch::after {
+  transition: transform var(--med) var(--ease-spring);
+}
+.spinner {
+  border-color: rgba(var(--accent-rgb), 0.18);
+  border-top-color: var(--blue-deep);
+  border-right-color: var(--blue-sky);
+}
+
+/* ───────── Menus, dialogs, toasts ───────── */
+.popover {
+  animation: athar-drop-in var(--fast) var(--ease);
+  border-color: rgba(var(--accent-rgb), 0.3);
+  box-shadow:
+    var(--shadow-pop),
+    var(--l-shadow);
+}
+.menu-item:hover:not(:disabled),
+.menu-item.focused {
+  background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent-strong);
+  padding-inline-start: 14px;
+}
+.menu-item:hover:not(:disabled) svg,
+.menu-item.focused svg {
+  color: var(--accent-strong);
+  transform: scale(1.12);
+}
+.search-result:hover {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: var(--l-shadow-sm);
+}
+.dialog-backdrop {
+  animation: athar-fade-in 0.18s ease-out;
+  backdrop-filter: blur(3px);
+}
+/* Dialogs (Qur'an, ḥadīth, settings and the rest): no line along the top, a blue shadow at the bottom-left. */
+.dialog {
+  animation: athar-rise-in 0.28s var(--ease-spring);
+  border-color: rgba(var(--accent-rgb), 0.3);
+  box-shadow:
+    var(--shadow-pop),
+    var(--l-shadow-lg);
+}
+.toast {
+  animation: athar-slide-in 0.32s var(--ease-spring);
+  border-color: rgba(var(--accent-rgb), 0.3);
+  box-shadow:
+    var(--shadow-pop),
+    var(--l-shadow);
+}
+.toast.error {
+  border-color: var(--danger);
+}
+.toast-action:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+/* ───────── Dragging a tab ───────── */
+/* Over the middle of a pane ("Move here") only the label shows: the pane itself does not light up. */
+.athar-dock .dv-drop-target-selection.dv-drop-target-center {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+/* A split preview tints the half the document will take, with the corner shadow instead of an outline. */
+.athar-dock .dv-drop-target-selection:not(.dv-drop-target-center) {
+  border-color: transparent !important;
+  box-shadow: var(--l-shadow-lg);
+}
+.athar-dock .dv-drop-target-selection::after {
+  background: var(--blue-fill) !important;
+  box-shadow: var(--l-shadow);
+}
+
+/* ───────── The ruler: in the black theme it blends into the window instead of a white strip ───────── */
+.ruler-margin {
+  background: color-mix(in srgb, var(--accent) 14%, #e4e8ec);
+}
+:root[data-theme='black'] .ruler {
+  background: var(--surface);
+}
+:root[data-theme='black'] .ruler-page {
+  background: var(--surface-3);
+}
+:root[data-theme='black'] .ruler-margin {
+  background: var(--surface-2);
+}
+:root[data-theme='black'] .ruler-tick {
+  background: var(--border-strong);
+}
+:root[data-theme='black'] .ruler-num {
+  color: var(--text-dim);
+}
+
+/* ───────── Welcome and first run: drifting blue light ───────── */
+.welcome-pane,
+.onboarding {
+  overflow: hidden;
+}
+.onboarding {
+  background: var(--chrome);
+}
+.welcome-pane::before,
+.welcome-pane::after,
+.onboarding::before,
+.onboarding::after {
+  content: '';
+  position: absolute;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  will-change: transform;
+}
+.welcome-pane::before,
+.onboarding::before {
+  top: -25vmax;
+  left: -15vmax;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0) 62%);
+  animation: athar-drift-a 22s ease-in-out infinite alternate;
+}
+.welcome-pane::after,
+.onboarding::after {
+  bottom: -30vmax;
+  right: -20vmax;
+  background: radial-gradient(circle, rgba(var(--accent-deep-rgb), 0.3), rgba(var(--accent-deep-rgb), 0) 62%);
+  animation: athar-drift-b 26s ease-in-out infinite alternate;
+}
+.welcome-pane .empty-state,
+.onboarding .card {
+  position: relative;
+  z-index: 1;
+}
+.welcome-pane .empty-state > svg,
+.onboarding .ob-step > svg:first-child {
+  animation: athar-float 6s ease-in-out infinite;
+  filter: drop-shadow(0 10px 22px rgba(var(--accent-rgb), 0.45));
+}
+.onboarding .card {
+  animation: athar-rise-in 0.45s var(--ease);
+}
+
+/* The introduction's steps: each slides in from the side it comes from (Continue from the right, Back from the
+   left), and its parts arrive one after another. */
+@keyframes athar-step-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+@keyframes athar-step-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+@keyframes athar-leave {
+  to {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+.onboarding .ob-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.onboarding .ob-step.forward {
+  animation: athar-step-from-right 0.42s var(--ease);
+}
+.onboarding .ob-step.back {
+  animation: athar-step-from-left 0.42s var(--ease);
+}
+[dir='rtl'] .onboarding .ob-step.forward {
+  animation-name: athar-step-from-left;
+}
+[dir='rtl'] .onboarding .ob-step.back {
+  animation-name: athar-step-from-right;
+}
+.onboarding .ob-step > * {
+  animation: athar-rise-in 0.5s var(--ease) both;
+}
+.onboarding .ob-step > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+.onboarding .ob-step > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+.onboarding .ob-step > :nth-child(4) {
+  animation-delay: 0.18s;
+}
+.onboarding .ob-step > :nth-child(5) {
+  animation-delay: 0.24s;
+}
+.onboarding .ob-step > :nth-child(6) {
+  animation-delay: 0.3s;
+}
+.onboarding .feature {
+  animation: athar-rise-in 0.45s var(--ease) both;
+}
+.onboarding .feature:nth-child(1) {
+  animation-delay: 0.28s;
+}
+.onboarding .feature:nth-child(2) {
+  animation-delay: 0.34s;
+}
+.onboarding .feature:nth-child(3) {
+  animation-delay: 0.4s;
+}
+.onboarding .feature:nth-child(4) {
+  animation-delay: 0.46s;
+}
+.onboarding .feature:nth-child(5) {
+  animation-delay: 0.52s;
+}
+/* Finishing: the introduction fades away into the app. */
+.onboarding.leaving {
+  animation: athar-leave 0.38s ease forwards;
+  pointer-events: none;
+}
+.onboarding .dots span {
+  transition:
+    background-color var(--med) ease,
+    width var(--med) var(--ease),
+    border-radius var(--med) ease;
+}
+.onboarding .dots span.on {
+  width: 22px;
+  border-radius: 4px;
+  background: var(--blue-fill);
+}
+.welcome-pane .empty-state h2,
+.onboarding h1 {
+  background: linear-gradient(90deg, var(--text) 0%, var(--text) 35%, var(--blue-sky) 50%, var(--text) 65%, var(--text) 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: athar-shimmer 7s ease-in-out infinite;
+}
+
+/* ───────── Reduced motion: keep the colours, stop the movement ───────── */
+@media (prefers-reduced-motion: reduce) {
+  .btn.primary::before,
+  .titlebar .search-box input:focus,
+  .field:focus,
+  .welcome-pane::before,
+  .welcome-pane::after,
+  .onboarding::before,
+  .onboarding::after,
+  .welcome-pane .empty-state > svg,
+  .onboarding .ob-step > svg:first-child,
+  .onboarding .ob-step,
+  .onboarding .ob-step > *,
+  .onboarding .feature,
+  .onboarding.leaving,
+  .welcome-pane .empty-state h2,
+  .onboarding h1,
+  .dock-panel.pane-arrive,
+  .popover,
+  .dialog,
+  .dialog-backdrop,
+  .toast,
+  .onboarding .card {
+    animation: none !important;
+  }
+  * {
+    transition-duration: 0s !important;
+  }
+}

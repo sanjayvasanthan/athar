@@ -4,6 +4,7 @@ import { docLanguage } from '@shared/languages'
 import type { BackupInfo, ComponentKind, DrawCursor, Honorific } from '@shared/types'
 import { ArrowDown, ArrowUp, FileText, HardDriveDownload, Info, Keyboard, Languages, Palette, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { ACCENTS, AccentLabel } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
 import { Dialog, Segmented, Switch, confirmDialog } from '../../components/ui'
 import { UI_LANGUAGES, keyLabel, useT } from '../../i18n'
@@ -75,12 +76,20 @@ function Appearance(): ReactNode {
           value={settings.theme}
           onChange={(theme) => updateSettings({ theme })}
           options={[
-            { value: 'white', label: t('White') },
-            { value: 'black', label: t('Black') }
+            { value: 'white', label: t('Light') },
+            { value: 'black', label: t('Dark') }
           ]}
         />
       </div>
-      <p className="hint settings-note">{t('The theme changes the interface only. Note pages are always white, and Athar’s light-blue accent is the same in both themes.')}</p>
+      <div className="field-row">
+        <label>{t('Interface colour')}</label>
+        <Segmented
+          value={settings.accent}
+          onChange={(accent) => updateSettings({ accent })}
+          options={ACCENTS.map((accent) => ({ value: accent, label: <AccentLabel accent={accent} /> }))}
+        />
+      </div>
+      <p className="hint settings-note">{t('The theme and colour change the interface only, the logo included. Note pages are always white, and the colours in your notes stay as you chose them.')}</p>
       <div className="field-row">
         <label>{t('Interface language')}</label>
         <select className="field" style={{ flex: 'none', width: 240 }} value={settings.uiLanguage} onChange={(event) => updateSettings({ uiLanguage: event.target.value })}>

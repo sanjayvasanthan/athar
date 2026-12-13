@@ -728,7 +728,17 @@ const strings: string[] = [
   "Coba lagi",
   "Pekerjaan Anda tersimpan. Coba lagi, dan jika terus terjadi, mulai ulang Athar.",
   "Judul kitab, pengajar, dan tautan ke video kajian serta PDF di atas sebuah garis, pada halaman bernomor.",
-  "mis. Syaikh Ibnu ʿUtsaimin berkata: “…”"
+  "mis. Syaikh Ibnu ʿUtsaimin berkata: “…”",
+  "Biru",
+  "Pilih warna Anda",
+  "Gelap",
+  "Warna antarmuka",
+  "Terang",
+  "Terang atau gelap?",
+  "Pilih antarmuka terang atau gelap. Halaman catatan Anda selalu putih, dan Anda dapat mengubahnya kapan saja di Pengaturan.",
+  "Pilih warna antarmuka, termasuk logonya. Anda dapat mengubahnya kapan saja di Pengaturan.",
+  "Merah muda",
+  "Tema dan warna hanya mengubah antarmuka, termasuk logonya. Halaman catatan selalu putih, dan warna dalam catatan Anda tetap seperti yang Anda pilih."
 ]
 
 export default strings

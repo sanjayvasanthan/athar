@@ -385,6 +385,18 @@ export function ToastHost(): ReactNode {
 
 // ───────────────────────── Small controls ─────────────────────────
 
+/**
+ * Content that slides closed and open instead of vanishing. It stays in the page while closed (so it can
+ * animate), but cannot then be clicked or tabbed into.
+ */
+export function Collapse({ open, children, className = '' }: { open: boolean; children: ReactNode; className?: string }): ReactNode {
+  return (
+    <div className={`collapse ${open ? 'open' : 'closed'} ${className}`} aria-hidden={!open || undefined} {...(open ? {} : { inert: '' })}>
+      <div className="collapse-inner">{children}</div>
+    </div>
+  )
+}
+
 export function Switch({ on, onChange, label }: { on: boolean; onChange: (value: boolean) => void; label?: string }): ReactNode {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? 'on' : ''}`} onClick={() => onChange(!on)} />
 }

@@ -253,12 +253,15 @@ export interface Honorific {
 }
 
 export type ThemeName = 'black' | 'white'
+/** The interface's accent colour (see styles/tokens.css). */
+export type AccentName = 'blue' | 'pink'
 export type DrawCursor = 'dot' | 'outline' | 'crosshair' | 'pen'
 
 export interface Settings {
   schemaVersion: number
   onboardingDone: boolean
   theme: ThemeName
+  accent: AccentName
   defaultPage: PageSetup
   defaultFormat: NoteFormat
   honorifics: Honorific[]

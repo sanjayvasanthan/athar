@@ -13,6 +13,16 @@ await page.keyboard.press('Escape')
 await page.locator('.note-content').click()
 
 const editor = (fn, arg) => page.evaluate(([source, value]) => new Function('ed', 'value', source)(document.querySelector('.note-pane:not([hidden]) .note-content').editor, value), [fn, arg])
+/** Ctrl+End, then wait until the editor has caught up with the cursor (the browser reports the move a moment later). */
+const toEnd = async () => {
+  // After a click in the block panel, the keyboard returns to the note a frame later.
+  await page.waitForFunction(() => document.activeElement?.classList.contains('note-content'))
+  await page.keyboard.press('Control+End')
+  await page.waitForFunction(() => {
+    const ed = document.querySelector('.note-pane:not([hidden]) .note-content').editor
+    return ed.state.selection.$from.index(0) === ed.state.doc.childCount - 1
+  })
+}
 const pickFont = async (name) => {
   await page.locator('.note-pane:visible button.tb-font').click()
   await page.locator('.popover .menu-item', { hasText: new RegExp(`^${name}$`) }).first().click()
@@ -114,7 +124,7 @@ check('the block’s Arabic can be put in another font', amiri.font.includes('Am
 check('Amiri gets taller lines so its ḥarakāt stay clear of the next line', amiri.lh > 1.7, JSON.stringify(amiri))
 
 // Font changes in a list keep the other styles of the list's text too.
-await page.keyboard.press('Control+End')
+await toEnd()
 await page.keyboard.press('Enter')
 await page.keyboard.type('- First item in a list')
 const item = page.locator('.note-pane:visible .note-content li p').last()
@@ -140,7 +150,7 @@ const quran = await page.evaluate(() => {
 })
 check('a Qur’an quotation is written in the font chosen in the toolbar', quran.font === 'Times New Roman', JSON.stringify(quran))
 check('Qur’an quotations no longer default to Amiri Quran', !quran.style.includes('Amiri Quran'), quran.style)
-await page.keyboard.press('Control+End')
+await toEnd()
 
 // ── Shaded box: ready-made colours plus any colour, in the right-hand panel ──
 await editor('ed.chain().focus().insertContent("<p>Boxed text</p>").run()')
@@ -157,7 +167,7 @@ await page.locator('.block-panel .icon-btn', { hasText: 'Remove box' }).click()
 check('the box can be removed from the panel', (await page.locator('.note-pane:visible .callout').count()) === 0)
 
 // ── A scholar quotation: the name is written in the text, the source is the only detail ──
-await page.keyboard.press('Control+End')
+await toEnd()
 await page.click('.note-pane:visible button[title^="Scholar quotation"]')
 await page.waitForSelector('.dialog')
 const dialogLabels = await page.locator('.dialog .form-label').allInnerTexts()
@@ -194,7 +204,7 @@ await page.keyboard.press('Escape')
 await page.waitForTimeout(200)
 
 // ── Pasting Arabic copied from Google Docs keeps the marks on the name of Allah ──
-await page.keyboard.press('Control+End')
+await toEnd()
 await page.evaluate(() => {
   const target = document.querySelector('.note-pane:not([hidden]) .note-content')
   const data = new DataTransfer()
@@ -208,7 +218,7 @@ check('pasted “الله” gets its shadda and small alif', pasted.includes('�
 check('…and a name already written with marks is left as it was', pasted.includes('اللَّهِ'))
 
 // ── The caret beside a horizontal line ──
-await page.keyboard.press('Control+End')
+await toEnd()
 await editor('ed.chain().focus().insertContent("<p>Above the line</p>").setHorizontalRule().insertContent("<p>Below the line</p>").run()')
 const line = page.locator('.note-pane:visible .note-content hr').last()
 const box = await line.boundingBox()

@@ -113,7 +113,14 @@ export function App(): ReactNode {
         }
       },
       { id: 'toggle-sidebar', title: t('Show or hide the library panel'), defaultChord: 'Ctrl+\\', run: () => setSidebarOpen((open) => !open) },
-      { id: 'close-tab', title: t('Close the current tab'), defaultChord: 'Ctrl+W', run: () => getDockApi()?.activePanel?.api.close() },
+      {
+        id: 'close-tab',
+        title: t('Close the current tab'),
+        defaultChord: 'Ctrl+W',
+        run: () => {
+          getDockApi()?.activePanel?.api.close()
+        }
+      },
       { id: 'split-right', title: t('Move the current tab to a pane on the right'), defaultChord: 'Ctrl+Alt+ArrowRight', run: () => splitActive('right') },
       { id: 'split-down', title: t('Move the current tab to a pane below'), defaultChord: 'Ctrl+Alt+ArrowDown', run: () => splitActive('below') },
       { id: 'toggle-theme', title: t('Switch between the black and white theme'), defaultChord: 'Ctrl+Shift+D', run: () => updateSettings((current) => ({ ...current, theme: current.theme === 'black' ? 'white' : 'black' })) },
@@ -222,14 +229,13 @@ export function App(): ReactNode {
       </div>
 
       <div className="app-body">
-        {sidebarOpen && (
-          <>
-            <aside className="sidebar" style={{ width: settings.sidebarWidth }}>
-              <Sidebar searchQuery={query} results={results} searching={searching} />
-            </aside>
-            <div className={`sidebar-resizer ${dragging ? 'dragging' : ''}`} onPointerDown={startResize} />
-          </>
-        )}
+        {/* The library slides open and closed: the shell's width animates while the panel inside keeps its own width. */}
+        <div className={`sidebar-shell ${sidebarOpen ? 'open' : 'closed'} ${dragging ? 'dragging' : ''}`} style={{ width: sidebarOpen ? settings.sidebarWidth : 0 }} aria-hidden={!sidebarOpen || undefined} {...(sidebarOpen ? {} : { inert: '' })}>
+          <aside className="sidebar" style={{ width: settings.sidebarWidth }}>
+            <Sidebar searchQuery={query} results={results} searching={searching} />
+          </aside>
+        </div>
+        {sidebarOpen && <div className={`sidebar-resizer ${dragging ? 'dragging' : ''}`} onPointerDown={startResize} />}
         <Workspace initialLayout={workspace.layout} />
       </div>
 

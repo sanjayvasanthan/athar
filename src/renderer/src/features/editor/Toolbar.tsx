@@ -70,7 +70,7 @@ import {
   Scaling
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, Popover, TEXT_COLORS } from '../../components/ui'
+import { Collapse, ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, Popover, TEXT_COLORS } from '../../components/ui'
 import { FONTS, isFontAvailable, runFontStack } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
@@ -1008,8 +1008,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
           </button>
         </div>
       ) : (
-        !compact &&
-        !limited && (
+        <Collapse open={!compact && !limited}>
           <div className="toolbar secondary islamic-row">
             <button className="icon-btn" title={`${tr('Qur’an quotation')} (${keyLabel('Ctrl+Alt+Q')})`} disabled={disabled} onClick={() => openIslamicDialog(editor, 'quran')}>
               <BookOpen size={16} />
@@ -1062,9 +1061,9 @@ export function Toolbar(props: ToolbarProps): ReactNode {
               <span className="label">{tr('Draw')}</span>
             </button>
             <span className="tb-sep" />
-            {viewControls}
+            {!compact && !limited && viewControls}
           </div>
-        )
+        </Collapse>
       )}
 
       {/* ── Tools for whatever the cursor is in ── */}
