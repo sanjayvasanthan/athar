@@ -728,7 +728,17 @@ const strings: string[] = [
   "Erneut versuchen",
   "Ihre Arbeit ist gespeichert. Versuchen Sie es erneut und starten Sie Athar neu, falls es wieder passiert.",
   "Buchtitel, Lehrer und Links zu den Vortragsvideos und zum PDF über einer Linie, auf nummerierten Seiten.",
-  "z. B. Shaykh Ibn ʿUthaymīn sagte: „…“"
+  "z. B. Shaykh Ibn ʿUthaymīn sagte: „…“",
+  "Blau",
+  "Wählen Sie Ihre Farbe",
+  "Dunkel",
+  "Farbe der Oberfläche",
+  "Hell",
+  "Hell oder dunkel?",
+  "Wählen Sie eine helle oder dunkle Oberfläche. Ihre Notizseiten sind immer weiß, und Sie können dies jederzeit in den Einstellungen ändern.",
+  "Wählen Sie die Farbe der Oberfläche, einschließlich des Logos. Sie können sie jederzeit in den Einstellungen ändern.",
+  "Rosa",
+  "Design und Farbe ändern nur die Oberfläche, einschließlich des Logos. Notizseiten sind immer weiß, und die Farben in Ihren Notizen bleiben so, wie Sie sie gewählt haben."
 ]
 
 export default strings

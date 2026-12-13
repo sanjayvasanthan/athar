@@ -5,7 +5,7 @@ import { isRtlLanguage } from '@shared/languages'
 import type { HeaderFooter, NoteComment, NoteDoc, NoteFormat, PageSetup } from '@shared/types'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Replace, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Dialog, Dropdown, MenuList, confirmDialog, promptDialog } from '../../components/ui'
+import { Collapse, Dialog, Dropdown, MenuList, confirmDialog, promptDialog } from '../../components/ui'
 import { fontsReady } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { folderPath, getItem, renameItem, trashItems } from '../../state/library'
@@ -802,17 +802,19 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
           actions={actions}
         />
       )}
-      {!compact && editor && (
-        <Ruler
-          editor={activeEditor ?? editor}
-          width={baseMetrics.width}
-          marginLeft={baseMetrics.marginLeft}
-          marginRight={baseMetrics.marginRight}
-          zoom={zoom}
-          scrollRef={scrollRef}
-          disabled={viewing}
-          onMargins={(left, right) => setPage((current) => ({ ...current, margins: { ...current.margins, left: left / MM_TO_PX, right: right / MM_TO_PX } }))}
-        />
+      {editor && (
+        <Collapse open={!compact}>
+          <Ruler
+            editor={activeEditor ?? editor}
+            width={baseMetrics.width}
+            marginLeft={baseMetrics.marginLeft}
+            marginRight={baseMetrics.marginRight}
+            zoom={zoom}
+            scrollRef={scrollRef}
+            disabled={viewing}
+            onMargins={(left, right) => setPage((current) => ({ ...current, margins: { ...current.margins, left: left / MM_TO_PX, right: right / MM_TO_PX } }))}
+          />
+        </Collapse>
       )}
       <div className="note-body">
         {outlineOpen && editor && <OutlinePanel editor={editor} onClose={() => setOutlineOpen(false)} />}

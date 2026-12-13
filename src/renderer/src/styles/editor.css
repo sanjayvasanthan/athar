@@ -148,7 +148,7 @@ textarea.ink-text-edit {
   color-scheme: light;
 }
 .note-content ::selection {
-  background: rgba(91, 184, 245, 0.38);
+  background: rgba(var(--accent-rgb), 0.38);
 }
 .note-content p {
   margin: 0 0 var(--doc-pspace);
@@ -259,7 +259,7 @@ textarea.ink-text-edit {
 .note-content hr.in-selection,
 .hf-content hr.ProseMirror-selectednode,
 .hf-content hr.in-selection {
-  background-color: rgba(91, 184, 245, 0.35);
+  background-color: rgba(var(--accent-rgb), 0.35);
   outline: none;
 }
 .note-content img.ProseMirror-selectednode {
@@ -323,7 +323,7 @@ textarea.ink-text-edit {
   border: 1px dashed #c9d6e2;
 }
 .note-content .selectedCell {
-  background: rgba(91, 184, 245, 0.18);
+  background: rgba(var(--accent-rgb), 0.18);
 }
 .note-content .tableWrapper {
   overflow: visible;
@@ -403,7 +403,7 @@ textarea.ink-text-edit {
   border-radius: 2px;
 }
 .note-content .fn.ProseMirror-selectednode .fn-content {
-  background: rgba(91, 184, 245, 0.18);
+  background: rgba(var(--accent-rgb), 0.18);
 }
 
 /* ───────── Qur'an / ḥadīth / scholar components ───────── */

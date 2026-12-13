@@ -1,16 +1,24 @@
 import { EVENT_CHANNEL, type AtharEvent } from '@shared/ipc'
-import type { ThemeName } from '@shared/types'
+import type { AccentName, ThemeName } from '@shared/types'
 import { BrowserWindow, app, nativeTheme, screen, shell } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const TITLE_BAR_HEIGHT = 40
+/** The minimise / maximise / close buttons stop just short of the bottom of the title bar. */
+const OVERLAY_HEIGHT = TITLE_BAR_HEIGHT - 2
 const IS_MAC = process.platform === 'darwin'
 
 export const THEME_COLORS: Record<ThemeName, { background: string; symbol: string }> = {
   black: { background: '#000000', symbol: '#e8eaed' },
   white: { background: '#ffffff', symbol: '#1f2328' }
 }
+/** The title bar's colour (--chrome in styles/tokens.css), which Windows also paints behind its own buttons. */
+export const CHROME_COLORS: Record<AccentName, Record<ThemeName, string>> = {
+  blue: { white: '#f2f7fd', black: '#0e131b' },
+  pink: { white: '#fdf3f8', black: '#1a0f15' }
+}
+const chromeColor = (theme: ThemeName, accent: AccentName): string => (CHROME_COLORS[accent] ?? CHROME_COLORS.blue)[theme]
 
 interface WindowState {
   width: number
@@ -92,13 +100,13 @@ export function sendEvent(event: AtharEvent): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(EVENT_CHANNEL, event)
 }
 
-export function applyTheme(theme: ThemeName): void {
+export function applyTheme(theme: ThemeName, accent: AccentName = 'blue'): void {
   nativeTheme.themeSource = theme === 'black' ? 'dark' : 'light'
   const colors = THEME_COLORS[theme]
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.setBackgroundColor(colors.background)
     // macOS draws its own traffic-light buttons; the overlay only exists on Windows and Linux.
-    if (!IS_MAC) mainWindow.setTitleBarOverlay({ color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT })
+    if (!IS_MAC) mainWindow.setTitleBarOverlay({ color: chromeColor(theme, accent), symbolColor: colors.symbol, height: OVERLAY_HEIGHT })
   }
 }
 
@@ -107,7 +115,7 @@ export function finishClosing(): void {
   if (closing && mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy()
 }
 
-export function createMainWindow(theme: ThemeName, iconPath: string): BrowserWindow {
+export function createMainWindow(theme: ThemeName, accent: AccentName, iconPath: string): BrowserWindow {
   const state = readWindowState()
   const colors = THEME_COLORS[theme]
   nativeTheme.themeSource = theme === 'black' ? 'dark' : 'light'
@@ -126,7 +134,7 @@ export function createMainWindow(theme: ThemeName, iconPath: string): BrowserWin
     backgroundColor: colors.background,
     ...(IS_MAC
       ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 13 } }
-      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: colors.background, symbolColor: colors.symbol, height: TITLE_BAR_HEIGHT } }),
+      : { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: chromeColor(theme, accent), symbolColor: colors.symbol, height: OVERLAY_HEIGHT } }),
     webPreferences: {
       preload: preloadPath(),
       contextIsolation: true,

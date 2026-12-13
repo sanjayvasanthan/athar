@@ -728,7 +728,17 @@ const strings: string[] = [
   "Tekrar dene",
   "Çalışmanız kaydedildi. Tekrar deneyin; yine olursa Athar’ı yeniden başlatın.",
   "Bir çizginin üstünde kitap adı, hoca ve ders videoları ile PDF bağlantıları; numaralı sayfalarda.",
-  "ör. Şeyh İbn Useymin dedi ki: “…”"
+  "ör. Şeyh İbn Useymin dedi ki: “…”",
+  "Mavi",
+  "Renginizi seçin",
+  "Koyu",
+  "Arayüz rengi",
+  "Açık",
+  "Açık mı koyu mu?",
+  "Açık veya koyu bir arayüz seçin. Not sayfalarınız her zaman beyazdır ve bunu istediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
+  "Arayüzün rengini, logo dahil, seçin. İstediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
+  "Pembe",
+  "Tema ve renk yalnızca arayüzü, logo dahil, değiştirir. Not sayfaları her zaman beyazdır ve notlarınızdaki renkler seçtiğiniz gibi kalır."
 ]
 
 export default strings

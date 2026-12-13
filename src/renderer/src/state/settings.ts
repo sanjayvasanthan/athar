@@ -10,13 +10,14 @@ interface SettingsState {
 
 export const useSettings = create<SettingsState>(() => ({ settings: defaultSettings(), loaded: false }))
 
-export function applyThemeToDocument(theme: Settings['theme']): void {
+export function applyThemeToDocument(theme: Settings['theme'], accent: Settings['accent'] = 'blue'): void {
   document.documentElement.dataset.theme = theme
+  document.documentElement.dataset.accent = accent
 }
 
 export async function loadSettings(): Promise<Settings> {
   const settings = await window.athar.api.getSettings()
-  applyThemeToDocument(settings.theme)
+  applyThemeToDocument(settings.theme, settings.accent)
   useSettings.setState({ settings, loaded: true })
   return settings
 }
@@ -28,9 +29,9 @@ export function updateSettings(patch: Partial<Settings> | ((current: Settings) =
   const current = useSettings.getState().settings
   const next = typeof patch === 'function' ? patch(current) : { ...current, ...patch }
   useSettings.setState({ settings: next })
-  if (next.theme !== current.theme) {
-    applyThemeToDocument(next.theme)
-    void window.athar.api.setTheme(next.theme)
+  if (next.theme !== current.theme || next.accent !== current.accent) {
+    applyThemeToDocument(next.theme, next.accent)
+    void window.athar.api.setTheme(next.theme, next.accent)
   }
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {

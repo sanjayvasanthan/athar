@@ -53,7 +53,7 @@ async function start(): Promise<void> {
   // Spell checking only uses dictionaries already on the computer; nothing is downloaded.
   session.defaultSession.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/')
 
-  createMainWindow(settings.theme, iconPath())
+  createMainWindow(settings.theme, settings.accent, iconPath())
 
   setTimeout(() => {
     runAutoBackupIfDue().catch((error) => console.error('Automatic backup failed:', error))

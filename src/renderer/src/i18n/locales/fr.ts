@@ -728,7 +728,17 @@ const strings: string[] = [
   "Réessayer",
   "Votre travail est enregistré. Réessayez et, si cela se reproduit, redémarrez Athar.",
   "Titre du livre, enseignant et liens vers les vidéos du cours et le PDF au-dessus d’une ligne, sur des pages numérotées.",
-  "p. ex. Shaykh Ibn ʿUthaymīn a dit : « … »"
+  "p. ex. Shaykh Ibn ʿUthaymīn a dit : « … »",
+  "Bleu",
+  "Choisissez votre couleur",
+  "Sombre",
+  "Couleur de l’interface",
+  "Clair",
+  "Clair ou sombre ?",
+  "Choisissez une interface claire ou sombre. Les pages de vos notes restent toujours blanches, et vous pouvez changer ce choix à tout moment dans les Paramètres.",
+  "Choisissez la couleur de l’interface, logo compris. Vous pouvez la changer à tout moment dans les Paramètres.",
+  "Rose",
+  "Le thème et la couleur ne modifient que l’interface, logo compris. Les pages des notes restent toujours blanches et les couleurs de vos notes restent telles que vous les avez choisies."
 ]
 
 export default strings

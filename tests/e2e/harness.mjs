@@ -41,9 +41,11 @@ export const failureCount = () => failures
 /** Complete the first-run welcome screens. */
 export async function passWelcome(page) {
   await page.waitForSelector('.onboarding', { timeout: 20000 })
-  await page.click('.onboarding .btn.primary')
-  await page.click('.onboarding .btn.primary')
-  await page.click('.onboarding .btn.primary')
+  // Continue through however many steps the introduction has (older versions had fewer).
+  for (let step = 0; step < 8; step++) {
+    if ((await page.locator('.onboarding:not(.leaving)').count()) === 0) break
+    await page.click('.onboarding .btn.primary')
+  }
   await page.waitForSelector('.onboarding', { state: 'detached' })
 }
 
@@ -120,4 +122,15 @@ export async function insertMenu(page, ...labels) {
     else await item.click()
     await page.waitForTimeout(160)
   }
+}
+
+/**
+ * Wait for a tab switch to finish. Switching tabs crossfades: for a moment the outgoing document stays visible
+ * underneath the incoming one, so ".note-pane:visible" can match both until it is over.
+ */
+export async function tabsSettled(page) {
+  await page.waitForFunction(() => {
+    const shown = [...document.querySelectorAll('.dv-render-overlay')].filter((overlay) => getComputedStyle(overlay).visibility !== 'hidden')
+    return shown.length <= document.querySelectorAll('.dv-groupview').length
+  })
 }

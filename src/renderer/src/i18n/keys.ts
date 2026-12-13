@@ -728,5 +728,15 @@ export const KEYS: string[] = [
   "Try again",
   "Your work is saved. Try again, and if it keeps happening, restart Athar.",
   "Book title, teacher, and links to the lecture videos and PDF above a line, on numbered pages.",
-  "e.g. Shaykh Ibn ʿUthaymīn said: “…”"
+  "e.g. Shaykh Ibn ʿUthaymīn said: “…”",
+  "Blue",
+  "Choose your colour",
+  "Dark",
+  "Interface colour",
+  "Light",
+  "Light or dark?",
+  "Pick a light or a dark interface. Your note pages are always white, and you can change this at any time in Settings.",
+  "Pick the colour of the interface, the logo included. You can change it at any time in Settings.",
+  "Pink",
+  "The theme and colour change the interface only, the logo included. Note pages are always white, and the colours in your notes stay as you chose them."
 ]

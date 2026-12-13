@@ -1,13 +1,25 @@
 /*
- * Design tokens. The light-blue accent is identical in both themes; only the
- * interface surfaces change. Document pages are always pure white (--page).
+ * Design tokens. Two choices shape the interface: the theme (data-theme: white or black surfaces) and the
+ * accent colour (data-accent: blue, the default, or pink). Every tinted surface, glow and shadow is derived
+ * from the accent, so switching it recolours the whole interface, the logo included. Document pages are
+ * always pure white (--page), and the colours inside documents never follow the accent.
  */
 :root {
   --accent: #5bb8f5;
   --accent-strong: #3a9fe6;
   --accent-contrast: #04263d;
-  --accent-soft: rgba(91, 184, 245, 0.16);
-  --accent-softer: rgba(91, 184, 245, 0.08);
+  /* The accent as r, g, b, for see-through tints: rgba(var(--accent-rgb), 0.2). */
+  --accent-rgb: 91, 184, 245;
+  --accent-deep-rgb: 47, 116, 208;
+  --accent-strong-rgb: 58, 159, 230;
+  /* Lighter and darker tones of the accent, for gradients. */
+  --tone-light: #88d1fc;
+  --tone-dark: #3f9ce9;
+  --tone-darkest: #1d5fb8;
+  --logo-top: #8ed4ff;
+  --logo-bottom: #48a8f0;
+  --accent-soft: rgba(var(--accent-rgb), 0.16);
+  --accent-softer: rgba(var(--accent-rgb), 0.08);
   --page: #ffffff;
   --page-ink: #000000;
   --danger: #e5534b;
@@ -19,44 +31,103 @@
   --font-ui: 'Poppins', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-ar-ui: 'Athar Noto Naskh Arabic 100', 'Athar Amiri 100', 'Segoe UI', sans-serif;
   --shadow-pop: 0 10px 34px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.18);
+  /* More blues around the accent, for gradients and the moving light (see motion.css). */
+  --blue-deep: #2f74d0;
+  --blue-sky: #5bb8f5;
+  --blue-ice: #9ee2ff;
+  --blue-flow: linear-gradient(90deg, var(--blue-deep), var(--blue-sky), var(--blue-ice), var(--blue-sky), var(--blue-deep));
+  --blue-fill: linear-gradient(135deg, var(--tone-light) 0%, var(--blue-sky) 48%, var(--tone-dark) 100%);
+  --glow: 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 4px 18px rgba(var(--accent-rgb), 0.3);
+  /* The L: a soft blue shadow along the bottom and left edges, marking what is chosen or raised. */
+  --l-shadow-sm: -2px 2px 0 0 rgba(var(--accent-rgb), 0.45), -5px 5px 12px -5px rgba(var(--accent-rgb), 0.5);
+  --l-shadow: -3px 3px 0 0 rgba(var(--accent-rgb), 0.4), -8px 8px 18px -7px rgba(var(--accent-rgb), 0.5);
+  --l-shadow-lg: -5px 5px 0 -1px rgba(var(--accent-rgb), 0.38), -14px 14px 30px -10px rgba(var(--accent-rgb), 0.5);
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --fast: 0.14s;
+  --med: 0.24s;
 }
 
 :root[data-theme='black'] {
   color-scheme: dark;
   --bg: #000000;
-  --surface: #0b0b0c;
-  --surface-2: #141416;
-  --surface-3: #1d1e21;
-  --hover: rgba(255, 255, 255, 0.07);
-  --active: rgba(255, 255, 255, 0.11);
-  --border: #232428;
-  --border-strong: #34363b;
+  --surface: #070a0f;
+  --surface-2: #0e131b;
+  --surface-3: #16202e;
+  --hover: rgba(var(--accent-rgb), 0.09);
+  --active: rgba(var(--accent-rgb), 0.15);
+  --border: #1a2331;
+  --border-strong: #29374d;
   --text: #e9ebee;
-  --text-dim: #a0a5ad;
-  --text-faint: #6b7078;
-  --workspace: #050506;
-  --page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 6px 24px rgba(0, 0, 0, 0.6);
-  --scrollbar: #2c2e33;
+  --text-dim: #a0a8b4;
+  --text-faint: #6b7584;
+  --workspace: #03060b;
+  /* The window's own colour: title bar, library and tab bar flow into one another without lines. */
+  --chrome: #0e131b;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #0b1119);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.1), 0 6px 26px rgba(0, 0, 0, 0.6);
+  --scrollbar: #25334a;
 }
 
 :root[data-theme='white'] {
   color-scheme: light;
   --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f6f7f9;
-  --surface-3: #eceef2;
-  --hover: rgba(15, 23, 42, 0.06);
-  --active: rgba(15, 23, 42, 0.1);
-  --border: #e3e6ea;
-  --border-strong: #cfd4da;
+  --surface-2: #f2f7fd;
+  --surface-3: #e3eef9;
+  --hover: rgba(var(--accent-deep-rgb), 0.08);
+  --active: rgba(var(--accent-deep-rgb), 0.13);
+  --border: #dbe6f2;
+  --border-strong: #c3d3e6;
   --text: #1c2126;
-  --text-dim: #5d6670;
-  --text-faint: #8f98a3;
-  --workspace: #edf0f3;
-  --page-shadow: 0 0 0 1px rgba(15, 23, 42, 0.08), 0 4px 18px rgba(15, 23, 42, 0.1);
-  --scrollbar: #c9ced6;
-  --accent-contrast: #04263d;
+  --text-dim: #566170;
+  --text-faint: #8a95a3;
+  --workspace: #e7f0fa;
+  --chrome: #f2f7fd;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #e6f0fb);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-deep-rgb), 0.1), 0 4px 20px rgba(var(--accent-deep-rgb), 0.12);
+  --scrollbar: #bacbe0;
   --shadow-pop: 0 10px 34px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.1);
+}
+
+/* ───────── Pink: the same design in pink (the --blue-* names are the accent's tones whatever its colour) ───────── */
+:root[data-accent='pink'] {
+  --accent: #f27db5;
+  --accent-strong: #e0559a;
+  --accent-contrast: #3d0a24;
+  --accent-rgb: 242, 125, 181;
+  --accent-deep-rgb: 201, 54, 128;
+  --accent-strong-rgb: 224, 85, 154;
+  --tone-light: #ffaad2;
+  --tone-dark: #e0559a;
+  --tone-darkest: #a01f5f;
+  --logo-top: #ffb3d8;
+  --logo-bottom: #ea5aa0;
+  --blue-deep: #c93680;
+  --blue-sky: #f27db5;
+  --blue-ice: #ffc6e1;
+}
+:root[data-theme='white'][data-accent='pink'] {
+  --surface-2: #fdf3f8;
+  --surface-3: #f9e3ee;
+  --border: #f1dce7;
+  --border-strong: #e6c3d5;
+  --workspace: #faedf4;
+  --chrome: #fdf3f8;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #f9e6f0);
+  --scrollbar: #e2bdd0;
+}
+:root[data-theme='black'][data-accent='pink'] {
+  --surface: #0f080c;
+  --surface-2: #1a0f15;
+  --surface-3: #2a1822;
+  --border: #2e1a25;
+  --border-strong: #4a2a3b;
+  --workspace: #0a0407;
+  --chrome: #1a0f15;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #150b11);
+  --scrollbar: #4a2a3b;
 }
 
 * {
@@ -104,7 +175,7 @@ body {
 }
 
 ::selection {
-  background: rgba(91, 184, 245, 0.35);
+  background: rgba(var(--accent-rgb), 0.35);
 }
 
 button,

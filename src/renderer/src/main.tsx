@@ -9,6 +9,7 @@ import './styles/layout.css'
 import './styles/editor.css'
 import './styles/pdf.css'
 import './styles/docs.css'
+import './styles/motion.css'
 
 // Arabic text in the interface itself (names, honorific buttons, search) uses these.
 arabicFamily('Noto Naskh Arabic', 1)

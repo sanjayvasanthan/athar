@@ -341,18 +341,18 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
         {draft}
         {selectionBox && active && (
           <g className="ink-selection">
-            <rect x={selectionBox.x - 3 * chrome} y={selectionBox.y - 3 * chrome} width={selectionBox.w + 6 * chrome} height={selectionBox.h + 6 * chrome} fill="rgba(91,184,245,0.08)" stroke="#3a9fe6" strokeWidth={1.2 * chrome} strokeDasharray={`${5 * chrome} ${3 * chrome}`} />
+            <rect x={selectionBox.x - 3 * chrome} y={selectionBox.y - 3 * chrome} width={selectionBox.w + 6 * chrome} height={selectionBox.h + 6 * chrome} style={{ fill: 'rgba(var(--accent-rgb), 0.08)', stroke: 'var(--accent-strong)' }} strokeWidth={1.2 * chrome} strokeDasharray={`${5 * chrome} ${3 * chrome}`} />
             {selected.some((element) => element.type !== 'markup') &&
               [
                 [selectionBox.x, selectionBox.y],
                 [selectionBox.x + selectionBox.w, selectionBox.y],
                 [selectionBox.x, selectionBox.y + selectionBox.h],
                 [selectionBox.x + selectionBox.w, selectionBox.y + selectionBox.h]
-              ].map(([x, y], index) => <rect key={index} x={x - 4.5 * chrome} y={y - 4.5 * chrome} width={9 * chrome} height={9 * chrome} rx={2 * chrome} fill="#ffffff" stroke="#3a9fe6" strokeWidth={1.4 * chrome} style={{ cursor: index === 0 || index === 3 ? 'nwse-resize' : 'nesw-resize' }} />)}
+              ].map(([x, y], index) => <rect key={index} x={x - 4.5 * chrome} y={y - 4.5 * chrome} width={9 * chrome} height={9 * chrome} rx={2 * chrome} fill="#ffffff" strokeWidth={1.4 * chrome} style={{ stroke: 'var(--accent-strong)', cursor: index === 0 || index === 3 ? 'nwse-resize' : 'nesw-resize' }} />)}
           </g>
         )}
         {g?.kind === 'marquee' && (
-          <rect x={Math.min(g.start.x, g.current.x)} y={Math.min(g.start.y, g.current.y)} width={Math.abs(g.current.x - g.start.x)} height={Math.abs(g.current.y - g.start.y)} fill="rgba(91,184,245,0.12)" stroke="#3a9fe6" strokeWidth={chrome} />
+          <rect x={Math.min(g.start.x, g.current.x)} y={Math.min(g.start.y, g.current.y)} width={Math.abs(g.current.x - g.start.x)} height={Math.abs(g.current.y - g.start.y)} style={{ fill: 'rgba(var(--accent-rgb), 0.12)', stroke: 'var(--accent-strong)' }} strokeWidth={chrome} />
         )}
       </svg>
       {(texts.length > 0 || editing) && (

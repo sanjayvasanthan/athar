@@ -216,6 +216,7 @@ export function defaultSettings(platform: Platform = currentPlatform()): Setting
     schemaVersion: SCHEMA_VERSION,
     onboardingDone: false,
     theme: 'white',
+    accent: 'blue',
     defaultPage: defaultPage(),
     defaultFormat: defaultFormat(platform),
     honorifics: defaultHonorifics(),

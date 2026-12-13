@@ -728,7 +728,17 @@ const strings: string[] = [
   "Cuba lagi",
   "Kerja anda telah disimpan. Cuba lagi, dan jika ia berulang, mulakan semula Athar.",
   "Tajuk kitab, guru, dan pautan ke video kuliah serta PDF di atas satu garisan, pada halaman bernombor.",
-  "cth. Syeikh Ibn ʿUthaymīn berkata: “…”"
+  "cth. Syeikh Ibn ʿUthaymīn berkata: “…”",
+  "Biru",
+  "Pilih warna anda",
+  "Gelap",
+  "Warna antara muka",
+  "Cerah",
+  "Cerah atau gelap?",
+  "Pilih antara muka cerah atau gelap. Halaman nota anda sentiasa putih, dan anda boleh menukarnya pada bila-bila masa dalam Tetapan.",
+  "Pilih warna antara muka, termasuk logo. Anda boleh menukarnya pada bila-bila masa dalam Tetapan.",
+  "Merah jambu",
+  "Tema dan warna hanya mengubah antara muka, termasuk logo. Halaman nota sentiasa putih, dan warna dalam nota anda kekal seperti yang anda pilih."
 ]
 
 export default strings
