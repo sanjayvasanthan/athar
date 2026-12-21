@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 ### New
 - Arrange the library by dragging. Notes, books and folders can be put in any order, inside any folder: drop an
