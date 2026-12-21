@@ -29,15 +29,20 @@ function outlineToPath(points: number[][]): string {
  * pressure (simulated from speed for a mouse); pencil is thinner and more even;
  * the highlighter is a flat, constant-width band.
  */
-export function strokePath(stroke: InkStroke): string {
+export function strokeOptions(stroke: InkStroke): { size: number; thinning: number; smoothing: number; streamline: number; simulatePressure: boolean; last: true } {
   const realPressure = stroke.points.some((point) => point[2] !== 0.5)
-  const options =
-    stroke.tool === 'highlighter'
+  const options = stroke.even
+    ? { size: stroke.width, thinning: 0, smoothing: 0.5, streamline: 0, simulatePressure: false }
+    : stroke.tool === 'highlighter'
       ? { size: stroke.width, thinning: 0, smoothing: 0.5, streamline: 0.45, simulatePressure: false }
       : stroke.tool === 'pencil'
         ? { size: stroke.width, thinning: 0.25, smoothing: 0.4, streamline: 0.35, simulatePressure: !realPressure }
         : { size: stroke.width, thinning: 0.55, smoothing: 0.5, streamline: 0.5, simulatePressure: !realPressure }
-  return outlineToPath(getStroke(stroke.points, { ...options, last: true }))
+  return { ...options, last: true }
+}
+
+export function strokePath(stroke: InkStroke): string {
+  return outlineToPath(getStroke(stroke.points, strokeOptions(stroke)))
 }
 
 export function arrowHead(shape: InkShape): string {
@@ -193,6 +198,157 @@ export function rescale<T extends InkElement>(element: T, from: Box, to: Box): T
     case 'markup':
       return element
   }
+}
+
+// ───────────────────────── Rubbing out ─────────────────────────
+
+type InkPoint = [number, number, number]
+
+/** Where (as fractions 0–1 along a→b) the segment is inside the circle, or null. */
+function insideSpan(a: InkPoint, b: InkPoint, center: Point, radius: number): [number, number] | null {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const fx = a[0] - center.x
+  const fy = a[1] - center.y
+  const qa = dx * dx + dy * dy
+  const qc = fx * fx + fy * fy - radius * radius
+  if (qa < 1e-9) return qc <= 0 ? [0, 1] : null
+  const qb = 2 * (fx * dx + fy * dy)
+  const disc = qb * qb - 4 * qa * qc
+  if (disc <= 0) return null
+  const root = Math.sqrt(disc)
+  const t1 = (-qb - root) / (2 * qa)
+  const t2 = (-qb + root) / (2 * qa)
+  if (t2 <= 0 || t1 >= 1) return null
+  return [Math.max(0, t1), Math.min(1, t2)]
+}
+
+const lerp = (a: InkPoint, b: InkPoint, t: number): InkPoint => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+
+const runLength = (run: InkPoint[]): number => {
+  let length = 0
+  for (let i = 1; i < run.length; i++) length += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])
+  return length
+}
+
+/** The parts of a line of points that lie outside the circle. */
+function cutRuns(points: InkPoint[], center: Point, radius: number): InkPoint[][] {
+  if (points.length === 1) {
+    return Math.hypot(points[0][0] - center.x, points[0][1] - center.y) <= radius ? [] : [points]
+  }
+  const runs: InkPoint[][] = []
+  let run: InkPoint[] = []
+  const startsInside = Math.hypot(points[0][0] - center.x, points[0][1] - center.y) <= radius
+  let touched = startsInside
+  if (!startsInside) run.push(points[0])
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const span = insideSpan(a, b, center, radius)
+    if (!span) {
+      run.push(b)
+      continue
+    }
+    touched = true
+    const [t1, t2] = span
+    if (t1 > 0) run.push(lerp(a, b, t1))
+    if (run.length) runs.push(run)
+    run = []
+    if (t2 < 1) run.push(lerp(a, b, t2), b)
+  }
+  if (run.length) runs.push(run)
+  if (!touched) return [points]
+  // A closed outline (rectangle, ellipse) cut somewhere: its first and last pieces meet at the start point, so join them.
+  const last = points[points.length - 1]
+  const closed = last[0] === points[0][0] && last[1] === points[0][1]
+  if (closed && runs.length > 1 && runs[0][0] === points[0] && runs[runs.length - 1].at(-1) === last) {
+    const tail = runs.pop()!
+    runs[0] = [...tail, ...runs[0].slice(1)]
+  }
+  return runs.filter((piece) => piece.length > 1 && runLength(piece) > 0.4)
+}
+
+/** A shape as the lines that draw it, so part of it can be rubbed out. */
+function shapeLines(shape: InkShape): InkPoint[][] {
+  const p = (x: number, y: number): InkPoint => [x, y, 0.5]
+  const box = boundsOf(shape)
+  if (shape.shape === 'rect') {
+    const { x, y, w, h } = box
+    return [[p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h), p(x, y)]]
+  }
+  if (shape.shape === 'ellipse') {
+    const rx = box.w / 2
+    const ry = box.h / 2
+    const steps = Math.max(24, Math.min(160, Math.round((Math.PI * (rx + ry)) / 3)))
+    return [Array.from({ length: steps + 1 }, (_, i) => p(box.x + rx + Math.cos((i / steps) * Math.PI * 2) * rx, box.y + ry + Math.sin((i / steps) * Math.PI * 2) * ry))]
+  }
+  const lines: InkPoint[][] = [[p(shape.x1, shape.y1), p(shape.x2, shape.y2)]]
+  if (shape.shape === 'arrow') {
+    const angle = Math.atan2(shape.y2 - shape.y1, shape.x2 - shape.x1)
+    const size = Math.max(9, shape.width * 3.2)
+    for (const side of [-0.42, 0.42]) {
+      const a = angle + Math.PI + side
+      lines.push([p(shape.x2, shape.y2), p(shape.x2 + Math.cos(a) * size, shape.y2 + Math.sin(a) * size)])
+    }
+  }
+  return lines
+}
+
+/**
+ * Rub out whatever ink lies under a round eraser, like a real eraser: strokes and
+ * shapes are cut where it passes and the pieces either side stay. Highlights over
+ * PDF text lose the part it covers; typed text boxes are left alone.
+ * Returns null when nothing was touched.
+ */
+export function rubOut(elements: InkElement[], center: Point, eraserRadius: number): InkElement[] | null {
+  let changed = false
+  const next: InkElement[] = []
+  for (const element of elements) {
+    if (element.type === 'text') {
+      next.push(element)
+      continue
+    }
+    if (element.type === 'markup') {
+      const rects = element.rects.flatMap((rect) => {
+        const dy = center.y < rect.y ? rect.y - center.y : center.y > rect.y + rect.h ? center.y - rect.y - rect.h : 0
+        if (dy >= eraserRadius) return [rect]
+        const half = Math.sqrt(eraserRadius * eraserRadius - dy * dy)
+        const from = center.x - half
+        const to = center.x + half
+        if (to <= rect.x || from >= rect.x + rect.w) return [rect]
+        const pieces = []
+        if (from > rect.x + 0.5) pieces.push({ ...rect, w: from - rect.x })
+        if (to < rect.x + rect.w - 0.5) pieces.push({ ...rect, x: to, w: rect.x + rect.w - to })
+        return pieces
+      })
+      if (rects.length === element.rects.length && rects.every((rect, i) => rect === element.rects[i])) {
+        next.push(element)
+      } else {
+        changed = true
+        if (rects.length) next.push({ ...element, rects })
+      }
+      continue
+    }
+    // Strokes and shapes: cut the centre line where the ink would touch the eraser.
+    if (!hitTest(element, center, eraserRadius)) {
+      next.push(element)
+      continue
+    }
+    const reach = eraserRadius + element.width / 2
+    const lines = element.type === 'stroke' ? [element.points] : shapeLines(element)
+    const pieces = lines.flatMap((line) => cutRuns(line, center, reach))
+    if (pieces.length === lines.length && pieces.every((piece, i) => piece === lines[i])) {
+      next.push(element)
+      continue
+    }
+    changed = true
+    const base: Omit<InkStroke, 'id' | 'points'> =
+      element.type === 'stroke'
+        ? { type: 'stroke', tool: element.tool, color: element.color, width: element.width, opacity: element.opacity, ...(element.even ? { even: true } : {}) }
+        : { type: 'stroke', tool: 'pen', color: element.color, width: element.width, opacity: element.opacity, even: true }
+    pieces.forEach((points, index) => next.push({ ...base, id: index === 0 ? element.id : newInkId(), points }))
+  }
+  return changed ? next : null
 }
 
 export const newInkId = (): string => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)

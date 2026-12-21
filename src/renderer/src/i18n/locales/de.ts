@@ -738,7 +738,18 @@ const strings: string[] = [
   "Wählen Sie eine helle oder dunkle Oberfläche. Ihre Notizseiten sind immer weiß, und Sie können dies jederzeit in den Einstellungen ändern.",
   "Wählen Sie die Farbe der Oberfläche, einschließlich des Logos. Sie können sie jederzeit in den Einstellungen ändern.",
   "Rosa",
-  "Design und Farbe ändern nur die Oberfläche, einschließlich des Logos. Notizseiten sind immer weiß, und die Farben in Ihren Notizen bleiben so, wie Sie sie gewählt haben."
+  "Design und Farbe ändern nur die Oberfläche, einschließlich des Logos. Notizseiten sind immer weiß, und die Farben in Ihren Notizen bleiben so, wie Sie sie gewählt haben.",
+  "Eine Linie über und unter dem Kasten",
+  "Erläuterungsnotizen",
+  "Zum Wiederholen eines Buches: eine Tabelle seiner Begriffe mit Bedeutung und Beleg unter grauen Abschnittsbalken, die Hauptpunkte nebeneinander, Punkte zum Auswendiglernen und Fragen zur Selbstkontrolle.",
+  "Linien oben und unten",
+  "Wiederholungsblatt",
+  "Notizen Vers für Vers",
+  "Für ein Gedicht oder einen kurzen Text, der wenige Zeilen auf einmal studiert wird: jede Versgruppe in einem Kasten mit Linien, das Arabische über der nummerierten Übersetzung, danach die Erklärung jedes Begriffs und am Ende der ganze Text.",
+  "Für jedes Buch, das ein Lehrer erklärt: eine Inhaltsseite mit der Basmala, dann jedes Kapitel mit den Worten des Autors in einem Kasten mit Linien, einer Zusammenfassung und Themen, in denen die Worte des Lehrers blau, andere Anmerkungen grün und der Koran rot sind.",
+  "Radierer (radiert nur, worüber Sie fahren)",
+  "Strichradierer (entfernt ganze Markierungen)",
+  "Dieser Link führt zu keiner Seite."
 ]
 
 export default strings

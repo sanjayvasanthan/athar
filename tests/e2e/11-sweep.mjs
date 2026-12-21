@@ -290,7 +290,6 @@ if (FROM <= 9) {
 // ── Library menus ──
 const firstRow = page.locator('.sidebar .tree-row', { hasText: /^Untitled note/ }).first()
 await sweepMenu('Library item menu', () => firstRow.click({ button: 'right' }), { skip: ['Delete permanently'] })
-await sweepMenu('Library sort', () => page.locator('.sidebar button[title="Sort"]').click())
 }
 
 if (FROM <= 10) {

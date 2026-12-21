@@ -22,7 +22,7 @@ const waitSaved = () => page.waitForFunction(() => [...document.querySelectorAll
 // ── A note created from a template ──
 await page.click('.sidebar-head button[title^="New note from template"]')
 await page.waitForSelector('.template-card')
-check('built-in templates listed (Blank note and Lesson notes)', (await page.locator('.template-card').count()) === 2)
+check('built-in templates listed (Blank, Lesson, Explanation, Verse-by-verse, Review)', (await page.locator('.template-card').count()) === 5)
 await page.click('.template-card:has-text("Lesson notes")')
 await page.fill('.dialog input[placeholder]', 'Sharḥ Lesson 3')
 await page.click('.dialog .btn.primary')
@@ -78,15 +78,37 @@ await draw([
 ])
 const inkCount = () => page.evaluate(() => document.querySelector('.ink-page .ink-layer svg')?.querySelectorAll(':scope > path, :scope > ellipse').length ?? 0)
 check('pen, highlighter and ellipse drawn on the page', (await inkCount()) === 3, String(await inkCount()))
-await page.click('.note-pane button[title="Eraser"]')
+await page.click('.note-pane button[title^="Stroke eraser"]')
 await draw([
   [sheet.x + 470, sheet.y + 340],
   [sheet.x + 490, sheet.y + 340]
 ])
-check('eraser removes what it touches', (await inkCount()) === 2, String(await inkCount()))
+check('stroke eraser removes what it touches', (await inkCount()) === 2, String(await inkCount()))
 await page.keyboard.press('Control+z')
 await page.waitForTimeout(150)
 check('drawing undo restores it', (await inkCount()) === 3)
+// The normal eraser rubs out only what it passes over: a stroke across the highlight leaves its two ends.
+await page.click('.note-pane button[title^="Eraser"]')
+await draw([
+  [sheet.x + 270, sheet.y + 236],
+  [sheet.x + 270, sheet.y + 288]
+])
+const rubbed = await page.evaluate(() => {
+  const paths = [...document.querySelectorAll('.ink-page .ink-layer svg > path')].filter((path) => path.style.mixBlendMode === 'multiply')
+  return paths.map((path) => {
+    const box = path.getBBox()
+    return [Math.round(box.x), Math.round(box.x + box.width)]
+  })
+})
+rubbed.sort((a, b) => a[0] - b[0])
+check('eraser cuts the highlight in two where it passes', rubbed.length === 2 && (await inkCount()) === 4, JSON.stringify(rubbed))
+// Both ends keep their length; the gap between them is about the eraser's width (14).
+const gap = rubbed.length === 2 ? rubbed[1][0] - rubbed[0][1] : -1
+check('only the part under the eraser is gone', gap >= 10 && gap <= 22 && rubbed.every(([from, to]) => to - from > 120), JSON.stringify({ rubbed, gap }))
+await shot(page, '41b-partial-eraser')
+await page.keyboard.press('Control+z')
+await page.waitForTimeout(150)
+check('undo puts the rubbed part back', (await inkCount()) === 3)
 await shot(page, '41-handwriting')
 await page.keyboard.press('Escape')
 await page.waitForTimeout(200)

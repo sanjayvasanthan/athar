@@ -41,6 +41,8 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
         if (event.key === 'Enter') last ? finish() : go(step + 1)
       }}
     >
+      {/* Only a strip along the top moves the window, so nothing on the card can ever act as a title bar. */}
+      <div className="ob-drag" />
       <div className="card">
         <div key={step} className={`ob-step ${direction}`}>
           {step === 0 && (

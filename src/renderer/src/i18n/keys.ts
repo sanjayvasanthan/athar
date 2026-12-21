@@ -738,5 +738,16 @@ export const KEYS: string[] = [
   "Pick a light or a dark interface. Your note pages are always white, and you can change this at any time in Settings.",
   "Pick the colour of the interface, the logo included. You can change it at any time in Settings.",
   "Pink",
-  "The theme and colour change the interface only, the logo included. Note pages are always white, and the colours in your notes stay as you chose them."
+  "The theme and colour change the interface only, the logo included. Note pages are always white, and the colours in your notes stay as you chose them.",
+  "A line above and below the box",
+  "Explanation notes",
+  "For revising any book: a table of its terms with their meanings and proofs under grey section bars, the main points side by side, points to memorise and questions to test yourself.",
+  "Lines above and below",
+  "Review sheet",
+  "Verse-by-verse notes",
+  "For a poem or short text studied a few lines at a time: each group of verses in a lined box with the Arabic above its numbered translation, then the explanation of each term, and the whole text at the end.",
+  "For any book explained by a teacher: a contents page with the Basmalah, then each chapter with the author’s words in a lined box, a summary, and topics where the teacher’s words are blue, other comments green and the Qur’an red.",
+  "Eraser (rubs out only what you go over)",
+  "Stroke eraser (removes whole marks)",
+  "That link does not point to a page."
 ]

@@ -1,6 +1,6 @@
-import type { CopyOptions, LibraryItem, SortOrder } from '@shared/types'
+import type { CopyOptions, LibraryItem } from '@shared/types'
+import { compareLibraryOrder, compareNames } from '@shared/libraryOrder'
 import { create } from 'zustand'
-import { useSettings } from './settings'
 import { reportError, toast } from './ui'
 import { t } from '../i18n'
 
@@ -56,23 +56,11 @@ export function folderPath(item: LibraryItem, byId = useLibrary.getState().byId)
   return names
 }
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+export const byName = (items: LibraryItem[]): LibraryItem[] => [...items].sort(compareNames)
 
-export function sortItems(items: LibraryItem[], order: SortOrder): LibraryItem[] {
-  const direction = order.dir === 'asc' ? 1 : -1
-  return [...items].sort((a, b) => {
-    // Folders always come before documents.
-    if ((a.kind === 'folder') !== (b.kind === 'folder')) return a.kind === 'folder' ? -1 : 1
-    const primary = order.key === 'name' ? collator.compare(a.name, b.name) : a[order.key] - b[order.key]
-    return (primary || collator.compare(a.name, b.name)) * direction
-  })
-}
-
-export function childrenOf(parentId: string | null, items: LibraryItem[], order: SortOrder): LibraryItem[] {
-  return sortItems(
-    items.filter((item) => item.parentId === parentId && item.deletedAt === null),
-    order
-  )
+/** The live items in a folder, in the order the user arranged them. */
+export function childrenOf(parentId: string | null, items: LibraryItem[]): LibraryItem[] {
+  return items.filter((item) => item.parentId === parentId && item.deletedAt === null).sort(compareLibraryOrder)
 }
 
 /** The folder new items should be created in, based on the current selection. */
@@ -171,6 +159,23 @@ export async function moveItems(ids: string[], parentId: string | null): Promise
   if (parentId) toggleExpanded(parentId, true)
 }
 
+/** Put an item into a folder (null = top level), just before another item there (null = at the end). */
+export async function reorderItem(id: string, parentId: string | null, beforeId: string | null): Promise<void> {
+  // Move it here at once, so the rows glide to their new places as the item is let go; the saved library follows.
+  const { items } = useLibrary.getState()
+  const moved = items.find((item) => item.id === id)
+  if (moved) {
+    const siblings = items.filter((item) => item.parentId === parentId && item.id !== id).sort(compareLibraryOrder)
+    const index = beforeId ? siblings.findIndex((item) => item.id === beforeId) : -1
+    siblings.splice(index < 0 ? siblings.length : index, 0, { ...moved, parentId })
+    const order = new Map(siblings.map((item, place) => [item.id, place]))
+    const next = items.map((item) => (order.has(item.id) ? { ...item, parentId: item.id === id ? parentId : item.parentId, order: order.get(item.id) } : item))
+    useLibrary.setState({ items: next, byId: new Map(next.map((item) => [item.id, item])) })
+  }
+  await run(t('Could not move'), () => api().reorderItem(id, parentId, beforeId))
+  if (parentId) toggleExpanded(parentId, true)
+}
+
 export async function setPinned(id: string, pinned: boolean): Promise<void> {
   await run(t('Could not update the favourite'), () => api().setPinned(id, pinned))
 }
@@ -209,8 +214,4 @@ export async function deletePermanently(ids: string[]): Promise<void> {
 
 export async function emptyTrash(): Promise<void> {
   await run(t('Could not empty the Trash'), () => api().emptyTrash())
-}
-
-export function currentSort(): SortOrder {
-  return useSettings.getState().settings.sort
 }

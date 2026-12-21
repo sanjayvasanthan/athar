@@ -41,7 +41,7 @@ export function SettingsDialog({ initial = 'appearance', onClose, onShowWelcome 
             </button>
           ))}
         </nav>
-        <div className="settings-page">
+        <div className="settings-page" key={section}>
           {section === 'appearance' && <Appearance />}
           {section === 'defaults' && <Defaults />}
           {section === 'drawing' && <Drawing />}

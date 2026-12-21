@@ -738,7 +738,18 @@ const strings: string[] = [
   "Pilih antara muka cerah atau gelap. Halaman nota anda sentiasa putih, dan anda boleh menukarnya pada bila-bila masa dalam Tetapan.",
   "Pilih warna antara muka, termasuk logo. Anda boleh menukarnya pada bila-bila masa dalam Tetapan.",
   "Merah jambu",
-  "Tema dan warna hanya mengubah antara muka, termasuk logo. Halaman nota sentiasa putih, dan warna dalam nota anda kekal seperti yang anda pilih."
+  "Tema dan warna hanya mengubah antara muka, termasuk logo. Halaman nota sentiasa putih, dan warna dalam nota anda kekal seperti yang anda pilih.",
+  "Garisan di atas dan di bawah kotak",
+  "Nota syarah",
+  "Untuk mengulang kaji mana-mana kitab: jadual istilahnya bersama makna dan dalilnya di bawah jalur kelabu bagi setiap bahagian, perkara utama bersebelahan, perkara untuk dihafal dan soalan untuk menguji diri.",
+  "Garisan di atas dan di bawah",
+  "Helaian ulang kaji",
+  "Nota bait demi bait",
+  "Untuk syair atau teks pendek yang dipelajari beberapa baris pada satu masa: setiap kumpulan bait dalam kotak bergaris, teks Arab di atas terjemahannya yang bernombor, kemudian penjelasan setiap istilah, dan teks penuh di akhir.",
+  "Untuk mana-mana kitab yang disyarahkan oleh seorang guru: halaman kandungan dengan Basmalah, kemudian setiap bab dengan kata-kata pengarang dalam kotak bergaris, ringkasan, dan tajuk-tajuk dengan kata-kata guru berwarna biru, komen lain hijau dan al-Quran merah.",
+  "Pemadam (memadam hanya bahagian yang dilalui)",
+  "Pemadam lakaran (membuang seluruh tanda)",
+  "Pautan itu tidak menuju ke mana-mana halaman."
 ]
 
 export default strings

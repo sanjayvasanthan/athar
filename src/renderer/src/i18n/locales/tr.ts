@@ -738,7 +738,18 @@ const strings: string[] = [
   "Açık veya koyu bir arayüz seçin. Not sayfalarınız her zaman beyazdır ve bunu istediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
   "Arayüzün rengini, logo dahil, seçin. İstediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
   "Pembe",
-  "Tema ve renk yalnızca arayüzü, logo dahil, değiştirir. Not sayfaları her zaman beyazdır ve notlarınızdaki renkler seçtiğiniz gibi kalır."
+  "Tema ve renk yalnızca arayüzü, logo dahil, değiştirir. Not sayfaları her zaman beyazdır ve notlarınızdaki renkler seçtiğiniz gibi kalır.",
+  "Kutunun üstünde ve altında birer çizgi",
+  "Şerh notları",
+  "Herhangi bir kitabı tekrar etmek için: gri bölüm şeritleri altında terimleri, anlamları ve delilleriyle bir tablo, yan yana ana noktalar, ezberlenecek noktalar ve kendini sınamak için sorular.",
+  "Üstte ve altta çizgi",
+  "Tekrar sayfası",
+  "Beyit beyit notlar",
+  "Birkaç satır birkaç satır okunan bir manzume veya kısa metin için: her beyit grubu çizgili bir kutuda, Arapçası numaralı tercümesinin üstünde, ardından her terimin açıklaması ve sonda metnin tamamı.",
+  "Bir hocanın şerh ettiği her kitap için: Besmele ile bir içindekiler sayfası, ardından müellifin sözleri çizgili bir kutuda olan her bölüm, bir özet ve hocanın sözlerinin mavi, diğer yorumların yeşil, Kur’an’ın kırmızı olduğu konular.",
+  "Silgi (yalnızca üzerinden geçtiğiniz yeri siler)",
+  "Çizgi silgisi (işaretin tamamını kaldırır)",
+  "Bu bağlantı bir sayfayı göstermiyor."
 ]
 
 export default strings

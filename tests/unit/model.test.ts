@@ -36,7 +36,7 @@ describe('defaults', () => {
 describe('templates', () => {
   it('provides built-in templates that cannot be confused with custom ones', () => {
     const templates = builtinTemplates(defaultPage(), defaultFormat())
-    expect(templates.map((template) => template.id)).toEqual(['builtin-blank', 'builtin-lesson'])
+    expect(templates.map((template) => template.id)).toEqual(['builtin-blank', 'builtin-lesson', 'builtin-explanation', 'builtin-verses', 'builtin-review'])
     expect(templates.every((template) => template.builtin && template.id.startsWith('builtin-'))).toBe(true)
   })
 })
@@ -132,6 +132,24 @@ describe('built-in templates', () => {
     expect(JSON.stringify(lesson.headerFooter?.firstFooter)).toContain('pageNumber')
     expect((lesson.content as { content: unknown[] }).content).toEqual([{ type: 'paragraph', attrs: {} }])
     expect(builtinTemplates(defaultPage(), defaultFormat())[0].headerFooter?.footer).toBeNull()
+  })
+
+  it('gives the study-notes templates their own headings and colours without changing the user’s defaults', () => {
+    const format = defaultFormat('win32')
+    const before = JSON.stringify(format)
+    const templates = builtinTemplates(defaultPage(), format, 'win32')
+    expect(JSON.stringify(format)).toBe(before)
+    for (const id of ['builtin-explanation', 'builtin-verses', 'builtin-review']) {
+      const template = templates.find((entry) => entry.id === id)!
+      expect(template.format.headings[0]).toMatchObject({ sizePt: 18, align: 'center', bold: true })
+      expect(template.format.headings[1]).toMatchObject({ underline: false, align: 'center' })
+      expect(template.format.components.quran.translationColor).toBe('#c00000')
+      expect(JSON.stringify(template.headerFooter?.footer)).toContain('pageNumber')
+      // General templates: nothing tied to a particular book or teacher.
+      const words = JSON.stringify(template.content)
+      for (const name of ['Hisham', 'Haqqan', 'Bayquni', 'Usul', 'Thalathah', 'Wasitiyyah']) expect(words).not.toContain(name)
+    }
+    expect(templates.find((entry) => entry.id === 'builtin-lesson')!.format.headings).toEqual(format.headings)
   })
 
 })

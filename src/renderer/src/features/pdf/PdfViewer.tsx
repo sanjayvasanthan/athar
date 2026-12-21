@@ -37,7 +37,8 @@ import { newInkId } from '../ink/geometry'
 import { copyLink } from '../links/links'
 import { buildAnnotatedPdf } from './exportAnnotated'
 import { PdfPage } from './PdfPage'
-import { extractAllText, openPdf, type PDFDocumentProxy } from './pdfjs'
+import { normalizeForms } from './arabic'
+import { extractAllText, openPdf, PDF_TEXT_VERSION, type PDFDocumentProxy } from './pdfjs'
 import { t } from '../../i18n'
 
 const GAP = 14
@@ -121,6 +122,14 @@ function mergeRects(rects: Rect[]): Rect[] {
     }
   }
   return out
+}
+
+/** The page (1-based) a named or explicit destination in the book points to. */
+async function destinationPage(pdf: PDFDocumentProxy, target: unknown): Promise<number | null> {
+  const dest = typeof target === 'string' ? await pdf.getDestination(target) : (target as unknown[] | null)
+  if (!dest?.[0] && dest?.[0] !== 0) return null
+  const index = typeof dest[0] === 'number' ? dest[0] : await pdf.getPageIndex(dest[0] as Parameters<PDFDocumentProxy['getPageIndex']>[0])
+  return index + 1
 }
 
 function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: PDFDocumentProxy; initial: PdfState; firstSize: Size }): ReactNode {
@@ -307,6 +316,20 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     })
   }, [])
 
+  // Links in the book: web addresses open in the browser, links to another page scroll there.
+  const onLink = useCallback(
+    (link: { url?: string; dest?: unknown }) => {
+      if (link.url) {
+        void window.athar.api.openExternal(link.url)
+        return
+      }
+      void destinationPage(pdf, link.dest)
+        .then((page) => page && goToPage(page, true))
+        .catch(() => toast(t('That link does not point to a page.'), 'error'))
+    },
+    [pdf, goToPage]
+  )
+
   const setZoom = (value: number): void => {
     setFitMode('custom')
     setCustomZoom(Math.max(0.2, Math.min(5, Math.round(value * 100) / 100)))
@@ -318,14 +341,14 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     void (async () => {
       const stored = await window.athar.api.loadPdfText(itemId)
       if (cancelled) return
-      if (stored && stored.length === pageCount) {
-        setPageTexts(stored)
+      if (stored && stored.version >= PDF_TEXT_VERSION && stored.pages.length === pageCount) {
+        setPageTexts(stored.pages)
         return
       }
       const pages = await extractAllText(pdf, () => cancelled, (done) => !cancelled && setIndexed(done))
       if (!pages || cancelled) return
       setPageTexts(pages)
-      await window.athar.api.savePdfText(itemId, pages, pageCount).catch(() => undefined)
+      await window.athar.api.savePdfText(itemId, pages, pageCount, PDF_TEXT_VERSION).catch(() => undefined)
     })()
     return () => {
       cancelled = true
@@ -645,7 +668,15 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
             {panel === 'outline' && <Outline pdf={pdf} onPick={(page) => goToPage(page)} />}
           </div>
         )}
-        <div className="pdf-scroll" ref={scrollRef} onScroll={onScroll} onMouseUp={() => setTimeout(readSelection, 0)} onKeyUp={(event) => event.shiftKey && readSelection()}>
+        <div
+          className="pdf-scroll"
+          ref={scrollRef}
+          onScroll={onScroll}
+          onMouseUp={(event) => event.button === 0 && setTimeout(readSelection, 0)}
+          onKeyUp={(event) => event.shiftKey && readSelection()}
+          // Right-click opens the menu with Copy: put the highlight bar away so it does not cover the menu.
+          onContextMenu={() => setSelection(null)}
+        >
           <div style={{ position: 'relative', width: layout.width, height: layout.height }}>
             {visible.map((index) => (
               <PdfPage
@@ -666,6 +697,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
                 currentHit={searchOpen && activeMatch?.page === index + 1 ? activeMatch.index : -1}
                 flash={flash?.page === index + 1 ? flash.text : ''}
                 onSize={onSize}
+                onLink={onLink}
               />
             ))}
           </div>
@@ -720,7 +752,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
               className="icon-btn"
               title={t('Copy text')}
               onClick={() => {
-                void navigator.clipboard.writeText(window.getSelection()?.toString() ?? selection.text)
+                void navigator.clipboard.writeText(normalizeForms(window.getSelection()?.toString() || selection.text))
                 toast(t('Copied'), 'success')
                 setSelection(null)
               }}
@@ -871,10 +903,8 @@ function Outline({ pdf, onPick }: { pdf: PDFDocumentProxy; onPick: (page: number
 
   const open = async (node: OutlineNode): Promise<void> => {
     try {
-      const dest = typeof node.dest === 'string' ? await pdf.getDestination(node.dest) : (node.dest as unknown[] | null)
-      if (!dest?.[0]) return
-      const index = typeof dest[0] === 'number' ? dest[0] : await pdf.getPageIndex(dest[0] as Parameters<PDFDocumentProxy['getPageIndex']>[0])
-      onPick(index + 1)
+      const page = await destinationPage(pdf, node.dest)
+      if (page) onPick(page)
     } catch {
       toast(t('That entry does not point to a page.'), 'error')
     }

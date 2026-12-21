@@ -1,7 +1,7 @@
 import type { InkElement, InkPages } from '@shared/types'
 import { useCallback, useMemo, useRef, useState } from 'react'
 
-export type ActiveTool = 'pen' | 'pencil' | 'highlighter' | 'eraser' | 'select' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text'
+export type ActiveTool = 'pen' | 'pencil' | 'highlighter' | 'rubber' | 'eraser' | 'select' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text'
 
 export interface ToolStyle {
   color: string
@@ -13,6 +13,7 @@ export const DEFAULT_STYLES: Record<ActiveTool, ToolStyle> = {
   pen: { color: '#1a1a1a', width: 2.5, opacity: 1 },
   pencil: { color: '#4a4a4a', width: 1.6, opacity: 0.85 },
   highlighter: { color: '#ffe14d', width: 16, opacity: 0.4 },
+  rubber: { color: '#000000', width: 14, opacity: 1 },
   eraser: { color: '#000000', width: 14, opacity: 1 },
   select: { color: '#000000', width: 2, opacity: 1 },
   rect: { color: '#cc0000', width: 2, opacity: 1 },

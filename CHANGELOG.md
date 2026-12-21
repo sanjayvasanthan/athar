@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased
+
+### New
+- Arrange the library by dragging. Notes, books and folders can be put in any order, inside any folder: drop an
+  item above or below another to place it there, or on the middle of a folder to put it inside (a folder held
+  under the pointer opens). The order is kept. The sort menu is gone; a library from an earlier version opens
+  in the order it was last sorted, and new items are added at the end of their folder.
+- Three new templates for studying any book, laid out like students' dawrah notes:
+  - **Explanation notes**: a contents page with the Basmalah and the details of the lessons, then chapters with
+    the author's words in a lined grey box, a summary, and topics where the teacher's words are blue, comments
+    from others green (with footnotes), and the Qur'an, ḥadīth and scholars' sayings in their own blocks.
+  - **Verse-by-verse notes**: for a poem or short text, each group of verses in a lined box with the Arabic
+    above its numbered translation, the explanation of each term, a table to compare terms, and the full text.
+  - **Review sheet**: a table of terms under grey section bars, three points side by side with their proofs,
+    points to memorise and questions to test yourself.
+- A shaded box can have a line above and below it (Lines above and below, beside the box colours).
+- A second eraser that works like a real one: it rubs out only the part of a line, shape or highlight that it
+  passes over and leaves the rest. The first eraser, now called the stroke eraser, still removes a whole mark at
+  once and shows a dashed circle.
+- Links in PDF books work: web addresses open in the browser, and links to another page of the book go there.
+
+### Improved
+- Smooth dragging everywhere: a small card with the item's name follows the pointer, a glowing marker glides to
+  the gap it will land in, and the rows slide to their new places. Tabs dragged between panes, the drop cursor
+  inside a note and pane dividers glow and glide too.
+- More motion: folder arrows turn, Settings pages and dialog tabs ease in, the outline and comments panels slide
+  in, find bars drop in, PDF pages fade in as they are drawn, search results and templates arrive one after
+  another, and changing the theme or colour cross-fades the window.
+- A PDF book opens at 136 % the first time, then keeps the zoom it was left at.
+- Arabic in PDF books (for example notes exported from Google Docs) can be selected and copied in the right
+  order, with its vowels, and is found by search. Books already in the library are indexed again when opened.
+
+### Fixed
+- In Settings, “Keyboard shortcuts” was squeezed onto two cramped lines when chosen.
+- In the introduction, parts of the Dark and Pink cards sometimes could not be clicked, because Windows treated
+  them as the title bar.
+- Selecting text in a PDF no longer jumps around or covers more than the pointer went over, and Arabic is
+  highlighted where it is on the page.
+- Right-clicking selected text in a PDF showed the highlight bar on top of the Copy menu.
+
 ## 1.3.0
 
 ### New

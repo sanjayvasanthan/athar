@@ -15,6 +15,13 @@ export function applyThemeToDocument(theme: Settings['theme'], accent: Settings[
   document.documentElement.dataset.accent = accent
 }
 
+/** Changing the theme or colour fades the whole window from the old look to the new one instead of flicking. */
+function crossfade(change: () => void): void {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced || !document.startViewTransition || document.visibilityState !== 'visible') change()
+  else document.startViewTransition(change)
+}
+
 export async function loadSettings(): Promise<Settings> {
   const settings = await window.athar.api.getSettings()
   applyThemeToDocument(settings.theme, settings.accent)
@@ -30,7 +37,7 @@ export function updateSettings(patch: Partial<Settings> | ((current: Settings) =
   const next = typeof patch === 'function' ? patch(current) : { ...current, ...patch }
   useSettings.setState({ settings: next })
   if (next.theme !== current.theme || next.accent !== current.accent) {
-    applyThemeToDocument(next.theme, next.accent)
+    crossfade(() => applyThemeToDocument(next.theme, next.accent))
     void window.athar.api.setTheme(next.theme, next.accent)
   }
   clearTimeout(saveTimer)

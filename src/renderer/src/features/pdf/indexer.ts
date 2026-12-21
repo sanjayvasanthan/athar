@@ -1,5 +1,5 @@
 import { useLibrary } from '../../state/library'
-import { extractAllText, openPdf } from './pdfjs'
+import { extractAllText, openPdf, PDF_TEXT_VERSION } from './pdfjs'
 
 /**
  * Background text indexing for imported PDFs.
@@ -14,12 +14,13 @@ const seen = new Set<string>()
 let running = false
 
 async function indexOne(id: string): Promise<void> {
-  if ((await window.athar.api.loadPdfText(id)) !== null) return
+  const stored = await window.athar.api.loadPdfText(id)
+  if (stored && stored.version >= PDF_TEXT_VERSION) return
   const task = openPdf(id)
   try {
     const pdf = await task.promise
     const pages = await extractAllText(pdf, () => false)
-    if (pages) await window.athar.api.savePdfText(id, pages, pdf.numPages)
+    if (pages) await window.athar.api.savePdfText(id, pages, pdf.numPages, PDF_TEXT_VERSION)
   } finally {
     await task.destroy()
   }

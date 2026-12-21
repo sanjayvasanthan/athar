@@ -29,7 +29,8 @@ async function loadText(item: LibraryItem): Promise<string[]> {
     const hit = cache.get(item.id)
     if (hit && hit.mtimeMs === stat.mtimeMs) return hit.parts
     const raw = await fs.readFile(file, 'utf8')
-    const parts = item.kind === 'note' ? [raw] : (JSON.parse(raw) as string[])
+    const parsed = item.kind === 'note' ? null : (JSON.parse(raw) as string[] | { pages: string[] })
+    const parts = item.kind === 'note' ? [raw] : Array.isArray(parsed) ? parsed : (parsed?.pages ?? [])
     cache.set(item.id, { mtimeMs: stat.mtimeMs, parts })
     return parts
   } catch {

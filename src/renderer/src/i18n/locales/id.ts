@@ -738,7 +738,18 @@ const strings: string[] = [
   "Pilih antarmuka terang atau gelap. Halaman catatan Anda selalu putih, dan Anda dapat mengubahnya kapan saja di Pengaturan.",
   "Pilih warna antarmuka, termasuk logonya. Anda dapat mengubahnya kapan saja di Pengaturan.",
   "Merah muda",
-  "Tema dan warna hanya mengubah antarmuka, termasuk logonya. Halaman catatan selalu putih, dan warna dalam catatan Anda tetap seperti yang Anda pilih."
+  "Tema dan warna hanya mengubah antarmuka, termasuk logonya. Halaman catatan selalu putih, dan warna dalam catatan Anda tetap seperti yang Anda pilih.",
+  "Garis di atas dan di bawah kotak",
+  "Catatan syarah",
+  "Untuk mengulang kitab apa pun: tabel istilah beserta makna dan dalilnya di bawah bilah abu-abu per bagian, poin-poin utama berdampingan, poin untuk dihafal, dan pertanyaan untuk menguji diri.",
+  "Garis di atas dan di bawah",
+  "Lembar murajaah",
+  "Catatan bait per bait",
+  "Untuk syair atau teks pendek yang dipelajari beberapa baris sekaligus: setiap kelompok bait dalam kotak bergaris, teks Arab di atas terjemahannya yang bernomor, lalu penjelasan setiap istilah, dan teks lengkap di akhir.",
+  "Untuk kitab apa pun yang disyarah oleh seorang guru: halaman daftar isi dengan Basmalah, lalu setiap bab dengan perkataan penulis dalam kotak bergaris, ringkasan, dan topik-topik dengan perkataan guru berwarna biru, komentar lain hijau, dan Al-Qur’an merah.",
+  "Penghapus (hanya menghapus bagian yang dilewati)",
+  "Penghapus goresan (menghapus seluruh tanda)",
+  "Tautan itu tidak mengarah ke halaman mana pun."
 ]
 
 export default strings

@@ -111,21 +111,18 @@ check('the title bar and the tab bar are one colour', flush.titleColour === flus
 check('the library starts from that same colour', flush.sidebarTop.startsWith(`linear-gradient(${flush.titleColour}`), flush.sidebarTop)
 
 // ── The chosen file: a blue L-shaped shadow at its bottom-left, no bar ──
+await page.waitForTimeout(450) // a colour change cross-fades first
 const selected = await page.evaluate(() => getComputedStyle(document.querySelector('.tree-row.selected')).boxShadow)
 check('the chosen file has an L shadow (down and to the left), not an inset bar', /-2px 2px 0px 0px/.test(selected) && !selected.includes('inset'), selected)
 
 // ── Dropping onto the library never lights up the whole box ──
-const dropRoot = await page.evaluate(() => {
-  const scroll = document.querySelector('.sidebar-scroll')
-  scroll.classList.add('drop-root')
-  const shadow = getComputedStyle(scroll).boxShadow
-  scroll.classList.remove('drop-root')
-  return shadow
-})
+const dropRoot = await page.evaluate(() => getComputedStyle(document.querySelector('.sidebar-scroll')).boxShadow)
 check('the library box does not light up when something is dragged over it', dropRoot === 'none', dropRoot)
 
 // ── Hovering a button: it turns blue, lifts and gets the corner shadow ──
 const button = page.locator('.sidebar-head .icon-btn').first()
+await page.mouse.move(700, 600) // away from the button, which an earlier step may have left the pointer on
+await page.waitForTimeout(350)
 const still = await button.evaluate((element) => getComputedStyle(element).backgroundColor)
 await button.hover()
 await page.waitForTimeout(350)

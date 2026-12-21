@@ -15,12 +15,26 @@ const TOOLS: { tool: ActiveTool; label: string; icon: ReactNode }[] = [
   { tool: 'pen', label: 'Pen', icon: <PenLine size={16} /> },
   { tool: 'pencil', label: 'Pencil', icon: <Pencil size={16} /> },
   { tool: 'highlighter', label: 'Highlighter', icon: <Highlighter size={16} /> },
-  { tool: 'eraser', label: 'Eraser', icon: <Eraser size={16} /> },
+  { tool: 'rubber', label: 'Eraser (rubs out only what you go over)', icon: <Eraser size={16} /> },
+  { tool: 'eraser', label: 'Stroke eraser (removes whole marks)', icon: <StrokeEraserIcon /> },
   { tool: 'line', label: 'Line (hold Shift to snap)', icon: <Minus size={16} /> },
   { tool: 'arrow', label: 'Arrow (hold Shift to snap)', icon: <ArrowUpRight size={16} /> },
   { tool: 'rect', label: 'Rectangle (hold Shift for a square)', icon: <Square size={16} /> },
   { tool: 'ellipse', label: 'Ellipse (hold Shift for a circle)', icon: <Circle size={16} /> }
 ]
+
+/** A whole squiggle with a small eraser on it: the eraser that takes away a whole mark at once. */
+function StrokeEraserIcon(): ReactNode {
+  return (
+    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 12.5c1.4-6.5 3.6-6.5 4.6-2.6S9.6 13.6 11.2 8.6 13.8 2.6 16 4" />
+      <g transform="translate(9.2 9.2) scale(0.66)" strokeWidth={3}>
+        <path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21" />
+        <path d="m5.082 11.09 8.828 8.828" />
+      </g>
+    </svg>
+  )
+}
 
 interface InkToolbarProps {
   ctl: InkController
@@ -32,8 +46,9 @@ interface InkToolbarProps {
 export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
   const tools = withText ? [...TOOLS, { tool: 'text' as const, label: 'Text note', icon: <Type size={16} /> }] : TOOLS
   const { tool, style } = ctl
-  const showsColor = tool !== 'eraser' && tool !== 'select'
-  const widthRange = tool === 'highlighter' ? [6, 40] : tool === 'eraser' ? [6, 60] : tool === 'text' ? [9, 36] : [0.5, 12]
+  const erases = tool === 'eraser' || tool === 'rubber'
+  const showsColor = !erases && tool !== 'select'
+  const widthRange = tool === 'highlighter' ? [6, 40] : erases ? [6, 60] : tool === 'text' ? [9, 36] : [0.5, 12]
   const hasOpacity = tool === 'pen' || tool === 'pencil' || tool === 'highlighter' || tool === 'rect' || tool === 'ellipse' || tool === 'line' || tool === 'arrow'
 
   return (
@@ -65,7 +80,7 @@ export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
         </Dropdown>
       )}
       {tool !== 'select' && (
-        <label className="tb-slider" title={tool === 'text' ? t('Text size') : tool === 'eraser' ? t('Eraser size') : t('Thickness')}>
+        <label className="tb-slider" title={tool === 'text' ? t('Text size') : erases ? t('Eraser size') : t('Thickness')}>
           <span className="hint">{tool === 'text' ? t('Size') : t('Width')}</span>
           <input type="range" min={widthRange[0]} max={widthRange[1]} step={tool === 'pen' || tool === 'pencil' ? 0.1 : 0.5} value={style.width} onChange={(event) => ctl.setStyle({ width: Number(event.target.value) })} />
           <span className="tb-value">{style.width.toFixed(style.width < 10 ? 1 : 0)}</span>

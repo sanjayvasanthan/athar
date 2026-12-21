@@ -102,6 +102,7 @@ const handlers: Handlers = {
   },
   renameItem: (_event, id, name) => library.rename(id, name),
   moveItems: (_event, ids, parentId) => library.move(ids, parentId),
+  reorderItem: (_event, id, parentId, beforeId) => library.reorder(id, parentId, beforeId),
   setPinned: (_event, id, pinned) => library.setPinned(id, pinned),
   duplicateItem: (_event, id) => library.duplicate(id),
   makeCopy: (_event, id, options) => library.makeCopy(id, options),
@@ -120,7 +121,7 @@ const handlers: Handlers = {
   loadPdfState: (_event, id) => library.loadPdfState(id),
   savePdfState: (_event, state) => library.savePdfState(state),
   loadPdfText: (_event, id) => library.loadPdfText(id),
-  savePdfText: (_event, id, pages, pageCount) => library.savePdfText(id, pages, pageCount),
+  savePdfText: (_event, id, pages, pageCount, version) => library.savePdfText(id, pages, pageCount, version),
   readPdf: (_event, id) => library.readPdf(id),
 
   // ── Templates ──

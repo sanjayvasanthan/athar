@@ -11,6 +11,9 @@ import type {
 
 /** Version 2 (Athar 1.1): Google Docs page sizes, headers and footers, comments, document languages. */
 export const SCHEMA_VERSION = 2
+
+/** Zoom a PDF book opens at the first time (136 %, where 100 % is the page's printed size in points). */
+export const PDF_OPENING_ZOOM = 1.36
 export const APP_NAME = 'Athar'
 export const METHODOLOGY_STATEMENT =
   "Our Islamic methodology is to follow the Qur'an and Sunnah upon the understanding of the Salaf."

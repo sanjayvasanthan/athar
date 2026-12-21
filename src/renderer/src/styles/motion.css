@@ -181,7 +181,9 @@ body,
   transition:
     background-color var(--fast) ease,
     box-shadow var(--med) var(--ease),
-    color var(--fast) ease;
+    color var(--fast) ease,
+    opacity var(--med) ease,
+    transform var(--med) var(--ease);
 }
 .tree-row:hover {
   background-color: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -203,8 +205,67 @@ body,
   background-color: color-mix(in srgb, var(--accent) 24%, transparent);
   box-shadow: var(--l-shadow-sm);
 }
-.sidebar-scroll.drop-root {
-  box-shadow: none;
+/* Arranging the library by dragging. The row being moved fades back while a small card with its name follows the
+   pointer, and a glowing marker glides to the gap it would land in. */
+.sidebar-scroll.tree {
+  position: relative;
+}
+.tree-row.dragging {
+  opacity: 0.4;
+  transform: scale(0.97);
+}
+.drop-marker {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), rgba(var(--accent-rgb), 0.15));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.75);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  transition:
+    transform 0.14s var(--ease),
+    left 0.14s var(--ease),
+    opacity 0.12s ease;
+}
+.drop-marker::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--sidebar-bg);
+}
+.drop-marker.on {
+  opacity: 1;
+}
+.drag-ghost {
+  position: fixed;
+  top: -200px;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 260px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.drag-ghost svg {
+  flex: none;
+  color: var(--accent-strong);
 }
 .sidebar-resizer {
   transition: background-color var(--fast) ease;
@@ -690,6 +751,203 @@ body,
   animation: athar-shimmer 7s ease-in-out infinite;
 }
 
+/* ───────── Dragging, everywhere ───────── */
+@keyframes athar-pop-label {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+}
+/* The tab that follows the pointer is the same tinted card as a dragged library item. */
+.dv-tab-ghost-drag {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface)) !important;
+  color: var(--text) !important;
+  border-radius: 8px;
+}
+/* A pane's split preview fades in and its label pops, then glides between halves as the pointer moves. */
+.athar-dock .dv-drop-target-selection {
+  animation: athar-fade-in 0.16s ease-out;
+}
+.athar-dock .dv-drop-target-selection::after {
+  animation: athar-pop-label 0.26s var(--ease-spring);
+}
+/* The divider between panes glows almost at once under the pointer and while it is dragged. */
+.athar-dock {
+  --dv-active-sash-transition-delay: 0.06s;
+  --dv-active-sash-transition-duration: 0.18s;
+}
+.athar-dock .dv-sash:not(.disabled):hover,
+.athar-dock .dv-sash:not(.disabled):active {
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.7);
+}
+/* Text, pictures and blocks dragged inside a note: the drop cursor glows and glides to where they will land. */
+.prosemirror-dropcursor-block,
+.prosemirror-dropcursor-inline {
+  border-radius: 2px;
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.75);
+  transition:
+    left 0.09s var(--ease),
+    top 0.09s var(--ease),
+    width 0.09s var(--ease);
+  animation: athar-fade-in 0.14s ease-out;
+}
+/* Resizing a table column. */
+.note-content .column-resize-handle {
+  border-radius: 2px;
+  box-shadow: 0 0 8px rgba(var(--accent-rgb), 0.7);
+  animation: athar-fade-in 0.14s ease-out;
+}
+
+/* ───────── Everything else that appears or changes ───────── */
+/* Changing the theme or colour cross-fades the window. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: ease;
+}
+/* Folder arrows turn instead of swapping. */
+.tree-row .chevron svg {
+  transition: transform var(--med) var(--ease);
+}
+.tree-row .chevron svg.open {
+  transform: rotate(90deg);
+}
+/* Settings: each page eases in when chosen. */
+.settings-page {
+  animation: athar-rise-in 0.28s var(--ease);
+}
+/* Tabs inside dialogs (note format, new note defaults): the chosen tab's fields ease in. */
+.tab-strip ~ *,
+.tab-strip + div:not([class]) > * {
+  animation: athar-rise-in 0.24s var(--ease) backwards;
+}
+/* Side panels (outline and comments) slide in beside the page. */
+.side-panel {
+  animation: athar-slide-in-start 0.28s var(--ease);
+}
+@keyframes athar-slide-in-start {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+[dir='rtl'] .side-panel {
+  animation-name: athar-slide-in;
+}
+.comment-card {
+  animation: athar-rise-in 0.3s var(--ease) backwards;
+  transition:
+    border-color var(--fast) ease,
+    box-shadow var(--med) var(--ease),
+    transform var(--med) var(--ease-spring),
+    opacity var(--med) ease;
+}
+.comment-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: var(--l-shadow-sm);
+}
+.comment-card.on {
+  border-color: var(--accent);
+  box-shadow: var(--l-shadow);
+}
+.outline-item,
+.pdf-list-row {
+  transition:
+    background-color var(--fast) ease,
+    color var(--fast) ease,
+    padding var(--med) var(--ease),
+    box-shadow var(--med) var(--ease);
+}
+.outline-item:hover,
+.pdf-list-row:hover {
+  background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+  padding-inline-start: 16px;
+}
+.outline-item.on,
+.pdf-list-row.active {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  box-shadow: var(--l-shadow-sm);
+}
+/* Bars and panels that open over a document drop in. */
+.find-bar,
+.block-panel,
+.pdf-pane .toolbar.secondary {
+  animation: athar-drop-in 0.22s var(--ease);
+}
+.hf-options,
+.hf-label {
+  animation: athar-fade-in 0.2s ease-out;
+}
+.save-state {
+  transition:
+    color var(--med) ease,
+    opacity var(--med) ease;
+}
+/* PDF pages fade in as they are drawn; thumbnails lift under the pointer. */
+.pdf-canvas,
+.thumb-canvas {
+  animation: athar-fade-in 0.3s ease-out;
+}
+.pdf-thumb {
+  transition:
+    transform var(--med) var(--ease-spring),
+    box-shadow var(--med) var(--ease),
+    background-color var(--fast) ease;
+}
+.pdf-thumb:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--l-shadow-sm);
+}
+.pdf-thumb.active {
+  box-shadow: var(--l-shadow);
+}
+/* Search results, templates and other lists arrive one after another. */
+.search-result,
+.template-card,
+.trash-row,
+.honorific-row:not(.head) {
+  animation: athar-rise-in 0.26s var(--ease) backwards;
+}
+.search-result:nth-child(2),
+.template-card:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.search-result:nth-child(3),
+.template-card:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.search-result:nth-child(4),
+.template-card:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.search-result:nth-child(n + 5),
+.template-card:nth-child(n + 5) {
+  animation-delay: 0.12s;
+}
+.empty-state,
+.side-empty {
+  animation: athar-fade-in 0.35s ease-out;
+}
+/* Sliders: the handle grows under the pointer. */
+.tb-slider::-webkit-slider-thumb {
+  transition: transform var(--med) var(--ease-spring);
+}
+.tb-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.ink-color-dot {
+  transition: transform var(--med) var(--ease-spring);
+}
+.icon-btn:hover .ink-color-dot {
+  transform: scale(1.15);
+}
+/* The switch's knob springs across. */
+.switch::after {
+  transition: transform var(--med) var(--ease-spring);
+}
+
 /* ───────── Reduced motion: keep the colours, stop the movement ───────── */
 @media (prefers-reduced-motion: reduce) {
   .btn.primary::before,
@@ -712,7 +970,34 @@ body,
   .dialog,
   .dialog-backdrop,
   .toast,
-  .onboarding .card {
+  .onboarding .card,
+  .athar-dock .dv-drop-target-selection,
+  .athar-dock .dv-drop-target-selection::after,
+  .prosemirror-dropcursor-block,
+  .prosemirror-dropcursor-inline,
+  .note-content .column-resize-handle,
+  .settings-page,
+  .tab-strip ~ *,
+  .tab-strip + div:not([class]) > *,
+  .side-panel,
+  .comment-card,
+  .find-bar,
+  .block-panel,
+  .pdf-pane .toolbar.secondary,
+  .hf-options,
+  .hf-label,
+  .pdf-canvas,
+  .thumb-canvas,
+  .search-result,
+  .template-card,
+  .trash-row,
+  .honorific-row,
+  .empty-state,
+  .side-empty {
+    animation: none !important;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
     animation: none !important;
   }
   * {

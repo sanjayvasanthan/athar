@@ -1,8 +1,6 @@
-import type { LibraryItem, SearchResult, SortKey } from '@shared/types'
+import type { LibraryItem, SearchResult } from '@shared/types'
 import {
-  ArrowUpDown,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   Copy,
   FilePlus2,
@@ -22,26 +20,24 @@ import {
   Trash2
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { Dropdown, MenuList } from '../../components/ui'
 import {
+  byName,
   childrenOf,
   createFolder,
   createNote,
   duplicateItem,
   importPdfs,
   isLive,
-  moveItems,
   renameItem,
+  reorderItem,
   selectItem,
   setPinned,
-  sortItems,
   startRenaming,
   targetFolderId,
   toggleExpanded,
   trashItems,
   useLibrary
 } from '../../state/library'
-import { updateSettings, useSettings } from '../../state/settings'
 import { openContextMenu, openDialog, reportError, type MenuEntry } from '../../state/ui'
 import { closeItemPanels, openItem } from '../../state/workspace'
 import { copyLink } from '../links/links'
@@ -49,8 +45,7 @@ import { queuePdfIndexing } from '../pdf/indexer'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { TemplatesDialog } from '../templates/TemplatesDialog'
 import { t } from '../../i18n'
-
-const DRAG_TYPE = 'application/x-athar-item'
+import { DRAG_TYPE, DropMarker, canDropInto, endTreeDrag, resolveSpot, setDragGhost, setSpot, useTreeDrag, useTreeMotion, zoneFor } from './treeDrag'
 
 export const kindIcon = (item: Pick<LibraryItem, 'kind'>, open = false, size = 15): ReactNode =>
   item.kind === 'folder' ? (
@@ -138,17 +133,44 @@ function droppedPdfPaths(event: DragEvent): string[] {
     .filter(Boolean)
 }
 
-async function handleDrop(event: DragEvent, parentId: string | null): Promise<void> {
+/** While something is dragged over the tree: work out where it would land and show it. */
+function handleDragOver(event: DragEvent): void {
+  const { dragId } = useTreeDrag.getState()
+  const external = !dragId && event.dataTransfer.types.includes('Files')
+  if (!dragId && !external) return
+  const target = event.target as HTMLElement
+  // Favourites are a shortcut list, not a place things can be put.
+  if (target.closest('.fav-row, .sidebar-section')) {
+    setSpot(null)
+    return
+  }
+  const row = target.closest<HTMLElement>('.tree-row[data-tree-id]')
+  const item = row ? useLibrary.getState().byId.get(row.dataset.treeId!) : undefined
+  const spot = row && item ? { id: item.id, zone: zoneFor(event, row, item) } : { id: null, zone: 'end' as const }
+  if (dragId) {
+    // Over the item itself nothing would change, and a folder cannot go inside itself.
+    if (spot.id === dragId || !canDropInto(dragId, resolveSpot(spot).parentId)) {
+      setSpot(null)
+      return
+    }
+  }
   event.preventDefault()
-  event.stopPropagation()
-  const id = event.dataTransfer.getData(DRAG_TYPE)
-  if (id) {
-    if (id !== parentId) await moveItems([id], parentId)
+  event.dataTransfer.dropEffect = external ? 'copy' : 'move'
+  setSpot(spot)
+}
+
+async function handleDrop(event: DragEvent): Promise<void> {
+  event.preventDefault()
+  const { dragId, spot } = useTreeDrag.getState()
+  endTreeDrag()
+  const place = spot ? resolveSpot(spot) : null
+  if (dragId) {
+    if (place) await reorderItem(dragId, place.parentId, place.beforeId)
     return
   }
   if (event.dataTransfer.files.length) {
     const paths = droppedPdfPaths(event)
-    if (paths.length) await importAndOpen(parentId, paths)
+    if (paths.length) await importAndOpen(place?.parentId ?? null, paths)
     else reportError(new Error('Only PDF files can be imported.'))
   }
 }
@@ -163,10 +185,10 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
   const selected = useLibrary((state) => state.selectedId === item.id)
   const renaming = useLibrary((state) => state.renamingId === item.id)
   const items = useLibrary((state) => state.items)
-  const sort = useSettings((state) => state.settings.sort)
-  const [dropTarget, setDropTarget] = useState(false)
+  const dropInside = useTreeDrag((state) => state.spot?.id === item.id && state.spot.zone === 'inside')
+  const dragging = useTreeDrag((state) => state.dragId === item.id)
   const isFolder = item.kind === 'folder'
-  const children = useMemo(() => (isFolder && expanded ? childrenOf(item.id, items, sort) : []), [isFolder, expanded, item.id, items, sort])
+  const children = useMemo(() => (isFolder && expanded ? childrenOf(item.id, items) : []), [isFolder, expanded, item.id, items])
 
   const activate = (): void => {
     selectItem(item.id)
@@ -177,9 +199,13 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
   return (
     <>
       <div
-        className={`tree-row ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''}`}
+        className={`tree-row ${selected ? 'selected' : ''} ${dropInside ? 'drop-target' : ''} ${dragging ? 'dragging' : ''}`}
         style={{ paddingLeft: 4 + depth * 15 }}
         title={item.name}
+        data-tree-id={item.id}
+        data-flip={item.id}
+        data-depth={depth}
+        data-kind={item.kind}
         draggable={!renaming}
         onClick={activate}
         onContextMenu={(event) => {
@@ -189,20 +215,12 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
         onDragStart={(event) => {
           event.dataTransfer.setData(DRAG_TYPE, item.id)
           event.dataTransfer.effectAllowed = 'move'
+          setDragGhost(event, event.currentTarget, item)
+          useTreeDrag.setState({ dragId: item.id, spot: null })
         }}
-        onDragOver={(event) => {
-          if (!isFolder) return
-          event.preventDefault()
-          event.stopPropagation()
-          setDropTarget(true)
-        }}
-        onDragLeave={() => setDropTarget(false)}
-        onDrop={(event) => {
-          setDropTarget(false)
-          if (isFolder) void handleDrop(event, item.id)
-        }}
+        onDragEnd={endTreeDrag}
       >
-        <span className="chevron">{isFolder ? expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} /> : null}</span>
+        <span className="chevron">{isFolder ? <ChevronRight size={13} className={expanded ? 'open' : ''} /> : null}</span>
         {kindIcon(item, expanded)}
         {renaming ? (
           <RenameInput item={item} />
@@ -233,7 +251,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
             <TreeRow key={child.id} item={child} depth={depth + 1} />
           ))}
           {children.length === 0 && (
-            <div className="tree-empty" style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
+            <div className="tree-empty" data-flip={`empty:${item.id}`} style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
               {t('Empty folder')}
             </div>
           )}
@@ -275,26 +293,18 @@ function RenameInput({ item }: { item: LibraryItem }): ReactNode {
   )
 }
 
-const SORT_LABELS: Record<SortKey, string> = { name: 'Name', createdAt: 'Date created', updatedAt: 'Date modified' }
-
 export function Sidebar({ searchQuery, results, searching }: { searchQuery: string; results: SearchResult[] | null; searching: boolean }): ReactNode {
   const items = useLibrary((state) => state.items)
   const byId = useLibrary((state) => state.byId)
   const loaded = useLibrary((state) => state.loaded)
-  const sort = useSettings((state) => state.settings.sort)
-  const [rootDrop, setRootDrop] = useState(false)
+  // Subscribed so the tree re-measures (and its rows glide) whenever a folder opens or closes.
+  useLibrary((state) => state.expanded)
+  const tree = useRef<HTMLDivElement>(null)
+  useTreeMotion(tree)
 
-  const roots = useMemo(() => childrenOf(null, items, sort), [items, sort])
-  const pinned = useMemo(() => sortItems(items.filter((item) => item.pinned && isLive(item, byId)), { key: 'name', dir: 'asc' }), [items, byId])
+  const roots = useMemo(() => childrenOf(null, items), [items])
+  const pinned = useMemo(() => byName(items.filter((item) => item.pinned && isLive(item, byId))), [items, byId])
   const trashCount = useMemo(() => items.filter((item) => item.deletedAt !== null).length, [items])
-
-  const sortMenu: MenuEntry[] = [
-    { heading: t('Sort by') },
-    ...(Object.keys(SORT_LABELS) as SortKey[]).map((key) => ({ label: SORT_LABELS[key], checked: sort.key === key, onSelect: () => updateSettings({ sort: { ...sort, key } }) })),
-    { separator: true },
-    { label: t('Ascending'), checked: sort.dir === 'asc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'asc' } }) },
-    { label: t('Descending'), checked: sort.dir === 'desc', onSelect: () => updateSettings({ sort: { ...sort, dir: 'desc' } }) }
-  ]
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
     if (event.target instanceof HTMLInputElement) return
@@ -324,16 +334,6 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
         <button className="icon-btn" title={t('Import PDF books (Ctrl+O)')} onClick={() => void importAndOpen(targetFolderId())}>
           <FileUp size={16} />
         </button>
-        <Dropdown
-          align="end"
-          trigger={({ onClick }) => (
-            <button className="icon-btn" title={t('Sort')} onClick={onClick}>
-              <ArrowUpDown size={15} />
-            </button>
-          )}
-        >
-          {(close) => <MenuList items={sortMenu} onDone={close} />}
-        </Dropdown>
       </div>
 
       {searchingNow ? (
@@ -342,7 +342,8 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
         </div>
       ) : (
         <div
-          className={`sidebar-scroll ${rootDrop ? 'drop-root' : ''}`}
+          ref={tree}
+          className="sidebar-scroll tree"
           tabIndex={0}
           onKeyDown={onKeyDown}
           onClick={(event) => event.target === event.currentTarget && selectItem(null)}
@@ -356,23 +357,21 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
               { label: t('Import PDFs…'), icon: <FileUp size={15} />, onSelect: () => void importAndOpen(null) }
             ])
           }}
-          onDragOver={(event) => {
-            event.preventDefault()
-            setRootDrop(true)
+          onDragOver={handleDragOver}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSpot(null)
           }}
-          onDragLeave={(event) => event.target === event.currentTarget && setRootDrop(false)}
-          onDrop={(event) => {
-            setRootDrop(false)
-            void handleDrop(event, null)
-          }}
+          onDrop={(event) => void handleDrop(event)}
         >
+          <DropMarker container={tree} />
           {pinned.length > 0 && (
             <>
               <div className="sidebar-section">{t('Favourites')}</div>
               {pinned.map((item) => (
                 <div
                   key={item.id}
-                  className="tree-row"
+                  className="tree-row fav-row"
+                  data-flip={`fav:${item.id}`}
                   style={{ paddingLeft: 8 }}
                   title={item.name}
                   onClick={() => (item.kind === 'folder' ? (toggleExpanded(item.id, true), selectItem(item.id)) : openItem(item.id))}

@@ -18,11 +18,14 @@ export interface LibraryItem {
   pinned: boolean
   /** Timestamp when moved to the trash, or null when live. */
   deletedAt: number | null
+  /** Place among the items in the same folder, as arranged by dragging (lower comes first). */
+  order?: number
   /** PDF only */
   pageCount?: number
   sizeBytes?: number
 }
 
+/** How versions before 1.4 sorted the library; only read once, to keep an older library in the order it was shown. */
 export type SortKey = 'name' | 'createdAt' | 'updatedAt'
 export interface SortOrder {
   key: SortKey
@@ -116,6 +119,8 @@ export interface InkStroke {
   opacity: number
   /** [x, y, pressure] in page coordinates (CSS px at 100 % zoom). */
   points: [number, number, number][]
+  /** Constant width with no pressure taper (pieces of a shape left by the eraser). */
+  even?: boolean
 }
 
 export interface InkShape {

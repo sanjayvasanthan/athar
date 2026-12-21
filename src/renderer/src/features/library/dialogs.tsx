@@ -12,7 +12,7 @@ import { kindIcon } from './Sidebar'
 
 function FolderNode({ folder, depth, items, blocked, chosen, onChoose }: { folder: LibraryItem; depth: number; items: LibraryItem[]; blocked: Set<string>; chosen: string | null; onChoose: (id: string) => void }): ReactNode {
   const [open, setOpen] = useState(depth < 1)
-  const children = useMemo(() => childrenOf(folder.id, items, { key: 'name', dir: 'asc' }).filter((item) => item.kind === 'folder' && !blocked.has(item.id)), [folder.id, items, blocked])
+  const children = useMemo(() => childrenOf(folder.id, items).filter((item) => item.kind === 'folder' && !blocked.has(item.id)), [folder.id, items, blocked])
   return (
     <>
       <div className={`tree-row ${chosen === folder.id ? 'selected' : ''}`} style={{ paddingLeft: 4 + depth * 15 }} onClick={() => onChoose(folder.id)}>
@@ -55,7 +55,7 @@ export function MoveDialog({ item, onClose }: { item: LibraryItem; onClose: () =
     }
     return ids
   }, [item, items])
-  const roots = childrenOf(null, items, { key: 'name', dir: 'asc' }).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
+  const roots = childrenOf(null, items).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
   const submit = (): void => {
     if (chosen !== item.parentId) void moveItems([item.id], chosen)
     onClose()
@@ -181,7 +181,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
 function FolderPicker({ chosen, onChoose, blocked = new Set<string>() }: { chosen: string | null; onChoose: (id: string | null) => void; blocked?: Set<string> }): ReactNode {
   const t = useT()
   const items = useLibrary((state) => state.items)
-  const roots = childrenOf(null, items, { key: 'name', dir: 'asc' }).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
+  const roots = childrenOf(null, items).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
   return (
     <div className="link-list" style={{ height: 220, marginTop: 0 }}>
       <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingLeft: 8 }} onClick={() => onChoose(null)}>

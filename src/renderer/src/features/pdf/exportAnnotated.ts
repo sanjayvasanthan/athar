@@ -1,7 +1,7 @@
 import type { InkElement, InkPages, InkText } from '@shared/types'
 import { BlendMode, LineCapStyle, PDFDocument, rgb, type PDFPage } from 'pdf-lib'
 import { getStroke } from 'perfect-freehand'
-import { arrowHead } from '../ink/geometry'
+import { arrowHead, strokeOptions } from '../ink/geometry'
 
 /**
  * Build an annotated copy of a PDF.
@@ -104,14 +104,7 @@ async function draw(document: PDFDocument, page: PDFPage, element: InkElement): 
   const map = mapperFor(page)
   switch (element.type) {
     case 'stroke': {
-      const outline = getStroke(element.points, {
-        size: element.width,
-        thinning: element.tool === 'highlighter' ? 0 : element.tool === 'pencil' ? 0.25 : 0.55,
-        smoothing: 0.5,
-        streamline: 0.5,
-        simulatePressure: element.tool !== 'highlighter' && !element.points.some((point) => point[2] !== 0.5),
-        last: true
-      }) as [number, number][]
+      const outline = getStroke(element.points, strokeOptions(element)) as [number, number][]
       if (outline.length < 3) return
       page.drawSvgPath(pathOf(outline, map, true), {
         x: 0,

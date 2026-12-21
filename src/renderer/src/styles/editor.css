@@ -517,6 +517,11 @@ textarea.ink-text-edit {
 .note-content .callout > :last-child {
   margin-bottom: 0;
 }
+/* A line above and below, the box running the full width between them. */
+.note-content .callout[data-ruled] {
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+}
 
 /* ───────── Page breaks and pagination spacers ───────── */
 .note-content .page-break {

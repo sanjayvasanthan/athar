@@ -21,6 +21,8 @@ declare module '@tiptap/core' {
       setIslamicFrame: (frame: ComponentFrame | null) => ReturnType
       insertCallout: () => ReturnType
       setCalloutColor: (color: string) => ReturnType
+      /** A line above and below the box, as for the author's text in many students' notes. */
+      setCalloutRuled: (ruled: boolean) => ReturnType
       insertPageBreak: () => ReturnType
     }
   }
@@ -214,6 +216,15 @@ export const IslamicBlock = Node.create({
         ({ commands }) =>
           commands.wrapIn('callout'),
 
+      setCalloutRuled:
+        (ruled) =>
+        ({ state, tr, dispatch }) => {
+          const around = calloutAround(state)
+          if (!around) return false
+          if (dispatch) dispatch(tr.setNodeAttribute(around.pos, 'ruled', ruled))
+          return true
+        },
+
       setCalloutColor:
         (color) =>
         ({ state, tr, dispatch }) => {
@@ -359,6 +370,11 @@ export const Callout = Node.create({
         default: '#f3f3f3',
         parseHTML: (element) => element.getAttribute('data-color') ?? '#f3f3f3',
         renderHTML: (attrs) => ({ 'data-color': attrs.color, style: `--callout-bg: ${attrs.color}` })
+      },
+      ruled: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute('data-ruled'),
+        renderHTML: (attrs) => (attrs.ruled ? { 'data-ruled': '' } : {})
       }
     }
   },

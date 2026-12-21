@@ -88,6 +88,30 @@
   cursor: default;
   user-select: none;
 }
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+/* Links in the book: clickable areas over the page, hidden while drawing. */
+.pdf-links {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.pdf-links.inactive {
+  display: none;
+}
+.pdf-link {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background-color var(--dur-fast, 0.12s) ease;
+}
+.pdf-link:hover {
+  background: rgba(var(--accent-rgb), 0.14);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
 ::highlight(athar-pdf-hit) {
   background-color: rgba(255, 214, 10, 0.5);
 }

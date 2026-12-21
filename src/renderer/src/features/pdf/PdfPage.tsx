@@ -3,7 +3,17 @@ import type { InkElement } from '@shared/types'
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { InkLayer } from '../ink/InkLayer'
 import type { InkController } from '../ink/controller'
-import { clearPageHighlights, pdfjs, setPageHighlights, type PDFDocumentProxy } from './pdfjs'
+import { bindTextLayer, clearPageHighlights, pageTextContent, pdfjs, setPageHighlights, type PDFDocumentProxy } from './pdfjs'
+
+/** A link in the book, in page units at 100 %. */
+interface PageLink {
+  x: number
+  y: number
+  w: number
+  h: number
+  url?: string
+  dest?: unknown
+}
 
 interface PdfPageProps {
   pdf: PDFDocumentProxy
@@ -26,6 +36,8 @@ interface PdfPageProps {
   currentHit: number
   flash: string
   onSize: (number: number, width: number, height: number) => void
+  /** Follow a link: a web address, or a place in the book. */
+  onLink: (link: { url?: string; dest?: unknown }) => void
 }
 
 const MAX_CANVAS_PIXELS = 20_000_000
@@ -60,10 +72,11 @@ function indexTextLayer(container: HTMLElement): { text: string; rangeFor: (star
 }
 
 export const PdfPage = memo(function PdfPage(props: PdfPageProps): ReactNode {
-  const { pdf, viewerKey, number, width, height, top, left, zoom, renderZoom, elements, ctl, annotating, searchQuery, currentHit, flash, onSize } = props
+  const { pdf, viewerKey, number, width, height, top, left, zoom, renderZoom, elements, ctl, annotating, searchQuery, currentHit, flash, onSize, onLink } = props
   const canvasHolder = useRef<HTMLDivElement>(null)
   const textLayer = useRef<HTMLDivElement>(null)
   const [textVersion, setTextVersion] = useState(0)
+  const [links, setLinks] = useState<PageLink[]>([])
   const highlightKey = `${viewerKey}:${number}`
 
   // Bitmap
@@ -105,16 +118,49 @@ export const PdfPage = memo(function PdfPage(props: PdfPageProps): ReactNode {
     let cancelled = false
     const container = textLayer.current
     if (!container) return
+    let unbind: (() => void) | null = null
     void (async () => {
       try {
         const page = await pdf.getPage(number)
+        // Arabic is put into reading order first, so selecting and copying it work (see arabic.ts).
+        const content = await pageTextContent(page)
         if (cancelled) return
         container.replaceChildren()
-        const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container, viewport: page.getViewport({ scale: 1 }) })
+        const layer = new pdfjs.TextLayer({ textContentSource: content, container, viewport: page.getViewport({ scale: 1 }) })
         await layer.render()
-        if (!cancelled) setTextVersion((value) => value + 1)
+        if (cancelled) return
+        unbind = bindTextLayer(container)
+        setTextVersion((value) => value + 1)
       } catch {
         // A page without extractable text simply has no selectable layer.
+      }
+    })()
+    return () => {
+      cancelled = true
+      unbind?.()
+    }
+  }, [pdf, number])
+
+  // Links
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const page = await pdf.getPage(number)
+        const viewport = page.getViewport({ scale: 1 })
+        const annotations = (await page.getAnnotations({ intent: 'display' })) as { subtype: string; rect: number[]; url?: string; unsafeUrl?: string; dest?: unknown }[]
+        if (cancelled) return
+        const found: PageLink[] = []
+        for (const annotation of annotations) {
+          if (annotation.subtype !== 'Link') continue
+          const url = annotation.url ?? (annotation.unsafeUrl && /^(https?|mailto):/i.test(annotation.unsafeUrl) ? annotation.unsafeUrl : undefined)
+          if (!url && !annotation.dest) continue
+          const [x1, y1, x2, y2] = viewport.convertToViewportRectangle(annotation.rect)
+          found.push({ x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1), url, dest: annotation.dest })
+        }
+        setLinks(found)
+      } catch {
+        // No links then.
       }
     })()
     return () => {
@@ -160,6 +206,24 @@ export const PdfPage = memo(function PdfPage(props: PdfPageProps): ReactNode {
     <div className="pdf-page" data-page={number} style={{ top, left, width: width * zoom, height: height * zoom, ['--scale-factor' as string]: zoom }}>
       <div className="pdf-canvas" ref={canvasHolder} />
       <div className={`textLayer ${annotating ? 'inactive' : ''}`} ref={textLayer} />
+      {links.length > 0 && (
+        <div className={`pdf-links ${annotating ? 'inactive' : ''}`}>
+          {links.map((link, index) => (
+            <a
+              key={index}
+              className="pdf-link"
+              href={link.url ?? '#'}
+              title={link.url ?? undefined}
+              draggable={false}
+              style={{ left: link.x * zoom, top: link.y * zoom, width: link.w * zoom, height: link.h * zoom }}
+              onClick={(event) => {
+                event.preventDefault()
+                onLink(link)
+              }}
+            />
+          ))}
+        </div>
+      )}
       <InkLayer page={number - 1} elements={elements} width={width} height={height} scale={zoom} zoom={zoom} ctl={ctl} active={annotating} />
     </div>
   )

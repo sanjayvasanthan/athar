@@ -226,9 +226,13 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
       case 'blockquote':
         out.push(...blockNodes(node.content, context, { ...extra, indent: { left: 400 }, border: { left: { style: BorderStyle.SINGLE, size: 12, color: 'B9C4CF', space: 8 } } }, listDepth))
         break
-      case 'callout':
-        out.push(...blockNodes(node.content, context, { ...extra, shading: { type: ShadingType.CLEAR, color: 'auto', fill: hex(node.attrs?.color) ?? 'F3F3F3' } }, listDepth))
+      case 'callout': {
+        // Word joins neighbouring paragraphs with the same borders into one box, so the lines sit above the first and below the last.
+        const rule = { style: BorderStyle.SINGLE, size: 6, color: '000000', space: 4 }
+        const ruled = node.attrs?.ruled ? { border: { top: rule, bottom: rule } } : {}
+        out.push(...blockNodes(node.content, context, { ...extra, ...ruled, shading: { type: ShadingType.CLEAR, color: 'auto', fill: hex(node.attrs?.color) ?? 'F3F3F3' } }, listDepth))
         break
+      }
       case 'horizontalRule':
         out.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '8A8A8A', space: 1 } }, spacing: { after: 160 }, children: [] }))
         break

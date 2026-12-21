@@ -738,7 +738,18 @@ const strings: string[] = [
   "Choisissez une interface claire ou sombre. Les pages de vos notes restent toujours blanches, et vous pouvez changer ce choix à tout moment dans les Paramètres.",
   "Choisissez la couleur de l’interface, logo compris. Vous pouvez la changer à tout moment dans les Paramètres.",
   "Rose",
-  "Le thème et la couleur ne modifient que l’interface, logo compris. Les pages des notes restent toujours blanches et les couleurs de vos notes restent telles que vous les avez choisies."
+  "Le thème et la couleur ne modifient que l’interface, logo compris. Les pages des notes restent toujours blanches et les couleurs de vos notes restent telles que vous les avez choisies.",
+  "Une ligne au-dessus et au-dessous de l’encadré",
+  "Notes d’explication",
+  "Pour réviser n’importe quel livre : un tableau de ses termes avec leur sens et leurs preuves sous des bandes grises de section, les points principaux côte à côte, des points à mémoriser et des questions pour vous tester.",
+  "Lignes au-dessus et au-dessous",
+  "Fiche de révision",
+  "Notes vers par vers",
+  "Pour un poème ou un texte court étudié quelques lignes à la fois : chaque groupe de vers dans un encadré ligné, l’arabe au-dessus de sa traduction numérotée, puis l’explication de chaque terme, et le texte entier à la fin.",
+  "Pour tout livre expliqué par un enseignant : une page de sommaire avec la Basmala, puis chaque chapitre avec les mots de l’auteur dans un encadré ligné, un résumé, et des sujets où les mots de l’enseignant sont en bleu, les autres commentaires en vert et le Coran en rouge.",
+  "Gomme (efface seulement là où vous passez)",
+  "Gomme à traits (supprime des tracés entiers)",
+  "Ce lien ne mène à aucune page."
 ]
 
 export default strings

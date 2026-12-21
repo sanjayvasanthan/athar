@@ -72,6 +72,8 @@ export interface AtharApi {
   importPdfs(parentId: string | null, paths: string[] | null): Promise<LibraryItem[]>
   renameItem(id: string, name: string): Promise<void>
   moveItems(ids: string[], parentId: string | null): Promise<void>
+  /** Put an item into a folder (null = top level), just before another item there (null = at the end). */
+  reorderItem(id: string, parentId: string | null, beforeId: string | null): Promise<void>
   setPinned(id: string, pinned: boolean): Promise<void>
   duplicateItem(id: string): Promise<LibraryItem>
   makeCopy(id: string, options: CopyOptions): Promise<LibraryItem>
@@ -90,8 +92,9 @@ export interface AtharApi {
   loadPdfState(id: string): Promise<PdfState>
   savePdfState(state: PdfState): Promise<void>
   /** Extracted page text, or null when the PDF has not been indexed yet. */
-  loadPdfText(id: string): Promise<string[] | null>
-  savePdfText(id: string, pages: string[], pageCount: number): Promise<void>
+  /** The book's extracted page text, with the version of the extraction that produced it (1 for older files). */
+  loadPdfText(id: string): Promise<{ version: number; pages: string[] } | null>
+  savePdfText(id: string, pages: string[], pageCount: number, version: number): Promise<void>
   readPdf(id: string): Promise<Uint8Array>
 
   // Templates
@@ -140,6 +143,7 @@ export const API_METHODS = [
   'importPdfs',
   'renameItem',
   'moveItems',
+  'reorderItem',
   'setPinned',
   'duplicateItem',
   'makeCopy',

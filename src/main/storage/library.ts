@@ -1,4 +1,4 @@
-import { EMPTY_DOC, SCHEMA_VERSION, defaultFormat, defaultHeaderFooter, defaultPage, withDefaults } from '@shared/defaults'
+import { EMPTY_DOC, PDF_OPENING_ZOOM, SCHEMA_VERSION, defaultFormat, defaultHeaderFooter, defaultPage, withDefaults } from '@shared/defaults'
 import type { CopyOptions, HeaderFooter, LibraryItem, NoteDoc, PdfState, VersionInfo } from '@shared/types'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -6,6 +6,7 @@ import { promises as fs } from 'node:fs'
 import { basename, extname } from 'node:path'
 import { SerialQueue, readJsonSafe, removeQuiet, writeFileAtomic, writeJsonAtomic } from './atomic'
 import { migrate } from './migrations'
+import { compareLibraryOrder, legacyCompare } from '@shared/libraryOrder'
 import { assertId, paths } from './paths'
 import { getSettings, getTemplate } from './settings'
 
@@ -44,7 +45,42 @@ class Library {
         if (item?.id) this.items.set(item.id, { ...item, pinned: !!item.pinned, deletedAt: item.deletedAt ?? null })
       }
     }
+    await this.placeUnordered()
     this.loaded = true
+  }
+
+  /**
+   * Give every item without a place (a library from before 1.4) one after the items that have one, in the order the
+   * library was sorted in until then, so it looks the same the first time it is opened. Kept in memory until the next
+   * change is saved, which always gives the same result.
+   */
+  private async placeUnordered(): Promise<void> {
+    const loose = [...this.items.values()].filter((item) => typeof item.order !== 'number')
+    if (!loose.length) return
+    const sort = (await getSettings()).sort ?? { key: 'name', dir: 'asc' }
+    const byParent = new Map<string | null, LibraryItem[]>()
+    for (const item of loose) byParent.set(item.parentId, [...(byParent.get(item.parentId) ?? []), item])
+    for (const [parentId, group] of byParent) {
+      let next = this.nextOrder(parentId)
+      for (const item of group.sort(legacyCompare(sort))) item.order = next++
+    }
+  }
+
+  /** The place after the last item in a folder. */
+  private nextOrder(parentId: string | null): number {
+    let max = -1
+    for (const item of this.childrenOf(parentId)) if (typeof item.order === 'number' && item.order > max) max = item.order
+    return max + 1
+  }
+
+  /** The items in a folder, trashed ones included, in their library order. */
+  private ordered(parentId: string | null): LibraryItem[] {
+    return this.childrenOf(parentId).sort(compareLibraryOrder)
+  }
+
+  /** Number the items in a folder 0, 1, 2… in the given order. */
+  private renumber(siblings: LibraryItem[]): void {
+    siblings.forEach((item, index) => (item.order = index))
   }
 
   private async persist(): Promise<void> {
@@ -123,7 +159,8 @@ class Library {
       createdAt: now,
       updatedAt: now,
       pinned: false,
-      deletedAt: null
+      deletedAt: null,
+      order: this.nextOrder(parent)
     }
     this.items.set(item.id, item)
     return item
@@ -198,16 +235,37 @@ class Library {
       for (const id of ids) {
         const item = this.items.get(id)
         if (!item || item.parentId === target) continue
-        if (item.kind === 'folder' && target !== null) {
-          // A folder cannot be moved into itself or one of its own subfolders.
-          if (target === item.id || this.descendants(item.id).some((child) => child.id === target)) {
-            throw new Error(`“${item.name}” cannot be moved into itself.`)
-          }
-        }
-        item.name = this.uniqueName(target, item.name, item.id)
-        item.parentId = target
-        item.updatedAt = Date.now()
+        this.moveInto(item, target)
+        item.order = this.nextOrder(target)
       }
+    })
+  }
+
+  /** Change an item's folder, refusing to put a folder inside itself. */
+  private moveInto(item: LibraryItem, target: string | null): void {
+    if (item.kind === 'folder' && target !== null) {
+      // A folder cannot be moved into itself or one of its own subfolders.
+      if (target === item.id || this.descendants(item.id).some((child) => child.id === target)) {
+        throw new Error(`“${item.name}” cannot be moved into itself.`)
+      }
+    }
+    item.name = this.uniqueName(target, item.name, item.id)
+    item.parentId = target
+    item.updatedAt = Date.now()
+  }
+
+  /** Drag and drop in the library: put an item into a folder, just before another item there (null = at the end). */
+  reorder(id: string, parentId: string | null, beforeId: string | null): Promise<void> {
+    return this.mutate(() => {
+      const item = this.items.get(id)
+      if (!item || id === beforeId) return
+      const target = this.validParent(parentId)
+      if (parentId !== null && target === null) throw new Error('The destination folder no longer exists.')
+      if (item.parentId !== target) this.moveInto(item, target)
+      const siblings = this.ordered(target).filter((sibling) => sibling.id !== id)
+      const index = beforeId ? siblings.findIndex((sibling) => sibling.id === beforeId) : -1
+      siblings.splice(index < 0 ? siblings.length : index, 0, item)
+      this.renumber(siblings)
     })
   }
 
@@ -232,13 +290,20 @@ class Library {
       if (source.kind === 'folder' && target !== null && (target === source.id || this.descendants(source.id).some((child) => child.id === target))) {
         throw new Error('A folder cannot be copied into itself.')
       }
-      return this.copyInto(source, target, options.name.trim() || source.name, options)
+      const copy = await this.copyInto(source, target, options.name.trim() || source.name, options)
+      // A copy made in the same folder goes just below the original.
+      if (target === source.parentId) {
+        const siblings = this.ordered(target).filter((sibling) => sibling.id !== copy.id)
+        siblings.splice(siblings.indexOf(source) + 1, 0, copy)
+        this.renumber(siblings)
+      }
+      return copy
     })
   }
 
   private async copyInto(source: LibraryItem, parentId: string | null, name: string, options: CopyOptions): Promise<LibraryItem> {
     // Take the list of children before the copy exists, so a folder copied next to itself is not walked twice.
-    const children = source.kind === 'folder' ? this.childrenOf(source.id).filter((child) => child.deletedAt === null) : []
+    const children = source.kind === 'folder' ? this.ordered(source.id).filter((child) => child.deletedAt === null) : []
     const copy = this.newItem(source.kind, parentId, name)
     copy.pageCount = source.pageCount
     copy.sizeBytes = source.sizeBytes
@@ -279,7 +344,10 @@ class Library {
         if (!item) continue
         item.deletedAt = null
         // If the original folder is gone (or itself in the trash), restore to the top level.
-        if (item.parentId !== null && !this.isLive(item.parentId)) item.parentId = null
+        if (item.parentId !== null && !this.isLive(item.parentId)) {
+          item.parentId = null
+          item.order = this.nextOrder(null)
+        }
         item.name = this.uniqueName(item.parentId, item.name, item.id)
       }
     })
@@ -455,8 +523,9 @@ class Library {
       annotations: {},
       bookmarks: [],
       lastPage: 1,
-      zoom: 1,
-      fitMode: 'width',
+      // A book opens at 136 % the first time; after that it keeps whatever zoom it was left at.
+      zoom: PDF_OPENING_ZOOM,
+      fitMode: 'custom',
       updatedAt: 0
     }
     return stored ? { ...fallback, ...migrate('pdfState', stored), id } : fallback
@@ -467,13 +536,15 @@ class Library {
     await writeJsonAtomic(paths.pdfState(state.id), { ...state, schemaVersion: SCHEMA_VERSION, updatedAt: Date.now() })
   }
 
-  async loadPdfText(id: string): Promise<string[] | null> {
-    const pages = await readJsonSafe<string[]>(paths.pdfText(assertId(id)))
-    return Array.isArray(pages) ? pages : null
+  /** Older files hold just the array of pages (version 1). */
+  async loadPdfText(id: string): Promise<{ version: number; pages: string[] } | null> {
+    const stored = await readJsonSafe<string[] | { version: number; pages: string[] }>(paths.pdfText(assertId(id)))
+    if (Array.isArray(stored)) return { version: 1, pages: stored }
+    return stored && Array.isArray(stored.pages) ? { version: Number(stored.version) || 1, pages: stored.pages } : null
   }
 
-  async savePdfText(id: string, pages: string[], pageCount: number): Promise<void> {
-    await writeJsonAtomic(paths.pdfText(assertId(id)), pages, false)
+  async savePdfText(id: string, pages: string[], pageCount: number, version = 1): Promise<void> {
+    await writeJsonAtomic(paths.pdfText(assertId(id)), { version, pages }, false)
     await this.mutate(() => {
       const item = this.items.get(id)
       if (item) item.pageCount = pageCount

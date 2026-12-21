@@ -25,11 +25,11 @@ function dot(size: number, color: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}"><circle cx="${c}" cy="${c}" r="${size / 2}" fill="${color}" stroke="${rim(color)}" stroke-width="1"/></svg>`
 }
 
-function ring(diameter: number, stroke = '#1a1a1a'): string {
+function ring(diameter: number, stroke = '#1a1a1a', dashed = false): string {
   const d = Math.max(6, Math.min(120, diameter))
   const box = Math.ceil(d + 4)
   const c = box / 2
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="rgba(255,255,255,0.25)" stroke="#ffffff" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${d / 2}" fill="none" stroke="${stroke}" stroke-width="1"/></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}"><circle cx="${c}" cy="${c}" r="${d / 2}" fill="rgba(255,255,255,0.25)" stroke="#ffffff" stroke-width="2.5"/><circle cx="${c}" cy="${c}" r="${d / 2}" fill="none" stroke="${stroke}" stroke-width="1"${dashed ? ' stroke-dasharray="3 2"' : ''}/></svg>`
 }
 
 function pen(color: string): string {
@@ -43,9 +43,10 @@ function pen(color: string): string {
 export function drawCursor(style: DrawCursor, size: number, color: string, strokeWidth: number, tool: string, zoom: number): string {
   if (tool === 'select') return 'default'
   if (tool === 'text') return 'text'
-  if (tool === 'eraser') {
+  if (tool === 'eraser' || tool === 'rubber') {
     const d = strokeWidth * zoom
-    return svgCursor(ring(d), Math.ceil(d + 4) / 2, Math.ceil(d + 4) / 2, 'cell')
+    // The stroke eraser, which takes whole marks, has a dashed ring.
+    return svgCursor(ring(d, '#1a1a1a', tool === 'eraser'), Math.ceil(d + 4) / 2, Math.ceil(d + 4) / 2, 'cell')
   }
   switch (style) {
     case 'crosshair':

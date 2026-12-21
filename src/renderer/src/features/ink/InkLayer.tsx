@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactP
 import { useSettings } from '../../state/settings'
 import type { InkController } from './controller'
 import { drawCursor } from './cursor'
-import { arrowHead, boundsOf, boxesIntersect, hitTest, newInkId, rescale, strokePath, translate, unionBounds, type Box, type Point } from './geometry'
+import { arrowHead, boundsOf, boxesIntersect, hitTest, newInkId, rescale, rubOut, strokePath, translate, unionBounds, type Box, type Point } from './geometry'
 
 interface InkLayerProps {
   page: number
@@ -26,6 +26,8 @@ type Gesture =
   | { kind: 'stroke'; points: [number, number, number][] }
   | { kind: 'shape'; start: Point; current: Point; constrain: boolean }
   | { kind: 'erase'; erased: Set<string> }
+  /** The partial eraser: the page as it looks so far, and where the eraser last was. */
+  | { kind: 'rub'; working: InkElement[]; last: Point; changed: boolean }
   | { kind: 'move'; start: Point; current: Point }
   | { kind: 'resize'; handle: Handle; origin: Box; current: Point }
   | { kind: 'marquee'; start: Point; current: Point }
@@ -134,6 +136,7 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
   const g = gesture.current
   let shown = elements
   if (g?.kind === 'erase' && g.erased.size) shown = elements.filter((element) => !g.erased.has(element.id))
+  else if (g?.kind === 'rub') shown = g.working
   const selected = shown.filter((element) => selectedIds.includes(element.id))
   const baseBox = unionBounds(selected)
   if (g?.kind === 'move' && selected.length) {
@@ -161,6 +164,22 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
   const topElementAt = (point: Point): InkElement | undefined => {
     for (let i = elements.length - 1; i >= 0; i--) if (hitTest(elements[i], point, 5 * chrome)) return elements[i]
     return undefined
+  }
+
+  /** Rub out along the path from the eraser's last spot to `to`, in steps small enough to leave no gaps. */
+  const rubTo = (current: Extract<Gesture, { kind: 'rub' }>, to: Point): void => {
+    const radius = ctl.style.width / 2
+    const distance = Math.hypot(to.x - current.last.x, to.y - current.last.y)
+    const steps = Math.max(1, Math.ceil(distance / Math.max(1, radius * 0.5)))
+    for (let i = 1; i <= steps; i++) {
+      const point = { x: current.last.x + ((to.x - current.last.x) * i) / steps, y: current.last.y + ((to.y - current.last.y) * i) / steps }
+      const next = rubOut(current.working, point, radius)
+      if (next) {
+        current.working = next
+        current.changed = true
+      }
+    }
+    current.last = to
   }
 
   const finishText = (element: InkText, value: string, measuredHeight: number): void => {
@@ -208,6 +227,14 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
       gesture.current = { kind: 'stroke', points: [[point.x, point.y, event.pressure || 0.5]] }
     } else if (isShapeTool(tool)) {
       gesture.current = { kind: 'shape', start: point, current: point, constrain: event.shiftKey }
+    } else if (tool === 'rubber') {
+      const rub: Gesture = { kind: 'rub', working: elements, last: point, changed: false }
+      const next = rubOut(elements, point, ctl.style.width / 2)
+      if (next) {
+        rub.working = next
+        rub.changed = true
+      }
+      gesture.current = rub
     } else if (tool === 'eraser') {
       const erased = new Set<string>()
       for (const element of elements) if (hitTest(element, point, ctl.style.width / 2)) erased.add(element.id)
@@ -251,6 +278,9 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
       for (const element of elements) {
         if (!current.erased.has(element.id) && hitTest(element, point, ctl.style.width / 2)) current.erased.add(element.id)
       }
+    } else if (current.kind === 'rub') {
+      const samples = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
+      for (const sample of samples.length ? samples : [native]) rubTo(current, toPage(sample))
     } else if (current.kind === 'shape') {
       current.current = toPage(event)
       current.constrain = event.shiftKey
@@ -279,6 +309,8 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
         const shape: InkShape = { id: newInkId(), type: 'shape', shape: tool, color: ctl.style.color, width: ctl.style.width, opacity: ctl.style.opacity, x1: current.start.x, y1: current.start.y, x2: end.x, y2: end.y }
         ctl.commit(page, [...elements, shape])
       }
+    } else if (current.kind === 'rub') {
+      if (current.changed) ctl.commit(page, current.working)
     } else if (current.kind === 'erase') {
       if (current.erased.size) ctl.commit(page, elements.filter((element) => !current.erased.has(element.id)))
     } else if (current.kind === 'move') {

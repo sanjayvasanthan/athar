@@ -96,6 +96,9 @@ export function BlockPanel({ editor, onDocumentStyles }: { editor: Editor; onDoc
             {t('Custom')}
             <input type="color" className="swatch-input" value={/^#[0-9a-f]{6}$/i.test(callout.node.attrs.color) ? callout.node.attrs.color : '#f3f3f3'} onChange={(event) => editor.commands.setCalloutColor(event.target.value)} />
           </label>
+          <button className={`icon-btn ${callout.node.attrs.ruled ? 'active' : ''}`} title={t('A line above and below the box')} onClick={() => editor.commands.setCalloutRuled(!callout.node.attrs.ruled)}>
+            <span className="label">{t('Lines above and below')}</span>
+          </button>
           <button className="icon-btn" onClick={() => chain().lift('callout').run()}>
             <span className="label">{t('Remove box')}</span>
           </button>
