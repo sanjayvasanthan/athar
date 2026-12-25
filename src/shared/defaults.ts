@@ -220,6 +220,7 @@ export function defaultSettings(platform: Platform = currentPlatform()): Setting
     onboardingDone: false,
     theme: 'white',
     accent: 'blue',
+    look: 'classic',
     defaultPage: defaultPage(),
     defaultFormat: defaultFormat(platform),
     honorifics: defaultHonorifics(),

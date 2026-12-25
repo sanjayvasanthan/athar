@@ -6,7 +6,7 @@ import { normalize } from '@shared/text'
 import type { NoteDoc, PageSetup, PageSizeName, PageStyle, VersionInfo } from '@shared/types'
 import { Check, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Dialog, Segmented, confirmDialog } from '../../components/ui'
+import { ColorGrid, Dialog, PAGE_COLORS, Segmented, confirmDialog } from '../../components/ui'
 import { useT, t } from '../../i18n'
 import { updateSettings } from '../../state/settings'
 import { reportError, toast } from '../../state/ui'
@@ -117,9 +117,10 @@ export function PageSetupDialog({ page: initial, onApply, onClose }: { page: Pag
             onChange={(style) => setPage({ ...page, style })}
             options={PAGE_STYLES.map((style) => ({ value: style, label: t(style === 'blank' ? 'Blank' : style === 'lined' ? 'Lined' : style === 'dotted' ? 'Dotted' : 'Grid') }))}
           />
-          <p className="hint" style={{ marginTop: 10 }}>
-            {t('Pages are always white, in both the black and the white interface theme.')}
-          </p>
+          <label className="form-label" style={{ marginTop: 12 }}>
+            {t('Page colour')}
+          </label>
+          <ColorGrid colors={PAGE_COLORS} value={page.color ?? null} allowNone noneLabel={t('White')} onPick={(color) => setPage({ ...page, color: color && color.toLowerCase() !== '#ffffff' ? color : undefined })} />
         </div>
         <div>
           <span className="form-label">{t('Margins (inches)')}</span>

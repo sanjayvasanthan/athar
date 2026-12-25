@@ -749,7 +749,32 @@ const strings: string[] = [
   "Untuk kitab apa pun yang disyarah oleh seorang guru: halaman daftar isi dengan Basmalah, lalu setiap bab dengan perkataan penulis dalam kotak bergaris, ringkasan, dan topik-topik dengan perkataan guru berwarna biru, komentar lain hijau, dan Al-Qur’an merah.",
   "Penghapus (hanya menghapus bagian yang dilewati)",
   "Penghapus goresan (menghapus seluruh tanda)",
-  "Tautan itu tidak mengarah ke halaman mana pun."
+  "Tautan itu tidak mengarah ke halaman mana pun.",
+  "Sebuah judul",
+  "Krem",
+  "Hitam & putih",
+  "Bunga sakura",
+  "Pilih judul yang akan ditautkan.",
+  "Pilih catatan",
+  "Pilih tampilan Anda",
+  "Klasik",
+  "Klasik memiliki tepi yang bersih dan tegas. Air memadukan semuanya dengan lembut, bercahaya di sekitar yang Anda pilih, dan beriak pelan di tempat Anda mengeklik.",
+  "Hijau",
+  "Judul di {name}",
+  "Tampilan antarmuka",
+  "Lavender",
+  "Kosongkan untuk memakai judul",
+  "Memuat…",
+  "Warna halaman",
+  "Pilih antarmuka terang atau gelap. Ini mengubah aplikasi di sekitar catatan Anda, bukan catatannya, dan bisa diubah kapan saja di Pengaturan.",
+  "Merah",
+  "Cari di catatan Anda…",
+  "Judul itu tidak ditemukan. Mungkin telah diganti namanya atau dihapus.",
+  "Tema, warna, dan tampilan hanya mengubah antarmuka, termasuk logo. Catatan Anda tetap memakai warnanya sendiri, dan warna halaman tiap catatan diatur dari bilah alatnya.",
+  "Catatan ini",
+  "Catatan ini belum memiliki judul. Baris yang diformat sebagai Judul atau Subjudul akan muncul di sini.",
+  "Air",
+  "Judul di catatan ini"
 ]
 
 export default strings

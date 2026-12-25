@@ -11,6 +11,8 @@ export interface NavTarget {
   find?: string
   /** A quoted passage to flash on the target PDF page. */
   quote?: string
+  /** A heading in a note to scroll to, by its text. */
+  heading?: string
 }
 
 export type SplitDirection = 'right' | 'below'

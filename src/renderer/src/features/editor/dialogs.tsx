@@ -1,7 +1,7 @@
 import type { ComponentKind, NoteFormat, PageSetup } from '@shared/types'
 import { normalize } from '@shared/text'
 import { BookOpen, FileText } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui'
 import { useT, t } from '../../i18n'
 import { folderPath, isLive, useLibrary } from '../../state/library'
@@ -21,7 +21,7 @@ import {
   type ScholarMeta
 } from '../islamic/data'
 import { withAllahMarks } from '../islamic/arabic'
-import { buildLink, parseLink, pendingLink } from '../links/links'
+import { buildLink, headingsInJson, parseLink, pendingLink } from '../links/links'
 import type { IslamicBlockContent } from './extensions/islamic'
 import { ComponentFields, FootnoteFields, HeadingFields, TypographyFields } from './FormatFields'
 
@@ -229,23 +229,33 @@ interface LinkDialogProps {
   initialHref: string
   /** Shown when there is no selected text to turn into a link. */
   needsText: boolean
+  /** The library note being edited, and its headings as they are now (for linking within the note). */
+  noteId?: string
+  noteHeadings?: { level: number; text: string }[]
   onSubmit: (href: string, text: string) => void
   onRemove?: () => void
   onClose: () => void
 }
 
-export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose }: LinkDialogProps): ReactNode {
+type LinkMode = 'library' | 'heading' | 'web'
+
+export function LinkDialog({ initialHref, needsText, noteId, noteHeadings = [], onSubmit, onRemove, onClose }: LinkDialogProps): ReactNode {
   const items = useLibrary((state) => state.items)
   const byId = useLibrary((state) => state.byId)
   const copied = pendingLink()
   const initial = parseLink(initialHref) ?? (initialHref ? null : copied ? parseLink(copied.href) : null)
-  const [mode, setMode] = useState<'library' | 'web'>(initialHref && !initial ? 'web' : 'library')
+  const [mode, setMode] = useState<LinkMode>(initialHref && !initial ? 'web' : initial?.heading ? 'heading' : 'library')
   const [query, setQuery] = useState('')
-  const [targetId, setTargetId] = useState(initial?.itemId ?? '')
+  const [targetId, setTargetId] = useState(initial?.heading ? '' : (initial?.itemId ?? ''))
   const [page, setPage] = useState(initial?.page ? String(initial.page) : '')
   const [url, setUrl] = useState(initial ? '' : initialHref)
   const [text, setText] = useState(!initialHref && copied ? copied.label : '')
   const quote = initial?.quote
+  // Heading links: which note, and which of its headings.
+  const [headingNote, setHeadingNote] = useState(initial?.heading ? initial.itemId : (noteId ?? ''))
+  const [heading, setHeading] = useState(initial?.heading ?? '')
+  const [noteQuery, setNoteQuery] = useState('')
+  const [loaded, setLoaded] = useState<{ id: string; headings: { level: number; text: string }[] } | null>(null)
 
   const documents = useMemo(() => {
     const needle = normalize(query)
@@ -254,23 +264,54 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, 80)
   }, [items, byId, query])
+  const notes = useMemo(() => {
+    const needle = normalize(noteQuery)
+    return items
+      .filter((item) => item.kind === 'note' && item.id !== noteId && isLive(item, byId) && (!needle || normalize(item.name).includes(needle)))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 60)
+  }, [items, byId, noteQuery, noteId])
   const target = byId.get(targetId)
+
+  // Another note's headings come from its saved copy.
+  useEffect(() => {
+    if (mode !== 'heading' || !headingNote || headingNote === noteId || loaded?.id === headingNote) return
+    let live = true
+    window.athar.api
+      .loadNote(headingNote)
+      .then((doc) => live && setLoaded({ id: headingNote, headings: headingsInJson(doc.content) }))
+      .catch(() => live && setLoaded({ id: headingNote, headings: [] }))
+    return () => {
+      live = false
+    }
+  }, [mode, headingNote, noteId, loaded])
+  const headings = headingNote === noteId ? noteHeadings : loaded?.id === headingNote ? loaded.headings : null
+  const headingNoteName = byId.get(headingNote)?.name ?? ''
 
   const submit = (): void => {
     let href: string
+    let label: string
     if (mode === 'library') {
       if (!target) {
         toast(t('Choose a document to link to.'))
         return
       }
       href = buildLink({ itemId: target.id, page: target.kind === 'pdf' && Number(page) > 0 ? Number(page) : undefined, quote: targetId === initial?.itemId ? quote : undefined })
+      label = target.name + (target.kind === 'pdf' && Number(page) > 0 ? `, p. ${page}` : '')
+    } else if (mode === 'heading') {
+      if (!headingNote || !heading) {
+        toast(t('Choose a heading to link to.'))
+        return
+      }
+      href = buildLink({ itemId: headingNote, heading })
+      label = heading
     } else {
       const trimmed = url.trim()
       if (!trimmed) return
       href = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`
+      label = href
     }
-    const label = text.trim() || (mode === 'library' && target ? target.name + (target.kind === 'pdf' && Number(page) > 0 ? `, p. ${page}` : '') : href)
-    onSubmit(href, label)
+    onSubmit(href, text.trim() || label)
     onClose()
   }
 
@@ -306,11 +347,14 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
         <button className={mode === 'library' ? 'on' : ''} onClick={() => setMode('library')}>
           {t('A note or PDF in Athar')}
         </button>
+        <button className={mode === 'heading' ? 'on' : ''} onClick={() => setMode('heading')}>
+          {t('A heading')}
+        </button>
         <button className={mode === 'web' ? 'on' : ''} onClick={() => setMode('web')}>
           {t('Web address')}
         </button>
       </div>
-      {mode === 'library' ? (
+      {mode === 'library' && (
         <>
           <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('Search your notes and books…')} value={query} onChange={(event) => setQuery(event.target.value)} data-autofocus />
           <div className="link-list">
@@ -341,15 +385,58 @@ export function LinkDialog({ initialHref, needsText, onSubmit, onRemove, onClose
             </p>
           )}
         </>
-      ) : (
-        <input className="field" style={{ width: '100%' }} placeholder={t('https://…')} value={url} onChange={(event) => setUrl(event.target.value)} data-autofocus />
       )}
+      {mode === 'heading' && (
+        <div className="heading-link">
+          <div className="heading-link-notes">
+            <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('Search your notes…')} value={noteQuery} onChange={(event) => setNoteQuery(event.target.value)} data-autofocus />
+            <div className="link-list">
+              {noteId && !noteQuery && (
+                <button className={`menu-item ${headingNote === noteId ? 'focused' : ''}`} onClick={() => setHeadingNote(noteId)}>
+                  <FileText size={15} />
+                  <span className="truncate">{t('This note')}</span>
+                </button>
+              )}
+              {notes.map((item) => (
+                <button key={item.id} className={`menu-item ${item.id === headingNote ? 'focused' : ''}`} onClick={() => setHeadingNote(item.id)}>
+                  <FileText size={15} />
+                  <span className="truncate" dir="auto">
+                    {item.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="heading-link-headings">
+            <div className="form-label truncate" dir="auto">
+              {!headingNote ? t('Choose a note') : headingNote === noteId ? t('Headings in this note') : t('Headings in {name}', { name: headingNoteName })}
+            </div>
+            <div className="link-list">
+              {headings?.map((entry, index) => (
+                <button
+                  key={`${index}-${entry.text}`}
+                  className={`menu-item heading-level-${Math.min(entry.level, 4)} ${entry.text === heading ? 'focused' : ''}`}
+                  onClick={() => setHeading(entry.text)}
+                  title={entry.text}
+                >
+                  <span className="truncate" dir="auto">
+                    {entry.text}
+                  </span>
+                </button>
+              ))}
+              {headingNote && headings && headings.length === 0 && <div className="hint" style={{ padding: 12 }}>{t('This note has no headings yet. Lines formatted as a Title or Heading appear here.')}</div>}
+              {headingNote && !headings && <div className="hint" style={{ padding: 12 }}>{t('Loading…')}</div>}
+            </div>
+          </div>
+        </div>
+      )}
+      {mode === 'web' && <input className="field" style={{ width: '100%' }} placeholder={t('https://…')} value={url} onChange={(event) => setUrl(event.target.value)} data-autofocus />}
       {needsText && (
         <>
           <label className="form-label" style={{ marginTop: 12 }}>
             {t('Text to display')}
           </label>
-          <input className="field" style={{ width: '100%' }} dir="auto" placeholder={t('Leave blank to use the document name')} value={text} onChange={(event) => setText(event.target.value)} />
+          <input className="field" style={{ width: '100%' }} dir="auto" placeholder={mode === 'heading' ? t('Leave blank to use the heading') : t('Leave blank to use the document name')} value={text} onChange={(event) => setText(event.target.value)} />
         </>
       )}
     </Dialog>

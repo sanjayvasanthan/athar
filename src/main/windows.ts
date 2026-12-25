@@ -16,7 +16,13 @@ export const THEME_COLORS: Record<ThemeName, { background: string; symbol: strin
 /** The title bar's colour (--chrome in styles/tokens.css), which Windows also paints behind its own buttons. */
 export const CHROME_COLORS: Record<AccentName, Record<ThemeName, string>> = {
   blue: { white: '#f2f7fd', black: '#0e131b' },
-  pink: { white: '#fdf3f8', black: '#1a0f15' }
+  pink: { white: '#fdf3f8', black: '#1a0f15' },
+  cherry: { white: '#fdf2f5', black: '#1b0e12' },
+  lavender: { white: '#f5f3fd', black: '#110f1b' },
+  green: { white: '#f1f8f4', black: '#0d1611' },
+  mono: { white: '#f5f5f5', black: '#141414' },
+  beige: { white: '#f8f1e6', black: '#17120d' },
+  red: { white: '#fcf2f2', black: '#1a0d0e' }
 }
 const chromeColor = (theme: ThemeName, accent: AccentName): string => (CHROME_COLORS[accent] ?? CHROME_COLORS.blue)[theme]
 

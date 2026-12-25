@@ -19,3 +19,21 @@ describe('interface colour', () => {
     expect(loaded.accent).toBe('pink')
   })
 })
+
+describe('interface look and colours', () => {
+  it('is Classic for a new installation and for settings saved before the choice existed', () => {
+    expect(defaultSettings('win32').look).toBe('classic')
+    const { look: _look, ...saved } = defaultSettings('win32')
+    expect(withDefaults<Settings>(saved as Settings, defaultSettings('win32')).look).toBe('classic')
+  })
+
+  it('has a full palette, light and dark surfaces for every colour', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/renderer/src/styles/tokens.css', 'utf8')
+    for (const accent of ['pink', 'cherry', 'lavender', 'green', 'mono', 'beige', 'red']) {
+      expect(css).toContain(`:root[data-accent='${accent}'] {`)
+      expect(css).toContain(`:root[data-theme='white'][data-accent='${accent}'] {`)
+      expect(css).toContain(`:root[data-theme='black'][data-accent='${accent}'] {`)
+    }
+  })
+})

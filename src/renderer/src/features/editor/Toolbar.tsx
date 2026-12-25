@@ -67,10 +67,11 @@ import {
   Omega,
   FileType,
   Sigma,
-  Scaling
+  Scaling,
+  PaintBucket
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Collapse, ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, Popover, TEXT_COLORS } from '../../components/ui'
+import { Collapse, ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, PAGE_COLORS, Popover, TEXT_COLORS } from '../../components/ui'
 import { FONTS, isFontAvailable, runFontStack } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
@@ -78,10 +79,11 @@ import { openDialog, toast, type MenuEntry } from '../../state/ui'
 import type { InkController } from '../ink/controller'
 import { InkToolbar } from '../ink/InkToolbar'
 import { insertHonorific } from '../islamic/honorifics'
-import { followLink } from '../links/links'
+import { editorNote, followLink } from '../links/links'
 import { CustomSpacingDialog, SpecialCharactersDialog, TableGridPicker, TablePropertiesDialog, sortCurrentColumn } from './docDialogs'
 import { IslamicBlockDialog, LinkDialog } from './dialogs'
 import { calloutAround, cursorFontFamily } from './extensions/islamic'
+import { headingsOf } from './extensions/docs'
 import { MoreFontsDialog } from './MoreFonts'
 
 /** Re-render the calling component whenever the editor's state changes (at most once per frame). */
@@ -157,6 +159,9 @@ interface ToolbarProps {
   defaultFontSize: number
   defaultFont: string
   defaultLineHeight: number
+  /** The note's paper colour (missing = white). */
+  pageColor?: string
+  setPageColor: (color: string | null) => void
   actions: DocActions
 }
 
@@ -229,6 +234,8 @@ export function openLinkDialog(editor: Editor): void {
     <LinkDialog
       initialHref={current}
       needsText={empty && !current}
+      noteId={editorNote(editor)}
+      noteHeadings={headingsOf(editor.state.doc)}
       onClose={close}
       onRemove={current ? () => editor.chain().focus().extendMarkRange('link').unsetLink().run() : undefined}
       onSubmit={(href, text) => {
@@ -367,7 +374,7 @@ function FontMenu({ current, onPick, onDone }: { current: string; onPick: (name:
 }
 
 export function Toolbar(props: ToolbarProps): ReactNode {
-  const { editor, limited, ink, drawMode, setDrawMode, zoom, setZoom, viewing, setViewing, compact, setCompact, outlineOpen, commentsOpen, commentCount, defaultFontSize, defaultFont, defaultLineHeight, actions } = props
+  const { editor, limited, ink, drawMode, setDrawMode, zoom, setZoom, viewing, setViewing, compact, setCompact, outlineOpen, commentsOpen, commentCount, defaultFontSize, defaultFont, defaultLineHeight, pageColor, setPageColor, actions } = props
   useEditorTick(editor)
   const tr = useT()
   const honorifics = useSettings((state) => state.settings.honorifics)
@@ -674,10 +681,11 @@ export function Toolbar(props: ToolbarProps): ReactNode {
               value={textStyle.color}
               allowNone
               noneLabel={tr('Automatic')}
-              onPick={(color) => {
-                if (color) chain().setColor(color).run()
+              onPick={(color, custom) => {
+                // While a custom colour is being dragged, the picker keeps focus; the text takes each colour as it changes.
+                if (color) (custom ? editor.chain() : chain()).setColor(color).run()
                 else chain().unsetColor().run()
-                close()
+                if (!custom) close()
               }}
             />
           )}
@@ -698,10 +706,10 @@ export function Toolbar(props: ToolbarProps): ReactNode {
               value={highlight.color}
               allowNone
               noneLabel={tr('None')}
-              onPick={(color) => {
-                if (color) chain().setHighlight({ color }).run()
+              onPick={(color, custom) => {
+                if (color) (custom ? editor.chain() : chain()).setHighlight({ color }).run()
                 else chain().unsetHighlight().run()
-                close()
+                if (!custom) close()
               }}
             />
           )}
@@ -937,6 +945,34 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         >
           {(close) => <MenuList items={[{ label: tr('Fit'), onSelect: () => setZoom(null) }, { separator: true }, ...ZOOMS.map((value) => ({ label: `${Math.round(value * 100)}%`, checked: Math.abs(zoom - value) < 0.005, onSelect: () => setZoom(value) }))]} onDone={close} />}
         </Dropdown>
+        {!limited && (
+          <Dropdown
+            trigger={({ onClick }) => (
+              <button className="icon-btn" title={tr('Page colour')} onClick={onClick}>
+                <span className="tb-stack">
+                  <PaintBucket size={15} />
+                  <span className="tb-color-bar page-color-bar" style={{ background: pageColor ?? '#ffffff' }} />
+                </span>
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="page-color-menu">
+                <div className="menu-label">{tr('Page colour')}</div>
+                <ColorGrid
+                  colors={PAGE_COLORS}
+                  value={pageColor ?? null}
+                  allowNone
+                  noneLabel={tr('White')}
+                  onPick={(color, custom) => {
+                    setPageColor(color)
+                    if (!custom) close()
+                  }}
+                />
+              </div>
+            )}
+          </Dropdown>
+        )}
         <span className="tb-sep" />
         {!limited && (
           <Dropdown

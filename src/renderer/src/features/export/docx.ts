@@ -406,8 +406,10 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
   const headers = hf?.header || (hf?.differentFirst && hf.firstHeader) ? { default: new Header({ children: part(hf.header) }), ...(hf.differentFirst ? { first: new Header({ children: part(hf.firstHeader) }) } : {}) } : undefined
   const footers = hf?.footer || (hf?.differentFirst && hf.firstFooter) ? { default: new Footer({ children: part(hf.footer) }), ...(hf.differentFirst ? { first: new Footer({ children: part(hf.firstFooter) }) } : {}) } : undefined
 
+  const paper = hex(note.page.color)
   const document = new Document({
     title,
+    ...(paper && paper !== 'FFFFFF' ? { background: { color: paper } } : {}),
     creator: 'Athar',
     styles: {
       default: {

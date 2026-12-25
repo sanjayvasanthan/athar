@@ -77,6 +77,9 @@ export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): C
     '--content-h': `${metrics.height - metrics.marginTop - metrics.marginBottom}px`
   }
 
+  // The note's paper colour (pages are white unless the note says otherwise).
+  if (page.color && /^#[0-9a-f]{6}$/i.test(page.color)) vars['--page'] = page.color
+
   // Honorifics follow the surrounding text unless the note pins them to one font.
   if (typography.honorificFont) vars['--honorific-font'] = runFontStack(typography.honorificFont)
 

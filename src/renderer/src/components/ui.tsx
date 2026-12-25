@@ -57,12 +57,18 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
     // Capture phase so the popover closes even if something stops propagation.
     document.addEventListener('mousedown', onDown, true)
     document.addEventListener('keydown', onKey, true)
-    // Close when Athar loses focus (switching to another window), like native menus.
-    window.addEventListener('blur', onClose)
+    // Close when Athar loses focus (switching to another window), like native menus, but not while a colour
+    // picker opened from this popover is showing.
+    const onBlur = (): void => {
+      const active = document.activeElement
+      if (active instanceof HTMLInputElement && active.type === 'color' && ref.current?.contains(active)) return
+      onClose()
+    }
+    window.addEventListener('blur', onBlur)
     return () => {
       document.removeEventListener('mousedown', onDown, true)
       document.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('blur', onClose)
+      window.removeEventListener('blur', onBlur)
     }
   }, [onClose])
 
@@ -429,6 +435,9 @@ export const TEXT_COLORS = [
   '#3c78d8', '#5bb8f5', '#20124d', '#351c75', '#674ea7', '#4c1130', '#741b47', '#a64d79'
 ]
 
+/** Paper colours for File → Page setup and the toolbar's page colour button (white is the "none" choice). */
+export const PAGE_COLORS = ['#fbf7ee', '#f6efe0', '#f1e6cf', '#fff9db', '#f3f3f1', '#e9e9e6', '#eef5fb', '#eff7ee', '#f4f0fa', '#fdf0f4']
+
 export const HIGHLIGHT_COLORS = ['#fff59d', '#ffe082', '#c5e1a5', '#a5d6a7', '#b3e5fc', '#bbdefb', '#e1bee7', '#f8bbd0', '#ffccbc', '#f3f3f3']
 
 export function ColorGrid({
@@ -440,7 +449,8 @@ export function ColorGrid({
 }: {
   colors: string[]
   value?: string | null
-  onPick: (color: string | null) => void
+  /** custom is true while a colour is being chosen in the custom picker: apply it, but keep the menu open. */
+  onPick: (color: string | null, custom?: boolean) => void
   allowNone?: boolean
   noneLabel?: string
 }): ReactNode {
@@ -468,7 +478,7 @@ export function ColorGrid({
         )}
         <label className="row hint" style={{ gap: 6 }}>
           {t('Custom')}
-          <input type="color" className="swatch-input" value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onChange={(event) => onPick(event.target.value)} />
+          <input type="color" className="swatch-input" value={value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000'} onChange={(event) => onPick(event.target.value, true)} />
         </label>
       </div>
     </div>

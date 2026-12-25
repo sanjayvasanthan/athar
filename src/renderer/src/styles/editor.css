@@ -528,8 +528,11 @@ textarea.ink-text-edit {
   position: relative;
   height: 0;
 }
+/* Unlabelled, as in Google Docs: the page simply ends. The mark only shows once the break is selected. */
 .note-content[contenteditable='true'] .page-break::after {
   content: 'Page break';
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
   position: absolute;
   left: 0;
   right: 0;
@@ -544,6 +547,7 @@ textarea.ink-text-edit {
   cursor: pointer;
 }
 .note-content .page-break.ProseMirror-selectednode::after {
+  opacity: 1;
   border-top: 2px solid var(--accent);
   color: var(--accent-strong);
 }

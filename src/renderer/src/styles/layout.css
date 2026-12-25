@@ -736,3 +736,28 @@
   max-width: 560px;
   white-space: pre-wrap;
 }
+
+/* Insert link → A heading: the notes on the left, the chosen note's headings on the right. */
+.heading-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+.heading-link-headings .form-label {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+.heading-link .heading-level-2 {
+  padding-inline-start: 22px;
+}
+.heading-link .heading-level-3 {
+  padding-inline-start: 34px;
+}
+.heading-link .heading-level-4 {
+  padding-inline-start: 46px;
+}
+.heading-link .heading-level-1 {
+  font-weight: 600;
+}

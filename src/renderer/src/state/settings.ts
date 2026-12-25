@@ -10,9 +10,10 @@ interface SettingsState {
 
 export const useSettings = create<SettingsState>(() => ({ settings: defaultSettings(), loaded: false }))
 
-export function applyThemeToDocument(theme: Settings['theme'], accent: Settings['accent'] = 'blue'): void {
+export function applyThemeToDocument(theme: Settings['theme'], accent: Settings['accent'] = 'blue', look: Settings['look'] = 'classic'): void {
   document.documentElement.dataset.theme = theme
   document.documentElement.dataset.accent = accent
+  document.documentElement.dataset.look = look
 }
 
 /** Changing the theme or colour fades the whole window from the old look to the new one instead of flicking. */
@@ -24,7 +25,7 @@ function crossfade(change: () => void): void {
 
 export async function loadSettings(): Promise<Settings> {
   const settings = await window.athar.api.getSettings()
-  applyThemeToDocument(settings.theme, settings.accent)
+  applyThemeToDocument(settings.theme, settings.accent, settings.look)
   useSettings.setState({ settings, loaded: true })
   return settings
 }
@@ -37,8 +38,10 @@ export function updateSettings(patch: Partial<Settings> | ((current: Settings) =
   const next = typeof patch === 'function' ? patch(current) : { ...current, ...patch }
   useSettings.setState({ settings: next })
   if (next.theme !== current.theme || next.accent !== current.accent) {
-    crossfade(() => applyThemeToDocument(next.theme, next.accent))
+    crossfade(() => applyThemeToDocument(next.theme, next.accent, next.look))
     void window.athar.api.setTheme(next.theme, next.accent)
+  } else if (next.look !== current.look) {
+    crossfade(() => applyThemeToDocument(next.theme, next.accent, next.look))
   }
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {

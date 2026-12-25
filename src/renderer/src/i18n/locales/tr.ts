@@ -749,7 +749,32 @@ const strings: string[] = [
   "Bir hocanın şerh ettiği her kitap için: Besmele ile bir içindekiler sayfası, ardından müellifin sözleri çizgili bir kutuda olan her bölüm, bir özet ve hocanın sözlerinin mavi, diğer yorumların yeşil, Kur’an’ın kırmızı olduğu konular.",
   "Silgi (yalnızca üzerinden geçtiğiniz yeri siler)",
   "Çizgi silgisi (işaretin tamamını kaldırır)",
-  "Bu bağlantı bir sayfayı göstermiyor."
+  "Bu bağlantı bir sayfayı göstermiyor.",
+  "Bir başlık",
+  "Bej",
+  "Siyah beyaz",
+  "Kiraz çiçeği",
+  "Bağlantı verilecek bir başlık seçin.",
+  "Bir not seçin",
+  "Görünümünüzü seçin",
+  "Klasik",
+  "Klasik temiz ve belirgin kenarlara sahiptir. Su her şeyi yumuşakça birbirine karıştırır, seçtiğiniz şeyin çevresinde parlar ve tıkladığınız yerde hafifçe dalgalanır.",
+  "Yeşil",
+  "{name} içindeki başlıklar",
+  "Arayüz görünümü",
+  "Lavanta",
+  "Başlığı kullanmak için boş bırakın",
+  "Yükleniyor…",
+  "Sayfa rengi",
+  "Açık ya da koyu bir arayüz seçin. Bu, notlarınızın kendisini değil çevresindeki uygulamayı değiştirir; istediğiniz zaman Ayarlar’dan değiştirebilirsiniz.",
+  "Kırmızı",
+  "Notlarınızda arayın…",
+  "Bu başlık bulunamadı. Yeniden adlandırılmış veya kaldırılmış olabilir.",
+  "Tema, renk ve görünüm yalnızca arayüzü değiştirir, logo dahil. Notlarınız kendi renklerini korur ve her notun sayfa rengi kendi araç çubuğundan ayarlanır.",
+  "Bu not",
+  "Bu notta henüz başlık yok. Ana başlık veya başlık olarak biçimlendirilen satırlar burada görünür.",
+  "Su",
+  "Bu nottaki başlıklar"
 ]
 
 export default strings

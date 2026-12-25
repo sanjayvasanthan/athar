@@ -1,6 +1,6 @@
 /*
  * Design tokens. Two choices shape the interface: the theme (data-theme: white or black surfaces) and the
- * accent colour (data-accent: blue, the default, or pink). Every tinted surface, glow and shadow is derived
+ * accent colour (data-accent: blue, the default, pink, cherry, lavender, green, mono, beige or red). Every tinted surface, glow and shadow is derived
  * from the accent, so switching it recolours the whole interface, the logo included. Document pages are
  * always pure white (--page), and the colours inside documents never follow the accent.
  */
@@ -128,6 +128,256 @@
   --chrome: #1a0f15;
   --sidebar-bg: linear-gradient(180deg, var(--chrome), #150b11);
   --scrollbar: #4a2a3b;
+}
+
+/* ───────── More colours (each one also has light and dark surfaces tinted to match) ───────── */
+:root[data-accent='cherry'] {
+  --accent: #ec6a95;
+  --accent-strong: #d63d6f;
+  --accent-contrast: #3a0716;
+  --accent-rgb: 236, 106, 149;
+  --accent-deep-rgb: 200, 35, 79;
+  --accent-strong-rgb: 214, 61, 111;
+  --tone-light: #ffb7cf;
+  --tone-dark: #d63d6f;
+  --tone-darkest: #9e1838;
+  --logo-top: #ffc2d6;
+  --logo-bottom: #d6305e;
+  --blue-deep: #c8234f;
+  --blue-sky: #f27fa6;
+  --blue-ice: #ffd3e2;
+}
+:root[data-theme='white'][data-accent='cherry'] {
+  --surface-2: #fdf2f5;
+  --surface-3: #f8e0e8;
+  --border: #f0d8e0;
+  --border-strong: #e4bccb;
+  --workspace: #f9ebf0;
+  --chrome: #fdf2f5;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #f8e4eb);
+  --scrollbar: #e0b5c4;
+}
+:root[data-theme='black'][data-accent='cherry'] {
+  --surface: #10080a;
+  --surface-2: #1b0e12;
+  --surface-3: #2b161d;
+  --border: #301a21;
+  --border-strong: #4d2934;
+  --workspace: #0b0406;
+  --chrome: #1b0e12;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #160b0f);
+  --scrollbar: #4d2934;
+}
+:root[data-accent='lavender'] {
+  --accent: #9b8cf2;
+  --accent-strong: #7a66e3;
+  --accent-contrast: #1a1240;
+  --accent-rgb: 155, 140, 242;
+  --accent-deep-rgb: 92, 111, 214;
+  --accent-strong-rgb: 122, 102, 227;
+  --tone-light: #c3b8ff;
+  --tone-dark: #7a66e3;
+  --tone-darkest: #4b3bb0;
+  --logo-top: #cbbcff;
+  --logo-bottom: #7a8cf0;
+  --blue-deep: #5c6fd6;
+  --blue-sky: #9b8cf2;
+  --blue-ice: #d6ccff;
+}
+:root[data-theme='white'][data-accent='lavender'] {
+  --surface-2: #f5f3fd;
+  --surface-3: #e8e4fa;
+  --border: #e1dcf3;
+  --border-strong: #cbc3ea;
+  --workspace: #eeebfa;
+  --chrome: #f5f3fd;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #ebe7fb);
+  --scrollbar: #c5bce6;
+}
+:root[data-theme='black'][data-accent='lavender'] {
+  --surface: #09080f;
+  --surface-2: #110f1b;
+  --surface-3: #1c1830;
+  --border: #1f1b33;
+  --border-strong: #332c52;
+  --workspace: #05040b;
+  --chrome: #110f1b;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #0d0b17);
+  --scrollbar: #332c52;
+}
+:root[data-accent='green'] {
+  --accent: #4fbf8f;
+  --accent-strong: #2fa274;
+  --accent-contrast: #052a1b;
+  --accent-rgb: 79, 191, 143;
+  --accent-deep-rgb: 35, 128, 90;
+  --accent-strong-rgb: 47, 162, 116;
+  --tone-light: #8fdcb8;
+  --tone-dark: #2fa274;
+  --tone-darkest: #1a6b4a;
+  --logo-top: #95e0bd;
+  --logo-bottom: #34a877;
+  --blue-deep: #23805a;
+  --blue-sky: #4fbf8f;
+  --blue-ice: #bdf0d8;
+}
+:root[data-theme='white'][data-accent='green'] {
+  --surface-2: #f1f8f4;
+  --surface-3: #e0f0e7;
+  --border: #d7e9de;
+  --border-strong: #bcd9c8;
+  --workspace: #e8f3ec;
+  --chrome: #f1f8f4;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #e3f1e8);
+  --scrollbar: #b3d3c0;
+}
+:root[data-theme='black'][data-accent='green'] {
+  --surface: #060b08;
+  --surface-2: #0d1611;
+  --surface-3: #15241b;
+  --border: #18281e;
+  --border-strong: #284232;
+  --workspace: #030805;
+  --chrome: #0d1611;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #0a120d);
+  --scrollbar: #284232;
+}
+:root[data-accent='mono'] {
+  --accent: #2b2b2b;
+  --accent-strong: #111111;
+  --accent-contrast: #ffffff;
+  --accent-rgb: 43, 43, 43;
+  --accent-deep-rgb: 20, 20, 20;
+  --accent-strong-rgb: 17, 17, 17;
+  --tone-light: #8a8a8a;
+  --tone-dark: #333333;
+  --tone-darkest: #000000;
+  --logo-top: #6b6b6b;
+  --logo-bottom: #111111;
+  --blue-deep: #111111;
+  --blue-sky: #555555;
+  --blue-ice: #bbbbbb;
+}
+:root[data-theme='white'][data-accent='mono'] {
+  --surface-2: #f5f5f5;
+  --surface-3: #e8e8e8;
+  --border: #e0e0e0;
+  --border-strong: #c8c8c8;
+  --workspace: #ececec;
+  --chrome: #f5f5f5;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #ededed);
+  --scrollbar: #c4c4c4;
+}
+:root[data-theme='black'][data-accent='mono'] {
+  --surface: #0a0a0a;
+  --surface-2: #141414;
+  --surface-3: #222222;
+  --border: #262626;
+  --border-strong: #3a3a3a;
+  --workspace: #050505;
+  --chrome: #141414;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #101010);
+  --scrollbar: #3a3a3a;
+}
+:root[data-accent='beige'] {
+  --accent: #b8895a;
+  --accent-strong: #9a6b3d;
+  --accent-contrast: #2a1805;
+  --accent-rgb: 184, 137, 90;
+  --accent-deep-rgb: 138, 96, 56;
+  --accent-strong-rgb: 154, 107, 61;
+  --tone-light: #dcbc94;
+  --tone-dark: #9a6b3d;
+  --tone-darkest: #6b4521;
+  --logo-top: #e0c29c;
+  --logo-bottom: #a8784a;
+  --blue-deep: #8a6038;
+  --blue-sky: #b8895a;
+  --blue-ice: #ecdcc4;
+}
+:root[data-theme='white'][data-accent='beige'] {
+  --surface-2: #f8f1e6;
+  --surface-3: #efe3d0;
+  --border: #e9dcc8;
+  --border-strong: #d8c4a6;
+  --workspace: #f1e8da;
+  --chrome: #f8f1e6;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #f2e8d8);
+  --scrollbar: #d4bf9f;
+}
+:root[data-theme='black'][data-accent='beige'] {
+  --surface: #0d0a07;
+  --surface-2: #17120d;
+  --surface-3: #251d15;
+  --border: #2a2118;
+  --border-strong: #433526;
+  --workspace: #080604;
+  --chrome: #17120d;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #120e0a);
+  --scrollbar: #433526;
+}
+:root[data-accent='red'] {
+  --accent: #d94452;
+  --accent-strong: #bf2a3a;
+  --accent-contrast: #2b0508;
+  --accent-rgb: 217, 68, 82;
+  --accent-deep-rgb: 158, 24, 38;
+  --accent-strong-rgb: 191, 42, 58;
+  --tone-light: #f0838c;
+  --tone-dark: #bf2a3a;
+  --tone-darkest: #861422;
+  --logo-top: #f28a93;
+  --logo-bottom: #c42a3a;
+  --blue-deep: #9e1826;
+  --blue-sky: #d94452;
+  --blue-ice: #f8c2c6;
+}
+:root[data-theme='white'][data-accent='red'] {
+  --surface-2: #fcf2f2;
+  --surface-3: #f6e0e1;
+  --border: #f0d9da;
+  --border-strong: #e2bcbe;
+  --workspace: #f8eaeb;
+  --chrome: #fcf2f2;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #f6e4e5);
+  --scrollbar: #ddb3b6;
+}
+:root[data-theme='black'][data-accent='red'] {
+  --surface: #0f0707;
+  --surface-2: #1a0d0e;
+  --surface-3: #2a1517;
+  --border: #2e181a;
+  --border-strong: #4b2729;
+  --workspace: #0a0404;
+  --chrome: #1a0d0e;
+  --sidebar-bg: linear-gradient(180deg, var(--chrome), #150a0b);
+  --scrollbar: #4b2729;
+}
+/* Beige warms the light surfaces themselves, not only their tints. */
+:root[data-theme='white'][data-accent='beige'] {
+  --surface: #fffcf7;
+  --bg: #fffcf7;
+}
+/* Black and white turns white on the dark theme. */
+:root[data-theme='black'][data-accent='mono'] {
+  --accent: #f2f2f2;
+  --accent-strong: #ffffff;
+  --accent-contrast: #000000;
+  --accent-rgb: 242, 242, 242;
+  --accent-deep-rgb: 200, 200, 200;
+  --accent-strong-rgb: 255, 255, 255;
+  --tone-light: #ffffff;
+  --tone-dark: #bdbdbd;
+  --tone-darkest: #8a8a8a;
+  --logo-top: #ffffff;
+  --logo-bottom: #a8a8a8;
+  --blue-deep: #9a9a9a;
+  --blue-sky: #e6e6e6;
+  --blue-ice: #ffffff;
+}
+/* In red, warnings turn orange so they still stand out. */
+:root[data-accent='red'] {
+  --danger: #e8833a;
 }
 
 * {

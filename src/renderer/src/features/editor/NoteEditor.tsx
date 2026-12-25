@@ -22,12 +22,13 @@ import { newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { DocumentSetupDialog } from './dialogs'
 import { LanguageDialog, PageSetupDialog, VersionHistoryDialog, WordCountDialog, countText } from './docDialogs'
 import { buildExtensions } from './extensions'
-import { commentRanges } from './extensions/docs'
+import { commentRanges, goToPosition, headingsOf } from './extensions/docs'
 import { findKey } from './extensions/find'
 import { pageOfPos, type PageInfo, type PaginationStorage } from './extensions/pagination'
 import { HEADER_OFFSET, HeaderFooterLayer, pageNumberContent, type HFEditing } from './HeaderFooter'
 import { PAGE_GAP, noteCssVars, noteDataAttrs, pageMetrics, paginationConfig } from './noteStyle'
 import { addPageAfter, deletePage, movePage } from './pageOps'
+import { sameHeading, setEditorNote } from '../links/links'
 import { Ruler } from './Ruler'
 import { BlockPanel } from './BlockPanel'
 import { CommentsPanel, OutlinePanel } from './SidePanels'
@@ -230,8 +231,9 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   useEffect(() => {
     if (!editor) return
     setActiveEditor(editor)
+    setEditorNote(editor, source.itemId ?? undefined)
     return () => clearActiveEditor(editor)
-  }, [editor])
+  }, [editor, source.itemId])
 
   // Spell checking and the note's language follow the settings and File → Language, without reopening.
   useEffect(() => {
@@ -351,6 +353,19 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     if (!source.itemId || printMode) return
     return listenForNavigation(source.itemId, (target) => {
       if (target.find) setTimeout(() => openFind(target.find), 150)
+      if (target.heading) {
+        const wanted = target.heading
+        // The note may still be laying out its pages when it has just been opened.
+        let tries = 0
+        const jump = (): void => {
+          const current = editorRef.current
+          const match = current ? headingsOf(current.state.doc).find((heading) => sameHeading(heading.text, wanted)) : undefined
+          if (current && match) goToPosition(current, match.pos)
+          else if (++tries < 8) setTimeout(jump, 120)
+          else toast(t('That heading could not be found. It may have been renamed or removed.'), 'error')
+        }
+        setTimeout(jump, 60)
+      }
     })
   }, [source.itemId, printMode, openFind])
 
@@ -799,6 +814,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
           defaultFontSize={format.typography.fontSizePt}
           defaultFont={format.typography.enFont}
           defaultLineHeight={format.typography.lineHeight}
+          pageColor={page.color}
+          setPageColor={(color) => setPage((current) => ({ ...current, color: color && color.toLowerCase() !== '#ffffff' ? color : undefined }))}
           actions={actions}
         />
       )}

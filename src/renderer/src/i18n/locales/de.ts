@@ -749,7 +749,32 @@ const strings: string[] = [
   "Für jedes Buch, das ein Lehrer erklärt: eine Inhaltsseite mit der Basmala, dann jedes Kapitel mit den Worten des Autors in einem Kasten mit Linien, einer Zusammenfassung und Themen, in denen die Worte des Lehrers blau, andere Anmerkungen grün und der Koran rot sind.",
   "Radierer (radiert nur, worüber Sie fahren)",
   "Strichradierer (entfernt ganze Markierungen)",
-  "Dieser Link führt zu keiner Seite."
+  "Dieser Link führt zu keiner Seite.",
+  "Eine Überschrift",
+  "Beige",
+  "Schwarz-Weiß",
+  "Kirschblüte",
+  "Wähle eine Überschrift für den Link.",
+  "Notiz wählen",
+  "Wähle dein Aussehen",
+  "Klassisch",
+  "Klassisch hat klare, deutliche Kanten. Wasser lässt alles sanft ineinanderfließen, lässt Ausgewähltes leuchten und kräuselt sich leicht, wo du klickst.",
+  "Grün",
+  "Überschriften in {name}",
+  "Aussehen der Oberfläche",
+  "Lavendel",
+  "Leer lassen, um die Überschrift zu verwenden",
+  "Wird geladen…",
+  "Seitenfarbe",
+  "Wähle eine helle oder dunkle Oberfläche. Sie verändert die App rund um deine Notizen, nicht die Notizen selbst, und lässt sich jederzeit in den Einstellungen ändern.",
+  "Rot",
+  "Notizen durchsuchen…",
+  "Diese Überschrift wurde nicht gefunden. Vielleicht wurde sie umbenannt oder entfernt.",
+  "Design, Farbe und Aussehen ändern nur die Oberfläche, einschließlich des Logos. Deine Notizen behalten ihre eigenen Farben, und die Seitenfarbe jeder Notiz stellst du in ihrer Symbolleiste ein.",
+  "Diese Notiz",
+  "Diese Notiz hat noch keine Überschriften. Zeilen, die als Titel oder Überschrift formatiert sind, erscheinen hier.",
+  "Wasser",
+  "Überschriften in dieser Notiz"
 ]
 
 export default strings

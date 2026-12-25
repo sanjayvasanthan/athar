@@ -749,7 +749,32 @@ const strings: string[] = [
   "Pour tout livre expliqué par un enseignant : une page de sommaire avec la Basmala, puis chaque chapitre avec les mots de l’auteur dans un encadré ligné, un résumé, et des sujets où les mots de l’enseignant sont en bleu, les autres commentaires en vert et le Coran en rouge.",
   "Gomme (efface seulement là où vous passez)",
   "Gomme à traits (supprime des tracés entiers)",
-  "Ce lien ne mène à aucune page."
+  "Ce lien ne mène à aucune page.",
+  "Un titre",
+  "Beige",
+  "Noir et blanc",
+  "Fleur de cerisier",
+  "Choisissez un titre vers lequel créer le lien.",
+  "Choisissez une note",
+  "Choisissez votre apparence",
+  "Classique",
+  "Classique a des contours nets et bien définis. Eau fond tout en douceur, fait briller ce que vous choisissez et ondule légèrement là où vous cliquez.",
+  "Vert",
+  "Titres dans {name}",
+  "Apparence de l’interface",
+  "Lavande",
+  "Laisser vide pour utiliser le titre",
+  "Chargement…",
+  "Couleur de la page",
+  "Choisissez une interface claire ou sombre. Elle change l’application autour de vos notes, pas les notes elles-mêmes, et vous pouvez la modifier à tout moment dans les Paramètres.",
+  "Rouge",
+  "Rechercher dans vos notes…",
+  "Ce titre est introuvable. Il a peut-être été renommé ou supprimé.",
+  "Le thème, la couleur et l’apparence ne changent que l’interface, logo compris. Vos notes gardent leurs propres couleurs, et la couleur de page de chaque note se règle depuis sa barre d’outils.",
+  "Cette note",
+  "Cette note n’a pas encore de titres. Les lignes mises en forme comme Titre ou Intertitre apparaissent ici.",
+  "Eau",
+  "Titres de cette note"
 ]
 
 export default strings

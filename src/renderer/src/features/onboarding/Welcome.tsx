@@ -1,17 +1,17 @@
 import { METHODOLOGY_STATEMENT } from '@shared/defaults'
-import type { AccentName, ThemeName } from '@shared/types'
+import type { AccentName, LookName, ThemeName } from '@shared/types'
 import { BookOpen, FolderTree, Languages, NotebookPen, PenLine } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { ACCENTS, ACCENT_COLOR, ACCENT_PREVIEW, AccentLabel } from '../../components/Accent'
+import { ACCENTS, ACCENT_PREVIEW, AccentLabel, accentColor } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
 import { updateSettings, useSettings } from '../../state/settings'
 import { t } from '../../i18n'
 
-const STEPS = 4
+const STEPS = 5
 
 /**
- * First-launch introduction: what Athar is, its methodology statement, a light or dark interface, and its
- * colour. Shown once; it can be reopened from Settings ▸ About.
+ * First-launch introduction: what Athar is, its methodology statement, a light or dark interface, its
+ * colour and its look (Classic or Water). Shown once; it can be reopened from Settings ▸ About.
  */
 export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
   const [step, setStep] = useState(0)
@@ -20,6 +20,7 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
   const [leaving, setLeaving] = useState(false)
   const theme = useSettings((state) => state.settings.theme)
   const accent = useSettings((state) => state.settings.accent)
+  const look = useSettings((state) => state.settings.look)
   const last = step === STEPS - 1
 
   const go = (next: number): void => {
@@ -87,7 +88,7 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
             <>
               <Logo size={64} />
               <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Light or dark?')}</h1>
-              <p>{t('Pick a light or a dark interface. Your note pages are always white, and you can change this at any time in Settings.')}</p>
+              <p>{t('Pick a light or a dark interface. It changes the app around your notes, not the notes themselves, and you can change it at any time in Settings.')}</p>
               <div className="theme-choice">
                 {(['white', 'black'] as const).map((name) => (
                   <button key={name} className={`theme-card ${theme === name ? 'on' : ''}`} onClick={() => updateSettings({ theme: name })}>
@@ -103,13 +104,28 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
               <Logo size={64} />
               <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your colour')}</h1>
               <p>{t('Pick the colour of the interface, the logo included. You can change it at any time in Settings.')}</p>
-              <div className="theme-choice">
+              <div className="theme-choice colours">
                 {ACCENTS.map((name) => (
                   <button key={name} className={`theme-card ${accent === name ? 'on' : ''}`} onClick={() => updateSettings({ accent: name })}>
                     <ThemePreview theme={theme} accent={name} />
                     <span className="row" style={{ justifyContent: 'center' }}>
                       <AccentLabel accent={name} />
                     </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {step === 4 && (
+            <>
+              <Logo size={64} />
+              <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your look')}</h1>
+              <p>{t('Classic has clean, defined edges. Water blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+              <div className="theme-choice">
+                {(['classic', 'water'] as const).map((name) => (
+                  <button key={name} className={`theme-card look-card ${look === name ? 'on' : ''}`} onClick={() => updateSettings({ look: name })}>
+                    <LookPreview theme={theme} accent={accent} look={name} />
+                    {name === 'water' ? t('Water') : t('Classic')}
                   </button>
                 ))}
               </div>
@@ -142,9 +158,30 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
 function ThemePreview({ theme, accent }: { theme: ThemeName; accent: AccentName }): ReactNode {
   const colours = ACCENT_PREVIEW[accent][theme]
   return (
-    <div className="preview" style={{ background: colours.window, ['--accent' as string]: ACCENT_COLOR[accent] }}>
+    <div className="preview" style={{ background: colours.window, ['--accent' as string]: accentColor(accent, theme) }}>
       <div className="side" style={{ background: colours.chrome }} />
       <div className="page" />
+    </div>
+  )
+}
+
+/** The same miniature window drawn in a look: Classic's defined edges, or Water's blending, glow and ripples. */
+function LookPreview({ theme, accent, look }: { theme: ThemeName; accent: AccentName; look: LookName }): ReactNode {
+  const colours = ACCENT_PREVIEW[accent][theme]
+  return (
+    <div className={`preview look-${look}`} style={{ background: colours.window, ['--accent' as string]: accentColor(accent, theme), ['--chrome-colour' as string]: colours.chrome }}>
+      <div className="side" style={{ background: colours.chrome }}>
+        <span className="item" />
+        <span className="item chosen" />
+        <span className="item" />
+      </div>
+      <div className="page" />
+      {look === 'water' && (
+        <span className="ripples" aria-hidden>
+          <span />
+          <span />
+        </span>
+      )}
     </div>
   )
 }

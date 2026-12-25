@@ -7,6 +7,7 @@ import { t } from '../../i18n'
  * Internal links use the form
  *
  *   athar://open/<document id>?page=12&quote=some%20passage
+ *   athar://open/<note id>?heading=The%20chapter%20on%20Tawhid
  *
  * The id is the document's permanent library id, so links keep working after
  * the target is renamed or moved to another folder, and after a restart.
@@ -17,12 +18,15 @@ export interface LinkTarget {
   itemId: string
   page?: number
   quote?: string
+  /** A heading in a note, found by its text. */
+  heading?: string
 }
 
 export function buildLink(target: LinkTarget): string {
   const params = new URLSearchParams()
   if (target.page) params.set('page', String(target.page))
   if (target.quote) params.set('quote', target.quote.slice(0, 300))
+  if (target.heading) params.set('heading', target.heading.slice(0, 300))
   const query = params.toString()
   return `athar://open/${target.itemId}${query ? `?${query}` : ''}`
 }
@@ -33,7 +37,7 @@ export function parseLink(href: string): LinkTarget | null {
     const [id, query = ''] = href.slice('athar://open/'.length).split('?')
     const params = new URLSearchParams(query)
     const page = Number(params.get('page'))
-    return { itemId: decodeURIComponent(id), page: page > 0 ? page : undefined, quote: params.get('quote') ?? undefined }
+    return { itemId: decodeURIComponent(id), page: page > 0 ? page : undefined, quote: params.get('quote') ?? undefined, heading: params.get('heading') ?? undefined }
   } catch {
     return null
   }
@@ -43,6 +47,7 @@ export function parseLink(href: string): LinkTarget | null {
 export function describeLink(target: LinkTarget): string {
   const item = getItem(target.itemId)
   const name = item?.name ?? 'Missing document'
+  if (target.heading) return `${name} › ${target.heading}`
   return target.page ? `${name}, p. ${target.page}` : name
 }
 
@@ -50,8 +55,8 @@ export function describeLink(target: LinkTarget): string {
 export function followLink(href: string): void {
   const target = parseLink(href)
   if (target) {
-    const nav: NavTarget = { page: target.page, quote: target.quote }
-    openItem(target.itemId, { beside: true, nav: target.page || target.quote ? nav : undefined })
+    const nav: NavTarget = { page: target.page, quote: target.quote, heading: target.heading }
+    openItem(target.itemId, { beside: true, nav: target.page || target.quote || target.heading ? nav : undefined })
     return
   }
   if (/^(https?|mailto):/i.test(href)) {
@@ -80,4 +85,48 @@ export async function copyLink(target: LinkTarget, label = describeLink(target))
 
 export function pendingLink(): { href: string; label: string } | null {
   return pending
+}
+
+/** Which library note each open editor shows, so the link box can offer that note's own headings. */
+const editorNotes = new WeakMap<object, string>()
+
+export function setEditorNote(editor: object, itemId: string | undefined): void {
+  if (itemId) editorNotes.set(editor, itemId)
+  else editorNotes.delete(editor)
+}
+
+export function editorNote(editor: object): string | undefined {
+  return editorNotes.get(editor)
+}
+
+/** Headings in a saved note's content (ProseMirror JSON), in order, for linking to. */
+export function headingsInJson(content: unknown): { level: number; text: string }[] {
+  const out: { level: number; text: string }[] = []
+  const textOf = (node: { text?: string; content?: unknown[] }): string =>
+    (node.text ?? '') + (Array.isArray(node.content) ? node.content.map((child) => textOf(child as { text?: string; content?: unknown[] })).join('') : '')
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const value = node as { type?: string; attrs?: { level?: number }; content?: unknown[] }
+    if (value.type === 'heading') {
+      const text = textOf(value as { content?: unknown[] }).trim()
+      if (text) out.push({ level: Number(value.attrs?.level) || 1, text })
+      return
+    }
+    if (value.type === 'tableOfContents') return
+    if (Array.isArray(value.content)) value.content.forEach(walk)
+  }
+  walk(content)
+  return out
+}
+
+/** Compare heading text loosely: case, spacing and Arabic marks aside. */
+export function sameHeading(a: string, b: string): boolean {
+  const norm = (value: string): string =>
+    value
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u06d6-\u06ed]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase()
+  return norm(a) === norm(b)
 }

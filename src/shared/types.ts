@@ -47,6 +47,8 @@ export interface PageSetup {
   orientation: PageOrientation
   margins: { top: number; right: number; bottom: number; left: number }
   style: PageStyle
+  /** The paper colour (#rrggbb). Missing means white. */
+  color?: string
 }
 
 // ───────────────────────── Note formatting ─────────────────────────
@@ -259,7 +261,9 @@ export interface Honorific {
 
 export type ThemeName = 'black' | 'white'
 /** The interface's accent colour (see styles/tokens.css). */
-export type AccentName = 'blue' | 'pink'
+export type AccentName = 'blue' | 'pink' | 'cherry' | 'lavender' | 'green' | 'mono' | 'beige' | 'red'
+/** The interface's overall look: Classic (defined edges) or Water (blended, glowing, rippling). */
+export type LookName = 'classic' | 'water'
 export type DrawCursor = 'dot' | 'outline' | 'crosshair' | 'pen'
 
 export interface Settings {
@@ -267,6 +271,7 @@ export interface Settings {
   onboardingDone: boolean
   theme: ThemeName
   accent: AccentName
+  look: LookName
   defaultPage: PageSetup
   defaultFormat: NoteFormat
   honorifics: Honorific[]

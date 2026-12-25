@@ -1,0 +1,309 @@
+/*
+ * The Water look (data-look="water"), chosen in the introduction or in Settings. Classic keeps the defined
+ * edges and the L-shaped shadows; Water has no lines: surfaces blend into one another, whatever is chosen or
+ * raised glows softly in the accent colour, and a click sends a faint ripple out from where it landed
+ * (components/WaterRipples.tsx). Note and PDF pages stay crisp and still in both looks.
+ */
+:root[data-look='water'] {
+  /* Lines fade to the faintest tint of the accent. */
+  --border: rgba(var(--accent-rgb), 0.08);
+  --border-strong: rgba(var(--accent-rgb), 0.2);
+  /* Glow instead of the L: an even halo all round. */
+  --l-shadow-sm: 0 0 0 1px rgba(var(--accent-rgb), 0.16), 0 0 12px 0 rgba(var(--accent-rgb), 0.34);
+  --l-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.16), 0 0 20px 1px rgba(var(--accent-rgb), 0.36);
+  --l-shadow-lg: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 0 34px 3px rgba(var(--accent-rgb), 0.38);
+  --glow: 0 0 0 1px rgba(var(--accent-rgb), 0.22), 0 0 22px rgba(var(--accent-rgb), 0.38);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.05), 0 12px 44px rgba(var(--accent-deep-rgb), 0.14), 0 0 28px rgba(var(--accent-rgb), 0.1);
+  --shadow-pop: 0 0 0 1px rgba(var(--accent-rgb), 0.1), 0 20px 54px rgba(var(--accent-deep-rgb), 0.2), 0 0 34px rgba(var(--accent-rgb), 0.14);
+  --radius: 11px;
+  --radius-sm: 8px;
+  /* The library melts down into a deeper tint of the accent. */
+  --sidebar-bg: linear-gradient(180deg, var(--chrome) 0%, color-mix(in srgb, var(--chrome) 84%, var(--accent)) 100%);
+}
+:root[data-theme='black'][data-look='water'] {
+  --border: rgba(var(--accent-rgb), 0.1);
+  --border-strong: rgba(var(--accent-rgb), 0.22);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08), 0 0 50px rgba(var(--accent-rgb), 0.14);
+  --shadow-pop: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 20px 54px rgba(0, 0, 0, 0.6), 0 0 36px rgba(var(--accent-rgb), 0.16);
+  --sidebar-bg: linear-gradient(180deg, var(--chrome) 0%, color-mix(in srgb, var(--chrome) 88%, var(--accent)) 100%);
+}
+
+/* Behind the pages: soft pools of colour that blend into the window instead of a flat fill. */
+:root[data-look='water'] .note-scroll,
+:root[data-look='water'] .pdf-scroll,
+:root[data-look='water'] .welcome-pane {
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(var(--accent-rgb), 0.11), transparent 62%),
+    radial-gradient(110% 75% at 100% 100%, rgba(var(--accent-deep-rgb), 0.09), transparent 60%),
+    var(--workspace);
+}
+
+/* Fields and menus: no outline, a soft glow when in use. */
+:root[data-look='water'] .field:focus,
+:root[data-look='water'] .field:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14), 0 0 16px rgba(var(--accent-rgb), 0.22);
+}
+:root[data-look='water'] .menu,
+:root[data-look='water'] .dialog,
+:root[data-look='water'] .popover {
+  border-color: transparent;
+}
+
+/* Hovering lights things from within rather than outlining them. */
+:root[data-look='water'] .icon-btn:hover:not(:disabled),
+:root[data-look='water'] .menu-item:hover,
+:root[data-look='water'] .tree-row:hover {
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.18);
+}
+
+/* ───────── Ripples ───────── */
+.water-ripples {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  overflow: hidden;
+  pointer-events: none;
+  /* Darken light surfaces, lighten dark ones: text and icons look the same, so the ripple seems to pass under them. */
+  mix-blend-mode: multiply;
+}
+:root[data-theme='black'] .water-ripples {
+  mix-blend-mode: screen;
+}
+.water-ripple,
+.water-ripple::after {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0) 50%, rgba(var(--accent-rgb), 0.2) 63%, rgba(var(--accent-rgb), 0.06) 70%, rgba(var(--accent-rgb), 0) 76%);
+  animation: athar-ripple 0.95s cubic-bezier(0.15, 0.65, 0.3, 1) forwards;
+}
+.water-ripple {
+  margin: -75px 0 0 -75px;
+}
+/* A second, fainter ring a moment behind the first. */
+.water-ripple::after {
+  content: '';
+  left: 0;
+  top: 0;
+  opacity: 0;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0) 50%, rgba(var(--accent-rgb), 0.12) 64%, rgba(var(--accent-rgb), 0) 74%);
+  animation-delay: 0.16s;
+}
+/* On the introduction and the Welcome screen there is room for bigger rings. */
+.water-ripple.wide {
+  width: 380px;
+  height: 380px;
+  margin: -190px 0 0 -190px;
+  animation-duration: 1.4s;
+}
+.water-ripple.wide::after {
+  width: 380px;
+  height: 380px;
+  animation-duration: 1.4s;
+}
+@keyframes athar-ripple {
+  0% {
+    transform: scale(0.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* ───────── Introduction and Welcome screen: light moving as under water ───────── */
+:root[data-look='water'] .welcome-pane::before,
+:root[data-look='water'] .onboarding::before {
+  inset: auto;
+  top: -30vmax;
+  left: -30vmax;
+  width: 160vmax;
+  height: 160vmax;
+  background:
+    radial-gradient(closest-side at 32% 34%, rgba(var(--accent-rgb), 0.24), transparent),
+    radial-gradient(closest-side at 64% 58%, rgba(var(--accent-deep-rgb), 0.2), transparent),
+    radial-gradient(closest-side at 42% 72%, rgba(var(--accent-rgb), 0.16), transparent),
+    radial-gradient(closest-side at 72% 28%, rgba(var(--accent-rgb), 0.14), transparent);
+  filter: blur(24px);
+  animation: athar-water-sway 24s ease-in-out infinite alternate;
+}
+/* Slow, soft rings spreading from the middle, blurred so they never read as lines. */
+:root[data-look='water'] .welcome-pane::after,
+:root[data-look='water'] .onboarding::after {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 110vmax;
+  height: 110vmax;
+  margin: -55vmax 0 0 -55vmax;
+  background: repeating-radial-gradient(circle, rgba(var(--accent-rgb), 0) 0, rgba(var(--accent-rgb), 0) 3vmax, rgba(var(--accent-rgb), 0.1) 4.6vmax, rgba(var(--accent-rgb), 0) 6.2vmax);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 68%);
+  filter: blur(7px);
+  animation: athar-water-rings 12s linear infinite;
+}
+@keyframes athar-water-sway {
+  0% {
+    transform: translate(-4%, -3%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate(4%, 3%) rotate(8deg) scale(1.08);
+  }
+  100% {
+    transform: translate(-2%, 5%) rotate(-6deg) scale(0.96);
+  }
+}
+@keyframes athar-water-rings {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0.55;
+  }
+}
+
+/* ───────── The look previews in the introduction ───────── */
+.theme-choice.colours {
+  display: grid;
+  grid-template-columns: repeat(4, 132px);
+  gap: 10px;
+}
+.theme-choice.colours .theme-card {
+  width: auto;
+  padding: 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.theme-choice.colours .theme-card .preview {
+  height: 62px;
+  margin-bottom: 6px;
+}
+.theme-choice.colours .theme-card .accent-dot {
+  width: 10px;
+  height: 10px;
+}
+.theme-card.look-card {
+  width: 200px;
+}
+.theme-card .preview.look-classic,
+.theme-card .preview.look-water {
+  height: 108px;
+}
+.preview .side .item {
+  display: block;
+  height: 7px;
+  margin: 9px 7px 0;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.22);
+}
+.preview .side .item:first-child {
+  margin-top: 12px;
+}
+.preview.look-classic .side .item.chosen {
+  background: var(--accent);
+  box-shadow: -2px 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent), -4px 4px 8px -3px var(--accent);
+}
+.preview.look-classic .page {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 3px 10px rgba(0, 0, 0, 0.12);
+}
+.preview.look-water {
+  border-color: transparent;
+}
+.preview.look-water .side {
+  border-right: 0;
+  background: linear-gradient(180deg, var(--chrome-colour), color-mix(in srgb, var(--chrome-colour) 78%, var(--accent))) !important;
+}
+.preview.look-water .side .item.chosen {
+  background: var(--accent);
+  box-shadow: 0 0 10px 1px var(--accent);
+}
+.preview.look-water .page {
+  border-radius: 5px 5px 0 0;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.preview .ripples span {
+  position: absolute;
+  left: 22%;
+  top: 70%;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 50%, color-mix(in srgb, var(--accent) 45%, transparent) 63%, transparent 76%);
+  animation: athar-preview-ripple 2.6s cubic-bezier(0.15, 0.65, 0.3, 1) infinite;
+}
+.preview .ripples span + span {
+  animation-delay: 0.3s;
+  opacity: 0;
+}
+@keyframes athar-preview-ripple {
+  0% {
+    transform: scale(0.05);
+    opacity: 1;
+  }
+  55%,
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Settings: the colours as chips that wrap onto two lines. */
+.accent-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 460px;
+}
+.accent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.accent-chip:hover {
+  background: var(--hover);
+}
+.accent-chip.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: var(--l-shadow-sm);
+}
+
+.page-color-menu {
+  padding-top: 4px;
+}
+.page-color-menu .menu-label {
+  padding: 4px 10px 6px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-ripples,
+  .preview .ripples {
+    display: none;
+  }
+  :root[data-look='water'] .welcome-pane::before,
+  :root[data-look='water'] .onboarding::before,
+  :root[data-look='water'] .welcome-pane::after,
+  :root[data-look='water'] .onboarding::after {
+    animation: none;
+  }
+}

@@ -749,7 +749,32 @@ const strings: string[] = [
   "Untuk mana-mana kitab yang disyarahkan oleh seorang guru: halaman kandungan dengan Basmalah, kemudian setiap bab dengan kata-kata pengarang dalam kotak bergaris, ringkasan, dan tajuk-tajuk dengan kata-kata guru berwarna biru, komen lain hijau dan al-Quran merah.",
   "Pemadam (memadam hanya bahagian yang dilalui)",
   "Pemadam lakaran (membuang seluruh tanda)",
-  "Pautan itu tidak menuju ke mana-mana halaman."
+  "Pautan itu tidak menuju ke mana-mana halaman.",
+  "Satu tajuk",
+  "Kuning air",
+  "Hitam & putih",
+  "Bunga sakura",
+  "Pilih tajuk untuk dipautkan.",
+  "Pilih nota",
+  "Pilih rupa anda",
+  "Klasik",
+  "Klasik mempunyai tepi yang kemas dan jelas. Air menggaul semuanya dengan lembut, bercahaya di sekeliling pilihan anda, dan beralun perlahan di tempat anda klik.",
+  "Hijau",
+  "Tajuk dalam {name}",
+  "Rupa antara muka",
+  "Lavender",
+  "Biarkan kosong untuk guna tajuk",
+  "Memuatkan…",
+  "Warna halaman",
+  "Pilih antara muka cerah atau gelap. Ia mengubah aplikasi di sekeliling nota anda, bukan nota itu sendiri, dan boleh ditukar bila-bila masa dalam Tetapan.",
+  "Merah",
+  "Cari dalam nota anda…",
+  "Tajuk itu tidak ditemui. Mungkin ia telah dinamakan semula atau dibuang.",
+  "Tema, warna dan rupa hanya mengubah antara muka, termasuk logo. Nota anda kekal dengan warnanya sendiri, dan warna halaman setiap nota ditetapkan dari bar alatnya.",
+  "Nota ini",
+  "Nota ini belum mempunyai tajuk. Baris yang diformat sebagai Judul atau Tajuk muncul di sini.",
+  "Air",
+  "Tajuk dalam nota ini"
 ]
 
 export default strings

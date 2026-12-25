@@ -6,6 +6,7 @@ import { ContextMenuHost, DialogHost, ToastHost } from './components/ui'
 import { showContextMenu } from './features/editor/contextMenu'
 import { Sidebar, importAndOpen, newNoteAndOpen, openTemplates } from './features/library/Sidebar'
 import { Welcome } from './features/onboarding/Welcome'
+import { WaterRipples } from './components/WaterRipples'
 import { indexUnindexedPdfs } from './features/pdf/indexer'
 import { SettingsDialog, type SettingsSection } from './features/settings/SettingsDialog'
 import { handleGlobalKey, setAppCommands } from './features/shortcuts'
@@ -253,6 +254,7 @@ export function App(): ReactNode {
       <DialogHost />
       <ContextMenuHost />
       <ToastHost />
+      <WaterRipples />
     </div>
   )
 }

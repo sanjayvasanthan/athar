@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### New
+- Six more interface colours: cherry blossom, lavender, green, black and white, beige and red, each in light
+  and dark. Black and white turns white on the dark theme; in red, warnings turn orange so they still stand out.
+- Two looks to choose from in the introduction and in Settings:
+  - **Classic**: the look so far, with clean, defined edges.
+  - **Water**: no lines. Surfaces blend into one another, whatever is chosen or raised glows softly, and a click
+    sends a faint ripple out from where it landed. Note and PDF pages stay crisp and still.
+- Page colour: a new button on the note's toolbar (and in File → Page setup) gives the note's pages a paper
+  colour. It is saved with the note and carries into PDF and Word exports, and printing.
+- Link to a heading: Insert → Link has a new "A heading" choice listing the headings of this note or any other
+  note. Ctrl+click the link to jump straight to the heading.
+
+### Improved
+- Page breaks are no longer labelled, as in Google Docs: the page simply ends. The mark shows only when the
+  break is selected.
+
 ## 1.4.0
 
 ### New

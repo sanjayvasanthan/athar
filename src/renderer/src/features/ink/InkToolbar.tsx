@@ -71,9 +71,9 @@ export function InkToolbar({ ctl, withText }: InkToolbarProps): ReactNode {
             <ColorGrid
               colors={INK_COLORS}
               value={style.color}
-              onPick={(color) => {
+              onPick={(color, custom) => {
                 if (color) ctl.setStyle({ color })
-                close()
+                if (!custom) close()
               }}
             />
           )}

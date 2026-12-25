@@ -83,13 +83,27 @@ function Appearance(): ReactNode {
       </div>
       <div className="field-row">
         <label>{t('Interface colour')}</label>
+        <div className="accent-picker" role="radiogroup" aria-label={t('Interface colour')}>
+          {ACCENTS.map((accent) => (
+            <button key={accent} role="radio" aria-checked={settings.accent === accent} className={`accent-chip ${settings.accent === accent ? 'on' : ''}`} onClick={() => updateSettings({ accent })}>
+              <AccentLabel accent={accent} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field-row">
+        <label>{t('Interface look')}</label>
         <Segmented
-          value={settings.accent}
-          onChange={(accent) => updateSettings({ accent })}
-          options={ACCENTS.map((accent) => ({ value: accent, label: <AccentLabel accent={accent} /> }))}
+          value={settings.look}
+          onChange={(look) => updateSettings({ look })}
+          options={[
+            { value: 'classic', label: t('Classic') },
+            { value: 'water', label: t('Water') }
+          ]}
         />
       </div>
-      <p className="hint settings-note">{t('The theme and colour change the interface only, the logo included. Note pages are always white, and the colours in your notes stay as you chose them.')}</p>
+      <p className="hint settings-note">{t('Classic has clean, defined edges. Water blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+      <p className="hint settings-note">{t('The theme, colour and look change the interface only, the logo included. Your notes keep their own colours, and each note’s page colour is set from its toolbar.')}</p>
       <div className="field-row">
         <label>{t('Interface language')}</label>
         <select className="field" style={{ flex: 'none', width: 240 }} value={settings.uiLanguage} onChange={(event) => updateSettings({ uiLanguage: event.target.value })}>
