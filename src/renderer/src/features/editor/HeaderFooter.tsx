@@ -3,6 +3,7 @@ import { EditorContent, useEditor } from '@tiptap/react'
 import type { HeaderFooter } from '@shared/types'
 import { Hash, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useLeaveRef } from '../../components/motion'
 import { useT } from '../../i18n'
 import { buildHeaderExtensions } from './extensions'
 
@@ -138,6 +139,8 @@ export function HeaderFooterLayer(props: LayerProps): ReactNode {
 /** The editor shown in place of a header or footer while it is being edited. */
 function HFEditor({ hf, page, kind, content, onChange, onStopEdit, onEditor }: LayerProps & { kind: HFKind; content: unknown | null }): ReactNode {
   const t = useT()
+  // The options go with the editor they sit in, so their copy is left on the screen itself.
+  const optionsLeave = useLeaveRef<HTMLDivElement>({ how: 'fade', place: 'screen', duration: 150 })
   const first = hf.differentFirst && page === 0
   const latest = useRef(hf)
   latest.current = hf
@@ -170,7 +173,7 @@ function HFEditor({ hf, page, kind, content, onChange, onStopEdit, onEditor }: L
   return (
     <div className="hf-editing">
       <EditorContent editor={editor} />
-      <div className={`hf-options ${kind}`} onMouseDown={(event) => event.preventDefault()}>
+      <div ref={optionsLeave} className={`hf-options ${kind}`} onMouseDown={(event) => event.preventDefault()}>
         <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={hf.differentFirst} onChange={(event) => onChange({ ...latest.current, differentFirst: event.target.checked })} />
           {t('Different first page')}

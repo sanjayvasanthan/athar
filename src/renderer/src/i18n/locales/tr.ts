@@ -774,7 +774,14 @@ const strings: string[] = [
   "Bu not",
   "Bu notta henüz başlık yok. Ana başlık veya başlık olarak biçimlendirilen satırlar burada görünür.",
   "Su",
-  "Bu nottaki başlıklar"
+  "Bu nottaki başlıklar",
+  "Parlaklık",
+  "Klasik, temiz ve belirgin kenarlara sahiptir. Dalga her şeyi yumuşakça kaynaştırır, seçtiğiniz şeyin çevresinde parlar ve tıkladığınız yerde hafifçe dalgalanır.",
+  "Renk kodu",
+  "Kitaplığı yeniden boyutlandırmak için sürükleyin. İlk genişliğine döndürmek için çift tıklayın.",
+  "Logo dahil arayüzün rengini seçin ya da renk çarkında kendi renginizi seçmek için Özel’i seçin. Bunu istediğiniz zaman Ayarlar’dan değiştirebilirsiniz.",
+  "Kendi renginizi seçin",
+  "Dalga"
 ]
 
 export default strings

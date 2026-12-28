@@ -4,7 +4,7 @@ import { docLanguage } from '@shared/languages'
 import type { BackupInfo, ComponentKind, DrawCursor, Honorific } from '@shared/types'
 import { ArrowDown, ArrowUp, FileText, HardDriveDownload, Info, Keyboard, Languages, Palette, PenLine, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ACCENTS, AccentLabel } from '../../components/Accent'
+import { ACCENTS, AccentLabel, CustomAccentPopover } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
 import { Dialog, Segmented, Switch, confirmDialog } from '../../components/ui'
 import { UI_LANGUAGES, keyLabel, useT } from '../../i18n'
@@ -67,6 +67,7 @@ export function SettingsDialog({ initial = 'appearance', onClose, onShowWelcome 
 function Appearance(): ReactNode {
   const t = useT()
   const settings = useSettings((state) => state.settings)
+  const [wheelAt, setWheelAt] = useState<DOMRect | null>(null)
   return (
     <>
       <h3>{t('General')}</h3>
@@ -85,11 +86,18 @@ function Appearance(): ReactNode {
         <label>{t('Interface colour')}</label>
         <div className="accent-picker" role="radiogroup" aria-label={t('Interface colour')}>
           {ACCENTS.map((accent) => (
-            <button key={accent} role="radio" aria-checked={settings.accent === accent} className={`accent-chip ${settings.accent === accent ? 'on' : ''}`} onClick={() => updateSettings({ accent })}>
+            <button key={accent} role="radio" aria-checked={settings.accent === accent} className={`accent-chip ${settings.accent === accent ? 'on' : ''}`}
+              onClick={(event) => {
+                updateSettings({ accent })
+                // The custom colour opens its colour wheel.
+                if (accent === 'custom') setWheelAt(event.currentTarget.getBoundingClientRect())
+              }}
+            >
               <AccentLabel accent={accent} />
             </button>
           ))}
         </div>
+        {wheelAt && <CustomAccentPopover anchor={wheelAt} onClose={() => setWheelAt(null)} />}
       </div>
       <div className="field-row">
         <label>{t('Interface look')}</label>
@@ -98,11 +106,11 @@ function Appearance(): ReactNode {
           onChange={(look) => updateSettings({ look })}
           options={[
             { value: 'classic', label: t('Classic') },
-            { value: 'water', label: t('Water') }
+            { value: 'ripple', label: t('Ripple') }
           ]}
         />
       </div>
-      <p className="hint settings-note">{t('Classic has clean, defined edges. Water blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+      <p className="hint settings-note">{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
       <p className="hint settings-note">{t('The theme, colour and look change the interface only, the logo included. Your notes keep their own colours, and each note’s page colour is set from its toolbar.')}</p>
       <div className="field-row">
         <label>{t('Interface language')}</label>

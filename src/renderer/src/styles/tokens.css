@@ -1,6 +1,6 @@
 /*
  * Design tokens. Two choices shape the interface: the theme (data-theme: white or black surfaces) and the
- * accent colour (data-accent: blue, the default, pink, cherry, lavender, green, mono, beige or red). Every tinted surface, glow and shadow is derived
+ * accent colour (data-accent: blue, the default, pink, lavender, green, mono, beige, red, or custom, whose tones are worked out from a colour picked on a colour wheel and set on the page by state/settings.ts). Every tinted surface, glow and shadow is derived
  * from the accent, so switching it recolours the whole interface, the logo included. Document pages are
  * always pure white (--page), and the colours inside documents never follow the accent.
  */
@@ -131,43 +131,6 @@
 }
 
 /* ───────── More colours (each one also has light and dark surfaces tinted to match) ───────── */
-:root[data-accent='cherry'] {
-  --accent: #ec6a95;
-  --accent-strong: #d63d6f;
-  --accent-contrast: #3a0716;
-  --accent-rgb: 236, 106, 149;
-  --accent-deep-rgb: 200, 35, 79;
-  --accent-strong-rgb: 214, 61, 111;
-  --tone-light: #ffb7cf;
-  --tone-dark: #d63d6f;
-  --tone-darkest: #9e1838;
-  --logo-top: #ffc2d6;
-  --logo-bottom: #d6305e;
-  --blue-deep: #c8234f;
-  --blue-sky: #f27fa6;
-  --blue-ice: #ffd3e2;
-}
-:root[data-theme='white'][data-accent='cherry'] {
-  --surface-2: #fdf2f5;
-  --surface-3: #f8e0e8;
-  --border: #f0d8e0;
-  --border-strong: #e4bccb;
-  --workspace: #f9ebf0;
-  --chrome: #fdf2f5;
-  --sidebar-bg: linear-gradient(180deg, var(--chrome), #f8e4eb);
-  --scrollbar: #e0b5c4;
-}
-:root[data-theme='black'][data-accent='cherry'] {
-  --surface: #10080a;
-  --surface-2: #1b0e12;
-  --surface-3: #2b161d;
-  --border: #301a21;
-  --border-strong: #4d2934;
-  --workspace: #0b0406;
-  --chrome: #1b0e12;
-  --sidebar-bg: linear-gradient(180deg, var(--chrome), #160b0f);
-  --scrollbar: #4d2934;
-}
 :root[data-accent='lavender'] {
   --accent: #9b8cf2;
   --accent-strong: #7a66e3;

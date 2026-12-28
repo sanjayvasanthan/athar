@@ -108,7 +108,8 @@ check('the text layer has its end block, which keeps a dragged selection steady'
 // Right-clicking the selection shows the Copy menu, with the highlight bar out of the way.
 await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' })
 await page.waitForSelector('.menu-item', { timeout: 5000 })
-check('right-click puts the highlight bar away', (await page.locator('.pdf-selection-menu').count()) === 0)
+// (A copy of it may still be fading away; the bar itself must be gone.)
+check('right-click puts the highlight bar away', (await page.locator('.pdf-selection-menu:not([data-leaving])').count()) === 0)
 await page.locator('.menu-item', { hasText: 'Copy' }).click()
 await page.waitForTimeout(300)
 const copied = await app.evaluate(({ clipboard }) => clipboard.readText())

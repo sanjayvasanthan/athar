@@ -81,13 +81,70 @@
     transform: translate(6%, -12%) scale(1.05);
   }
 }
-@keyframes athar-float {
+/* The floating logo: it bobs up and down, wanders a little from side to side and tilts, each on its own
+   uneven rhythm. The three cycles have unrelated lengths, so together they never settle into one visible
+   pattern and the logo seems to drift at random. */
+@property --float-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --float-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --float-r {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes athar-float-y {
   0%,
   100% {
-    transform: translateY(0);
+    --float-y: 0px;
   }
-  50% {
-    transform: translateY(-7px);
+  46% {
+    --float-y: -4px;
+  }
+  71% {
+    --float-y: -2.5px;
+  }
+}
+@keyframes athar-float-x {
+  0%,
+  100% {
+    --float-x: 0px;
+  }
+  14% {
+    --float-x: 2px;
+  }
+  33% {
+    --float-x: -1px;
+  }
+  47% {
+    --float-x: -2.5px;
+  }
+  66% {
+    --float-x: 1px;
+  }
+  84% {
+    --float-x: 2px;
+  }
+}
+@keyframes athar-float-r {
+  0%,
+  100% {
+    --float-r: 0deg;
+  }
+  22% {
+    --float-r: 0.9deg;
+  }
+  49% {
+    --float-r: -0.7deg;
+  }
+  78% {
+    --float-r: 1.1deg;
   }
 }
 
@@ -267,19 +324,39 @@ body,
   flex: none;
   color: var(--accent-strong);
 }
-.sidebar-resizer {
-  transition: background-color var(--fast) ease;
+/* The library's edge glows under the pointer and while it is dragged: a soft, even light along the edge. */
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: -7px;
+  width: 22px;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.55), rgba(var(--accent-rgb), 0.18) 55%, rgba(var(--accent-rgb), 0));
+  filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
 }
-.sidebar-resizer:hover,
-.sidebar-resizer.dragging {
-  background: linear-gradient(180deg, transparent, var(--accent) 20%, var(--blue-deep) 80%, transparent);
+.sidebar-resizer:hover::after,
+.sidebar-resizer.dragging::after {
+  opacity: 1;
+}
+/* Resizing the library by hand, or double-clicking its edge to return it to its first width: the panel and
+   its contents glide to the new width together (no glide while dragging, so it stays under the pointer). */
+.sidebar-shell:not(.dragging) > .sidebar {
+  transition:
+    width 0.3s var(--ease),
+    opacity 0.24s ease,
+    transform 0.28s var(--ease);
 }
 /* Showing and hiding the library: the panel slides, and fades a little as it goes. */
 .sidebar-shell {
   display: flex;
   flex: none;
   overflow: hidden;
-  transition: width 0.28s var(--ease);
+  transition: width 0.3s var(--ease);
 }
 .sidebar-shell.dragging {
   transition: none;
@@ -604,9 +681,13 @@ body,
 }
 
 /* ───────── Welcome and first run: drifting blue light ───────── */
+/* Clipped rather than hidden: a hidden-overflow box can still be scrolled, and the large drifting lights and
+   spreading rings change its overflow every frame, so the browser would keep scrolling it to follow them,
+   pushing the card off centre. A clipped box cannot scroll at all. */
 .welcome-pane,
 .onboarding {
-  overflow: hidden;
+  overflow: clip;
+  overflow-anchor: none;
 }
 .onboarding {
   background: var(--chrome);
@@ -644,7 +725,11 @@ body,
 }
 .welcome-pane .empty-state > svg,
 .onboarding .ob-step > svg:first-child {
-  animation: athar-float 6s ease-in-out infinite;
+  transform: translate(var(--float-x), var(--float-y)) rotate(var(--float-r));
+  animation:
+    athar-float-y 6.2s ease-in-out infinite,
+    athar-float-x 11.3s ease-in-out infinite,
+    athar-float-r 15.7s ease-in-out infinite;
   filter: drop-shadow(0 10px 22px rgba(var(--accent-rgb), 0.45));
 }
 .onboarding .card {
@@ -1002,5 +1087,174 @@ body,
   }
   * {
     transition-duration: 0s !important;
+  }
+}
+
+/* ───────── Opening a document ───────── */
+/* A note or book that was not open yet: its toolbar fades in and its pages rise gently into place, instead of
+   appearing all at once. The loading spinner only shows if loading takes a moment, so a quick open never
+   flashes it. (The rise is on the zoom wrapper, which is never measured or scaled itself.) */
+@keyframes athar-doc-open {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.dock-panel .note-pane,
+.dock-panel .pdf-pane {
+  animation: athar-fade-in 0.24s ease-out;
+}
+.dock-panel .note-scroll > .note-zoom {
+  animation: athar-doc-open 0.46s var(--ease) 0.04s backwards;
+}
+.dock-panel .note-loading {
+  animation: athar-fade-in 0.3s ease-out 0.35s backwards;
+}
+html.print-mode .note-pane,
+html.print-mode .note-zoom {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-panel .note-pane,
+  .dock-panel .pdf-pane,
+  .dock-panel .note-scroll > .note-zoom,
+  .dock-panel .note-loading {
+    animation: none !important;
+  }
+}
+
+/* ───────── Things leaving: they go as smoothly as they came ───────── */
+@keyframes athar-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes athar-sink-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+}
+@keyframes athar-slip-out {
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+/* A dialog fades and sinks back as it closes; its backdrop clears with it. */
+.dialog-slot.closing .dialog-backdrop {
+  animation: athar-fade-out 0.17s ease forwards;
+  pointer-events: none;
+}
+.dialog-slot.closing .dialog {
+  animation: athar-sink-out 0.17s ease forwards;
+}
+/* A toast slips away the way it came. */
+.toast.leaving {
+  animation: athar-slip-out 0.22s ease forwards;
+  pointer-events: none;
+}
+/* Opening a folder: its contents fade in and drop into place instead of appearing at once. (The individual
+   translate property is used, so it never fights the transform that animates rows being rearranged.) */
+@keyframes athar-tree-in {
+  from {
+    opacity: 0;
+    translate: 0 -5px;
+  }
+}
+.sidebar .tree-row,
+.sidebar .tree-empty {
+  animation: athar-tree-in 0.24s var(--ease) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog-slot.closing .dialog-backdrop,
+  .dialog-slot.closing .dialog,
+  .toast.leaving,
+  .sidebar .tree-row,
+  .sidebar .tree-empty {
+    animation: none !important;
+  }
+}
+
+/* ───────── Closing a document (state/workspace.ts closePanelSmoothly) ───────── */
+/* The tab narrows away so the tabs beside it slide over, and the document fades out, before it closes. */
+.athar-dock .dv-tab.tab-closing {
+  min-width: 0 !important;
+  max-width: 0 !important;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    max-width 0.19s var(--ease),
+    opacity 0.14s ease;
+}
+.dock-panel.panel-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+/* ───────── Things that used to appear or vanish at once (components/motion.ts leaves the animated copies) ───────── */
+/* A copy left behind as something goes keeps still apart from its own leaving animation. */
+[data-leaving],
+[data-leaving] * {
+  animation: none !important;
+  transition: none !important;
+}
+/* The PDF's thumbnails, bookmarks and contents slide in beside the pages; switching between them fades. */
+.pdf-side {
+  animation: athar-slide-in-start 0.26s var(--ease);
+}
+[dir='rtl'] .pdf-side {
+  animation-name: athar-slide-in;
+}
+.pdf-side > * {
+  animation: athar-fade-in 0.22s ease-out;
+}
+/* Switching between the study tools and the drawing tools: the new row drops in where the old one was. */
+.tb-swap-in {
+  animation: athar-drop-in 0.22s var(--ease);
+}
+/* Renaming in the library: the name box eases in over the name, and the name fades back. */
+@keyframes athar-rename-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.tree-row input.rename {
+  animation: athar-rename-in 0.18s var(--ease);
+}
+.tree-row .name {
+  animation: athar-fade-in 0.2s ease-out;
+}
+/* Pinning: the star pops in. */
+@keyframes athar-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+.tree-row .pin {
+  animation: athar-pop-in 0.32s var(--ease-spring);
+}
+/* A new page colour eases in (and back out on undo). */
+.page-sheet {
+  transition: background-color 0.3s ease;
+}
+html.print-mode .page-sheet {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdf-side,
+  .pdf-side > *,
+  .tb-swap-in,
+  .tree-row input.rename,
+  .tree-row .name,
+  .tree-row .pin {
+    animation: none !important;
+  }
+  .page-sheet {
+    transition: none;
   }
 }

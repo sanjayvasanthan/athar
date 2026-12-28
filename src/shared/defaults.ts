@@ -8,6 +8,7 @@ import type {
   PageSizeName,
   Settings
 } from './types'
+import { DEFAULT_CUSTOM_ACCENT, isHexColour } from './accent'
 
 /** Version 2 (Athar 1.1): Google Docs page sizes, headers and footers, comments, document languages. */
 export const SCHEMA_VERSION = 2
@@ -220,6 +221,7 @@ export function defaultSettings(platform: Platform = currentPlatform()): Setting
     onboardingDone: false,
     theme: 'white',
     accent: 'blue',
+    customAccent: DEFAULT_CUSTOM_ACCENT,
     look: 'classic',
     defaultPage: defaultPage(),
     defaultFormat: defaultFormat(platform),
@@ -237,6 +239,27 @@ export function defaultSettings(platform: Platform = currentPlatform()): Setting
     drawing: { cursor: 'dot', cursorSize: 6 },
     myFonts: []
   }
+}
+
+const ACCENT_NAMES = ['blue', 'pink', 'lavender', 'green', 'mono', 'beige', 'red', 'custom']
+
+/**
+ * Keep the colour and look to ones this version knows. Cherry blossom became the custom colour (starting from
+ * its pink), and the look first called Water is Ripple.
+ */
+export function normaliseAppearance(settings: Settings): Settings {
+  let accent: string = settings.accent
+  let look: string = settings.look
+  let customAccent = settings.customAccent
+  if (accent === 'cherry') {
+    accent = 'custom'
+    customAccent = '#ec6a95'
+  }
+  if (!ACCENT_NAMES.includes(accent)) accent = 'blue'
+  if (!isHexColour(customAccent)) customAccent = DEFAULT_CUSTOM_ACCENT
+  if (look === 'water') look = 'ripple'
+  if (look !== 'classic' && look !== 'ripple') look = 'classic'
+  return { ...settings, accent: accent as Settings['accent'], customAccent, look: look as Settings['look'] }
 }
 
 /** Fill in any fields missing from `value` using `fallback` (recursively for plain objects). */

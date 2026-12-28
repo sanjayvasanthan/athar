@@ -72,6 +72,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Collapse, ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, PAGE_COLORS, Popover, TEXT_COLORS } from '../../components/ui'
+import { mergeRefs, unfold, useLeaveRef } from '../../components/motion'
 import { FONTS, isFontAvailable, runFontStack } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
@@ -85,6 +86,7 @@ import { IslamicBlockDialog, LinkDialog } from './dialogs'
 import { calloutAround, cursorFontFamily } from './extensions/islamic'
 import { headingsOf } from './extensions/docs'
 import { MoreFontsDialog } from './MoreFonts'
+import { canRedoNote, canUndoNote, redoNote, undoNote } from './pageHistory'
 
 /** Re-render the calling component whenever the editor's state changes (at most once per frame). */
 export function useEditorTick(editor: Editor | null): void {
@@ -377,6 +379,22 @@ export function Toolbar(props: ToolbarProps): ReactNode {
   const { editor, limited, ink, drawMode, setDrawMode, zoom, setZoom, viewing, setViewing, compact, setCompact, outlineOpen, commentsOpen, commentCount, defaultFontSize, defaultFont, defaultLineHeight, pageColor, setPageColor, actions } = props
   useEditorTick(editor)
   const tr = useT()
+  // The row of link, table and picture tools unfolds when the cursor goes into one and folds away after, so the
+  // page moves down and back up smoothly instead of jumping.
+  const contextLeave = useLeaveRef<HTMLDivElement>({ how: 'fold', duration: 180 })
+  const contextRef = useMemo(() => mergeRefs<HTMLDivElement>((element) => element && unfold(element, 180), contextLeave), [contextLeave])
+  // Switching to the drawing tools and back: the new row drops in while the old one fades over it. (Not when the
+  // note first opens.)
+  const lastDrawMode = useRef(drawMode)
+  const swapped = useRef(false)
+  if (lastDrawMode.current !== drawMode) {
+    lastDrawMode.current = drawMode
+    swapped.current = true
+  }
+  const swapIn = swapped.current ? ' tb-swap-in' : ''
+  const inkLeave = useLeaveRef<HTMLDivElement>({ how: 'fade', place: 'over', duration: 160 })
+  // The study tools sit in a fold that goes with them, so their copy is left on the screen itself.
+  const studyLeave = useLeaveRef<HTMLDivElement>({ how: 'fade', place: 'screen', duration: 160 })
   const honorifics = useSettings((state) => state.settings.honorifics)
   const spellcheck = useSettings((state) => state.settings.spellcheck)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -927,8 +945,8 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         >
           {(close) => <MenuSearch commands={allCommands} onDone={close} />}
         </Dropdown>
-        {button(`${tr('Undo')} (${keyLabel('Ctrl+Z')})`, <Undo2 size={16} />, () => chain().undo().run(), false, !editor.can().undo())}
-        {button(`${tr('Redo')} (${keyLabel('Ctrl+Y')})`, <Redo2 size={16} />, () => chain().redo().run(), false, !editor.can().redo())}
+        {button(`${tr('Undo')} (${keyLabel('Ctrl+Z')})`, <Undo2 size={16} />, () => undoNote(editor), false, !canUndoNote(editor))}
+        {button(`${tr('Redo')} (${keyLabel('Ctrl+Y')})`, <Redo2 size={16} />, () => redoNote(editor), false, !canRedoNote(editor))}
         <button className="icon-btn" title={`${tr('Print')} (${keyLabel('Ctrl+P')})`} onClick={actions.print}>
           <Printer size={16} />
         </button>
@@ -1036,7 +1054,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
 
       {/* ── Islamic study tools, or the drawing tools ── */}
       {drawMode ? (
-        <div className="toolbar secondary">
+        <div ref={inkLeave} className={`toolbar secondary${swapIn}`}>
           <InkToolbar ctl={ink} />
           <span className="tb-spacer" />
           <button className="btn small primary" onClick={() => setDrawMode(false)} title={tr('Return to typing (Esc)')}>
@@ -1045,7 +1063,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
         </div>
       ) : (
         <Collapse open={!compact && !limited}>
-          <div className="toolbar secondary islamic-row">
+          <div ref={studyLeave} className={`toolbar secondary islamic-row${swapIn}`}>
             <button className="icon-btn" title={`${tr('Qur’an quotation')} (${keyLabel('Ctrl+Alt+Q')})`} disabled={disabled} onClick={() => openIslamicDialog(editor, 'quran')}>
               <BookOpen size={16} />
               <span className="label">{tr('Qur’an')}</span>
@@ -1105,7 +1123,7 @@ export function Toolbar(props: ToolbarProps): ReactNode {
       {/* ── Tools for whatever the cursor is in ── */}
       {/* Qur’an / ḥadīth / scholar blocks and shaded boxes have their options in a panel on the right (BlockPanel). */}
       {!drawMode && !viewing && (inLink || inTable || inImage) && (
-        <div className="toolbar secondary context">
+        <div ref={contextRef} className="toolbar secondary context">
           {inLink && (
             <>
               <span className="tb-label">{tr('Link')}</span>

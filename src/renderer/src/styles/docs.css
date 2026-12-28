@@ -216,8 +216,26 @@
 .ruler-handle.margin.right {
   margin-left: -2px;
 }
-.ruler-handle.margin:hover {
-  background: rgba(var(--accent-strong-rgb), 0.35);
+/* As in Google Docs, the margin's edge shows only the resize pointer, with a faint glow along the edge. */
+.ruler-handle.margin::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent-strong);
+  box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.8);
+  opacity: 0;
+  transition: opacity var(--fast) ease;
+}
+.ruler-handle.margin.right::after {
+  right: auto;
+  left: 1px;
+}
+.ruler-handle.margin:hover::after {
+  opacity: 1;
 }
 .ruler-marker {
   position: absolute;
@@ -241,12 +259,39 @@
   background: var(--accent-strong);
   border-radius: 1px;
 }
+/* While dragging on the ruler: a line down the page where the margin or indent will land, and its value. */
+.ruler-guide-line {
+  position: fixed;
+  z-index: 8000;
+  width: 0;
+  border-left: 1px dashed var(--accent-strong);
+  pointer-events: none;
+  animation: athar-fade-in 0.12s ease-out;
+}
 .ruler-guide-label {
-  position: absolute;
-  right: 4px;
-  top: 2px;
-  font-size: 10px;
-  color: var(--accent-strong);
+  position: fixed;
+  z-index: 8001;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #3c4043;
+  color: #fff;
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  animation: athar-fade-in 0.12s ease-out;
+}
+/* The markers glide when the paragraph or the margins change (not while being dragged). */
+.ruler:not(.dragging) .ruler-marker,
+.ruler:not(.dragging) .ruler-handle,
+.ruler:not(.dragging) .ruler-margin {
+  transition:
+    left 0.18s var(--ease),
+    width 0.18s var(--ease);
+}
+.ruler-marker:hover {
+  filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), 0.8));
 }
 
 /* ───────── Note body with side panels ───────── */

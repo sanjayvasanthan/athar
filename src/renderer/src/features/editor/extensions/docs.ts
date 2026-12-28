@@ -106,9 +106,10 @@ export function headingsOf(doc: PMNode): HeadingEntry[] {
 
 export function goToPosition(editor: Editor, pos: number): void {
   const { state, view } = editor
-  view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(Math.min(pos + 1, state.doc.content.size)))).scrollIntoView())
+  // Not scrolled into view straight away (that jumps): it glides there instead, below.
+  view.dispatch(state.tr.setSelection(TextSelection.near(state.doc.resolve(Math.min(pos + 1, state.doc.content.size)))))
   view.focus()
-  // Scroll the heading to the top of the visible area, like Google Docs.
+  // Glide the heading to the top of the visible area, like Google Docs.
   requestAnimationFrame(() => {
     const dom = view.domAtPos(Math.min(pos + 1, state.doc.content.size)).node as HTMLElement
     const element = dom.nodeType === 1 ? dom : dom.parentElement

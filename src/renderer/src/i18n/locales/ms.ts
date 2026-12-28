@@ -774,7 +774,14 @@ const strings: string[] = [
   "Nota ini",
   "Nota ini belum mempunyai tajuk. Baris yang diformat sebagai Judul atau Tajuk muncul di sini.",
   "Air",
-  "Tajuk dalam nota ini"
+  "Tajuk dalam nota ini",
+  "Kecerahan",
+  "Klasik mempunyai tepi yang kemas dan jelas. Riak mengadun semuanya dengan lembut, bercahaya di sekeliling pilihan anda, dan beriak perlahan di tempat anda klik.",
+  "Kod warna",
+  "Seret untuk mengubah lebar pustaka. Klik dua kali untuk mengembalikannya kepada lebar asal.",
+  "Pilih warna antara muka, termasuk logo, atau pilih Tersuai untuk memilih warna anda sendiri pada roda warna. Anda boleh menukarnya bila-bila masa dalam Tetapan.",
+  "Pilih warna anda sendiri",
+  "Riak"
 ]
 
 export default strings

@@ -1,4 +1,4 @@
-import type { DockviewApi } from 'dockview-react'
+import type { DockviewApi, IDockviewPanel } from 'dockview-react'
 import { getItem, isLive, revealItem, useLibrary } from './library'
 import { reportError, toast } from './ui'
 import { t } from '../i18n'
@@ -108,6 +108,37 @@ export function openTemplateEditor(templateId: string, name: string): void {
   const existing = dock.getPanel(id)
   if (existing) existing.api.setActive()
   else dock.addPanel({ id, component: 'template', title: t('Template: {name}', { name: name }), params: { templateId } })
+}
+
+const closingPanels = new Set<string>()
+
+/**
+ * Close a tab smoothly: its tab narrows away (the tabs beside it slide over to fill the gap) while the
+ * document fades out, and then it is closed. Only the document's opacity animates, never its size, because
+ * documents are laid over their panes by measuring them.
+ */
+export function closePanelSmoothly(panel: IDockviewPanel | null | undefined): void {
+  if (!panel || closingPanels.has(panel.id)) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const selector = `[data-panel-id="${CSS.escape(panel.id)}"]`
+  const tab = document.querySelector(`.doc-tab${selector}`)?.closest<HTMLElement>('.dv-tab')
+  const content = document.querySelector<HTMLElement>(`.dock-panel${selector}`)
+  if (reduced || (!tab && !content)) {
+    panel.api.close()
+    return
+  }
+  closingPanels.add(panel.id)
+  if (tab) {
+    tab.style.maxWidth = `${tab.offsetWidth}px`
+    void tab.offsetWidth
+    tab.classList.add('tab-closing')
+  }
+  // Only a document that is showing fades; a hidden one has nothing to see.
+  if (content && content.offsetParent !== null) content.classList.add('panel-closing')
+  setTimeout(() => {
+    closingPanels.delete(panel.id)
+    if (dock?.getPanel(panel.id)) panel.api.close()
+  }, 190)
 }
 
 export function closeItemPanels(itemIds: string[]): void {

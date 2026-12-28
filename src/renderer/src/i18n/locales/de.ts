@@ -774,7 +774,14 @@ const strings: string[] = [
   "Diese Notiz",
   "Diese Notiz hat noch keine Überschriften. Zeilen, die als Titel oder Überschrift formatiert sind, erscheinen hier.",
   "Wasser",
-  "Überschriften in dieser Notiz"
+  "Überschriften in dieser Notiz",
+  "Helligkeit",
+  "Klassisch hat klare, deutliche Kanten. Welle lässt alles sanft ineinander übergehen, leuchtet um das Gewählte und kräuselt sich sanft, wo Sie klicken.",
+  "Farbcode",
+  "Ziehen, um die Bibliothek zu verbreitern. Doppelklicken, um sie auf ihre ursprüngliche Breite zurückzusetzen.",
+  "Wählen Sie die Farbe der Oberfläche, einschließlich des Logos, oder wählen Sie „Benutzerdefiniert“, um Ihre eigene auf einem Farbrad auszuwählen. Sie können sie jederzeit in den Einstellungen ändern.",
+  "Eigene Farbe wählen",
+  "Welle"
 ]
 
 export default strings

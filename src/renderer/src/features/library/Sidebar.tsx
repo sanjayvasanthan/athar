@@ -39,6 +39,7 @@ import {
   useLibrary
 } from '../../state/library'
 import { openContextMenu, openDialog, reportError, type MenuEntry } from '../../state/ui'
+import { mergeRefs, useLeaveRef } from '../../components/motion'
 import { closeItemPanels, openItem } from '../../state/workspace'
 import { copyLink } from '../links/links'
 import { queuePdfIndexing } from '../pdf/indexer'
@@ -180,6 +181,20 @@ interface RowProps {
   depth: number
 }
 
+/**
+ * Whether a row that is going from the library should fold away: when it was deleted, or the folder it is in was
+ * closed. Not when it was moved (it reappears in its new place) or the library switched to search results.
+ */
+function rowGoes(id: string): boolean {
+  const { byId, expanded } = useLibrary.getState()
+  const item = byId.get(id)
+  if (!item || !isLive(item, byId)) return true
+  for (let parent = item.parentId; parent !== null; parent = byId.get(parent)?.parentId ?? null) {
+    if (!expanded.has(parent)) return true
+  }
+  return false
+}
+
 function TreeRow({ item, depth }: RowProps): ReactNode {
   const expanded = useLibrary((state) => state.expanded.has(item.id))
   const selected = useLibrary((state) => state.selectedId === item.id)
@@ -189,6 +204,9 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
   const dragging = useTreeDrag((state) => state.dragId === item.id)
   const isFolder = item.kind === 'folder'
   const children = useMemo(() => (isFolder && expanded ? childrenOf(item.id, items) : []), [isFolder, expanded, item.id, items])
+  const rowLeave = useLeaveRef<HTMLDivElement>({ how: 'fold', duration: 190, when: () => rowGoes(item.id) })
+  const emptyLeave = useLeaveRef<HTMLDivElement>({ how: 'fold', duration: 190, when: () => !useLibrary.getState().expanded.has(item.id) || rowGoes(item.id) })
+  const pinLeave = useLeaveRef<SVGSVGElement>({ how: 'pop', place: 'over', duration: 170 })
 
   const activate = (): void => {
     selectItem(item.id)
@@ -199,6 +217,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
   return (
     <>
       <div
+        ref={rowLeave}
         className={`tree-row ${selected ? 'selected' : ''} ${dropInside ? 'drop-target' : ''} ${dragging ? 'dragging' : ''}`}
         style={{ paddingLeft: 4 + depth * 15 }}
         title={item.name}
@@ -229,7 +248,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
             {item.name}
           </span>
         )}
-        {item.pinned && !renaming && <Star size={12} className="pin" fill="currentColor" />}
+        {item.pinned && !renaming && <Star ref={pinLeave} size={12} className="pin" fill="currentColor" />}
         {!renaming && (
           <button
             className="icon-btn more"
@@ -251,7 +270,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
             <TreeRow key={child.id} item={child} depth={depth + 1} />
           ))}
           {children.length === 0 && (
-            <div className="tree-empty" data-flip={`empty:${item.id}`} style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
+            <div ref={emptyLeave} className="tree-empty" data-flip={`empty:${item.id}`} style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
               {t('Empty folder')}
             </div>
           )}
@@ -265,6 +284,9 @@ function RenameInput({ item }: { item: LibraryItem }): ReactNode {
   const [value, setValue] = useState(item.name)
   const ref = useRef<HTMLInputElement>(null)
   const done = useRef(false)
+  // The name box fades away over the name as renaming ends.
+  const leave = useLeaveRef<HTMLInputElement>({ how: 'fade', place: 'over', duration: 160 })
+  const inputRef = useMemo(() => mergeRefs(ref, leave), [leave])
   useEffect(() => {
     ref.current?.focus()
     ref.current?.select()
@@ -277,7 +299,7 @@ function RenameInput({ item }: { item: LibraryItem }): ReactNode {
   }
   return (
     <input
-      ref={ref}
+      ref={inputRef}
       className="rename"
       dir="auto"
       value={value}

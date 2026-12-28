@@ -774,5 +774,12 @@ export const KEYS: string[] = [
   "This note",
   "This note has no headings yet. Lines formatted as a Title or Heading appear here.",
   "Water",
-  "Headings in this note"
+  "Headings in this note",
+  "Brightness",
+  "Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click.",
+  "Colour code",
+  "Drag to resize the library. Double-click to return it to its original width.",
+  "Pick the colour of the interface, the logo included, or choose Custom to pick your own on a colour wheel. You can change it at any time in Settings.",
+  "Pick your own colour",
+  "Ripple"
 ]

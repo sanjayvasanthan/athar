@@ -774,7 +774,14 @@ const strings: string[] = [
   "Cette note",
   "Cette note n’a pas encore de titres. Les lignes mises en forme comme Titre ou Intertitre apparaissent ici.",
   "Eau",
-  "Titres de cette note"
+  "Titres de cette note",
+  "Luminosité",
+  "Classique a des bords nets et bien définis. Ondulation fond tout en douceur, fait briller ce que vous choisissez et ondule doucement là où vous cliquez.",
+  "Code couleur",
+  "Faites glisser pour redimensionner la bibliothèque. Double-cliquez pour lui rendre sa largeur d’origine.",
+  "Choisissez la couleur de l’interface, logo compris, ou choisissez Personnalisé pour choisir la vôtre sur une roue chromatique. Vous pouvez la changer à tout moment dans les Réglages.",
+  "Choisir votre couleur",
+  "Ondulation"
 ]
 
 export default strings

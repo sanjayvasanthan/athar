@@ -6,10 +6,11 @@ import { BookOpen, FilePlus2, FileText, FileUp, FolderPlus, LayoutTemplate, Squa
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Logo } from '../../components/Logo'
+import { RippleRings } from '../../components/Ripples'
 import { t, useT } from '../../i18n'
 import { createFolder, isLive, onExpandedChange, revealItem, targetFolderId, useLibrary } from '../../state/library'
 import { openContextMenu } from '../../state/ui'
-import { PANEL_PREFIX, setDockApi, splitActive } from '../../state/workspace'
+import { PANEL_PREFIX, closePanelSmoothly, setDockApi, splitActive } from '../../state/workspace'
 import { NoteEditor, type DocSource } from '../editor/NoteEditor'
 import { importAndOpen, newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { PdfViewer } from '../pdf/PdfViewer'
@@ -79,7 +80,7 @@ function NotePanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): Re
   )
   source.title = name
   return (
-    <div className="dock-panel" ref={focusRef}>
+    <div className="dock-panel" ref={focusRef} data-panel-id={api.id}>
       <ErrorBoundary>
         <NoteEditor source={source} />
       </ErrorBoundary>
@@ -90,7 +91,7 @@ function NotePanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): Re
 function PdfPanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
   const focusRef = useFocusWhenActive(api)
   return (
-    <div className="dock-panel" ref={focusRef}>
+    <div className="dock-panel" ref={focusRef} data-panel-id={api.id}>
       <ErrorBoundary>
         <PdfViewer itemId={params.itemId} />
       </ErrorBoundary>
@@ -124,7 +125,7 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
     [templateId, api]
   )
   return (
-    <div className="dock-panel" ref={focusRef}>
+    <div className="dock-panel" ref={focusRef} data-panel-id={api.id}>
       <ErrorBoundary>
         <NoteEditor source={source} />
       </ErrorBoundary>
@@ -147,11 +148,12 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
   }, [api])
   const kind = api.component === 'pdf' ? 'pdf' : 'note'
   const close = (): void => {
-    api.close()
+    closePanelSmoothly(containerApi.getPanel(api.id))
   }
   return (
     <div
       className="doc-tab"
+      data-panel-id={api.id}
       title={title}
       // Clicking the tab of the document already shown also hands it the keyboard.
       onClick={() => focusPanel.get(api.id)?.()}
@@ -162,10 +164,10 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
           {
             label: t('Close other tabs'),
             onSelect: () => {
-              for (const panel of [...api.group.panels]) if (panel.id !== api.id) panel.api.close()
+              for (const panel of [...api.group.panels]) if (panel.id !== api.id) closePanelSmoothly(panel)
             }
           },
-          { label: t('Close all tabs'), onSelect: () => [...containerApi.panels].forEach((panel) => panel.api.close()) },
+          { label: t('Close all tabs'), onSelect: () => [...containerApi.panels].forEach((panel) => closePanelSmoothly(panel)) },
           { separator: true },
           {
             label: t('Split right'),
@@ -231,6 +233,7 @@ function EmptyWorkspace(): ReactNode {
   const tr = useT()
   return (
     <div className="welcome-pane">
+      <RippleRings />
       <div className="empty-state">
         <Logo size={72} variant="mark" />
         <h2>Athar</h2>

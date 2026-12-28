@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -11,6 +12,7 @@ import {
 import { createPortal } from 'react-dom'
 import { closeContextMenu, dismissToast, openDialog, useUI, type MenuEntry } from '../state/ui'
 import { t } from '../i18n'
+import { mergeRefs, useLeaveRef } from './motion'
 
 // ───────────────────────── Popover ─────────────────────────
 
@@ -26,6 +28,9 @@ interface PopoverProps {
 
 export function Popover({ anchor, onClose, children, className = '', align = 'start', style }: PopoverProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null)
+  // Menus and pickers lift away as they close, the way they dropped in.
+  const leave = useLeaveRef<HTMLDivElement>({ how: 'lift', duration: 130 })
+  const popoverRef = useMemo(() => mergeRefs(ref, leave), [leave])
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -45,6 +50,9 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
 
   useEffect(() => {
     const onDown = (event: MouseEvent): void => {
+      // While the window cross-fades to a new colour, the fade covers everything for a moment and every click
+      // lands on the page itself: that is not a click outside the popover.
+      if (event.target === document.documentElement && crossFading()) return
       // Clicks inside any popover (for example an open submenu) do not close this one.
       if (ref.current && !ref.current.contains(event.target as Node) && !(event.target as Element).closest?.('.popover')) onClose()
     }
@@ -74,7 +82,7 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
 
   return createPortal(
     <div
-      ref={ref}
+      ref={popoverRef}
       className={`popover ${className}`}
       style={{ left: position?.left ?? -9999, top: position?.top ?? -9999, visibility: position ? 'visible' : 'hidden', ...style }}
     >
@@ -213,7 +221,13 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
     // With nothing to focus yet, the dialog itself takes it, so keys never reach the note underneath.
     ;(focusable ?? ref.current)?.focus()
     if (focusable instanceof HTMLInputElement) focusable.select()
-    return () => previous?.focus?.()
+    // The dialog is removed only after it fades out, so give focus back only if it is still in the dialog:
+    // if the user has already clicked into a note meanwhile, leave them there.
+    const dialog = ref.current
+    return () => {
+      const active = document.activeElement
+      if (!active || active === document.body || dialog?.contains(active)) previous?.focus?.()
+    }
   }, [])
   // Escape closes the top-most dialog even when keyboard focus has wandered outside it.
   const onCloseRef = useRef(onClose)
@@ -265,11 +279,29 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
 
 export function DialogHost(): ReactNode {
   const dialogs = useUI((state) => state.dialogs)
+  // Closing dialogs stay a moment longer while they fade and sink away.
+  const [closing, setClosing] = useState<ReadonlySet<string | number>>(new Set())
   return (
     <>
       {dialogs.map((entry) => {
-        const close = (): void => useUI.setState((state) => ({ dialogs: state.dialogs.filter((d) => d.id !== entry.id) }))
-        return <div key={entry.id}>{entry.render(close)}</div>
+        const remove = (): void => {
+          useUI.setState((state) => ({ dialogs: state.dialogs.filter((d) => d.id !== entry.id) }))
+          setClosing((current) => {
+            const next = new Set(current)
+            next.delete(entry.id)
+            return next
+          })
+        }
+        const close = (): void => {
+          if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return remove()
+          setClosing((current) => (current.has(entry.id) ? current : new Set(current).add(entry.id)))
+          setTimeout(remove, 170)
+        }
+        return (
+          <div key={entry.id} className={closing.has(entry.id) ? 'dialog-slot closing' : 'dialog-slot'}>
+            {entry.render(close)}
+          </div>
+        )
       })}
     </>
   )
@@ -369,7 +401,7 @@ export function ToastHost(): ReactNode {
   return (
     <div className="toasts">
       {toasts.map((entry) => (
-        <div key={entry.id} className={`toast ${entry.kind}`}>
+        <div key={entry.id} className={`toast ${entry.kind} ${entry.leaving ? 'leaving' : ''}`}>
           {entry.kind === 'success' ? <CheckCircle2 size={16} /> : entry.kind === 'error' ? <AlertCircle size={16} /> : <Info size={16} />}
           <span>{entry.message}</span>
           {entry.action && (
@@ -483,4 +515,13 @@ export function ColorGrid({
       </div>
     </div>
   )
+}
+
+/** Whether the window is in the middle of a cross-fade between colours or themes (state/settings.ts). */
+function crossFading(): boolean {
+  try {
+    return document.documentElement.matches(':active-view-transition')
+  } catch {
+    return false
+  }
 }

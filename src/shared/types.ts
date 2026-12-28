@@ -261,9 +261,9 @@ export interface Honorific {
 
 export type ThemeName = 'black' | 'white'
 /** The interface's accent colour (see styles/tokens.css). */
-export type AccentName = 'blue' | 'pink' | 'cherry' | 'lavender' | 'green' | 'mono' | 'beige' | 'red'
-/** The interface's overall look: Classic (defined edges) or Water (blended, glowing, rippling). */
-export type LookName = 'classic' | 'water'
+export type AccentName = 'blue' | 'pink' | 'lavender' | 'green' | 'mono' | 'beige' | 'red' | 'custom'
+/** The interface's overall look: Classic (defined edges) or Ripple (blended, glowing, rippling). */
+export type LookName = 'classic' | 'ripple'
 export type DrawCursor = 'dot' | 'outline' | 'crosshair' | 'pen'
 
 export interface Settings {
@@ -271,6 +271,8 @@ export interface Settings {
   onboardingDone: boolean
   theme: ThemeName
   accent: AccentName
+  /** The colour picked on the colour wheel, used when the accent is 'custom' (#rrggbb). */
+  customAccent: string
   look: LookName
   defaultPage: PageSetup
   defaultFormat: NoteFormat

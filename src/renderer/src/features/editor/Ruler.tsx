@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useT } from '../../i18n'
 import { useEditorTick } from './Toolbar'
 
@@ -21,9 +22,11 @@ interface RulerProps {
 type Drag = { kind: 'marginLeft' | 'marginRight' | 'indent' | 'firstLine' | 'rightIndent'; startX: number; startValue: number; extra?: number } | null
 
 /**
- * The horizontal ruler above the pages. Like Google Docs, the grey areas are the
- * margins (drag their edges to change them), and the markers show the current
- * paragraph's left indent (triangle), first-line indent (bar) and right indent.
+ * The horizontal ruler above the pages, working as in Google Docs: the grey areas are the margins (drag their
+ * edges to change them), and the markers show the current paragraph's left indent (triangle), first-line
+ * indent (bar) and right indent. While something is dragged, a line runs down the page where it will land and
+ * a label shows its value; everything snaps to eighths of an inch, Escape puts it back, and Ctrl+Z undoes a
+ * change once it is made (pageHistory.ts).
  */
 export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef, onMargins, disabled }: RulerProps): ReactNode {
   useEditorTick(editor)
@@ -79,20 +82,21 @@ export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef,
   }
   const startEdge = (value: number): number => (rtl ? width - right - value : left + value)
   const endEdge = (value: number): number => (rtl ? left + value : width - right - value)
+  const contentWidth = width - left - right
 
   useEffect(() => {
     if (!drag) return
     const onMove = (event: PointerEvent): void => {
       const delta = (event.clientX - drag.startX) / zoom
       const signed = rtl && (drag.kind === 'indent' || drag.kind === 'firstLine') ? -delta : rtl && drag.kind === 'rightIndent' ? delta : drag.kind === 'rightIndent' ? -delta : delta
-      const snap = (value: number): number => Math.round(value / (PX_PER_INCH / 16)) * (PX_PER_INCH / 16)
+      const snap = (value: number): number => Math.round(value / (PX_PER_INCH / 8)) * (PX_PER_INCH / 8)
       if (drag.kind === 'marginLeft') setPreview({ marginLeft: Math.max(0, Math.min(width - latest.current.marginRight - 72, snap(drag.startValue + delta))) })
       else if (drag.kind === 'marginRight') setPreview({ marginRight: Math.max(0, Math.min(width - latest.current.marginLeft - 72, snap(drag.startValue - delta))) })
       else if (drag.kind === 'indent') {
         // Moving the left-indent triangle moves the first line with it, as in Docs.
-        setPreview({ indent: Math.max(0, snap(drag.startValue + signed)) / PT_TO_PX, firstLine: (drag.extra ?? 0) / PT_TO_PX })
+        setPreview({ indent: Math.max(0, Math.min(contentWidth - rightIndent - 36, snap(drag.startValue + signed))) / PT_TO_PX, firstLine: (drag.extra ?? 0) / PT_TO_PX })
       } else if (drag.kind === 'firstLine') setPreview({ firstLine: snap(drag.startValue + signed) / PT_TO_PX })
-      else setPreview({ rightIndent: Math.max(0, snap(drag.startValue + signed)) / PT_TO_PX })
+      else setPreview({ rightIndent: Math.max(0, Math.min(contentWidth - indent - 36, snap(drag.startValue + signed))) / PT_TO_PX })
     }
     const onUp = (): void => {
       setDrag(null)
@@ -104,11 +108,20 @@ export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef,
         return {}
       })
     }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setDrag(null)
+      setPreview({})
+    }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [drag, zoom, width, rtl, editor, onMargins])
 
@@ -138,7 +151,7 @@ export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef,
   }
 
   return (
-    <div ref={rulerRef} className={`ruler ${disabled ? 'disabled' : ''}`}>
+    <div ref={rulerRef} className={`ruler ${disabled ? 'disabled' : ''} ${drag ? 'dragging' : ''}`}>
       <div className="ruler-page" style={{ transform: `translateX(${offset}px)`, width: width * zoom }}>
         <div className="ruler-margin" style={{ left: 0, width: left * zoom }} />
         <div className="ruler-margin" style={{ right: 0, width: right * zoom }} />
@@ -148,8 +161,61 @@ export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef,
         <div className="ruler-marker first-line" style={{ left: startEdge(indent + firstLine) * zoom }} onPointerDown={start('firstLine', firstLine)} title={t('First line indent')} />
         <div className="ruler-marker indent" style={{ left: startEdge(indent) * zoom }} onPointerDown={start('indent', indent, firstLine)} title={t('Left indent')} />
         <div className="ruler-marker indent" style={{ left: endEdge(rightIndent) * zoom }} onPointerDown={start('rightIndent', rightIndent)} title={t('Right indent')} />
-        {drag && <div className="ruler-guide-label">{drag.kind.startsWith('margin') ? `${(((drag.kind === 'marginLeft' ? left : right) / PX_PER_INCH) as number).toFixed(2)}"` : ''}</div>}
       </div>
+      {drag && <RulerGuide ruler={rulerRef.current} scroller={scrollRef.current} x={offset + guideX() * zoom} label={guideLabel()} />}
     </div>
+  )
+
+  /** Where the thing being dragged is, across the page at 100 %. */
+  function guideX(): number {
+    switch (drag?.kind) {
+      case 'marginLeft':
+        return left
+      case 'marginRight':
+        return width - right
+      case 'firstLine':
+        return startEdge(indent + firstLine)
+      case 'indent':
+        return startEdge(indent)
+      default:
+        return endEdge(rightIndent)
+    }
+  }
+
+  /** "Left margin: 1.00", as Google Docs labels it. */
+  function guideLabel(): string {
+    const inches = (px: number): string => (px / PX_PER_INCH).toFixed(2)
+    switch (drag?.kind) {
+      case 'marginLeft':
+        return `${t('Left margin')}: ${inches(left)}`
+      case 'marginRight':
+        return `${t('Right margin')}: ${inches(right)}`
+      case 'firstLine':
+        return `${t('First line indent')}: ${inches(firstLine)}`
+      case 'indent':
+        return `${t('Left indent')}: ${inches(indent)}`
+      default:
+        return `${t('Right indent')}: ${inches(rightIndent)}`
+    }
+  }
+}
+
+/**
+ * While a margin or indent is dragged: a line down the visible page where it will land, and its value in a
+ * small label under the ruler. Drawn over the whole window, so the ruler's own edges do not cut them off.
+ */
+function RulerGuide({ ruler, scroller, x, label }: { ruler: HTMLElement | null; scroller: HTMLElement | null; x: number; label: string }): ReactNode {
+  if (!ruler || !scroller) return null
+  const rulerBox = ruler.getBoundingClientRect()
+  const scrollBox = scroller.getBoundingClientRect()
+  const left = rulerBox.left + x
+  return createPortal(
+    <>
+      <div className="ruler-guide-line" style={{ left, top: rulerBox.bottom, height: Math.max(0, scrollBox.bottom - rulerBox.bottom) }} />
+      <div className="ruler-guide-label" style={{ left, top: rulerBox.bottom + 6 }}>
+        {label}
+      </div>
+    </>,
+    document.body
   )
 }

@@ -43,6 +43,9 @@ await page.locator('.onboarding .theme-card', { hasText: 'Blue' }).click()
 await page.waitForTimeout(200)
 check('choosing blue again turns it back', (await look()).accent === 'blue')
 
+// On past the look step (Classic or Ripple), the last one, then finish.
+await page.click('.onboarding .btn.primary')
+await page.waitForSelector('.onboarding .look-card')
 await page.click('.onboarding .btn.primary')
 await page.waitForTimeout(60)
 check('finishing fades the introduction away…', await page.evaluate(() => getComputedStyle(document.querySelector('.onboarding.leaving')).animationName === 'athar-leave'))

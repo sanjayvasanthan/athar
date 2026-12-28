@@ -17,6 +17,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { StarterKit } from '@tiptap/starter-kit'
 import { pasteWithAllahMarks } from '../../islamic/arabic'
 import { followLink } from '../../links/links'
+import { redoNote, undoNote } from '../pageHistory'
 import { Find } from './find'
 import { Footnote } from './footnote'
 import { Formatting, Honorific, SafeTextStyle } from './formatting'
@@ -174,6 +175,19 @@ export function buildHeaderExtensions(): Extensions {
   ]
 }
 
+/** Ctrl+Z and Ctrl+Y also step through changes to the page (margins, page colour), as in Google Docs. */
+const PageAwareUndo = Extension.create({
+  name: 'pageAwareUndo',
+  priority: 1000,
+  addKeyboardShortcuts() {
+    return {
+      'Mod-z': () => undoNote(this.editor),
+      'Shift-Mod-z': () => redoNote(this.editor),
+      'Mod-y': () => redoNote(this.editor)
+    }
+  }
+})
+
 export function buildExtensions(): Extensions {
   return [
     // Manual page breaks are allowed between top-level blocks only.
@@ -230,6 +244,7 @@ export function buildExtensions(): Extensions {
     Find,
     LineSelection,
     LineCaretExtension,
-    EditorBehaviour
+    EditorBehaviour,
+    PageAwareUndo
   ]
 }

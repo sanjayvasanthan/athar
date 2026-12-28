@@ -3,18 +3,43 @@
 ## Unreleased
 
 ### New
-- Six more interface colours: cherry blossom, lavender, green, black and white, beige and red, each in light
-  and dark. Black and white turns white on the dark theme; in red, warnings turn orange so they still stand out.
+- Six more interface colours: lavender, green, black and white, beige and red, each in light and dark, plus
+  **Custom**: pick any colour on a colour wheel, with a brightness slider and a colour code, and the whole
+  interface and the logo follow it. Black and white turns white on the dark theme; in red, warnings turn orange
+  so they still stand out. Anyone who had chosen cherry blossom keeps a matching custom pink.
 - Two looks to choose from in the introduction and in Settings:
   - **Classic**: the look so far, with clean, defined edges.
-  - **Water**: no lines. Surfaces blend into one another, whatever is chosen or raised glows softly, and a click
-    sends a faint ripple out from where it landed. Note and PDF pages stay crisp and still.
+  - **Ripple**: no lines. Surfaces blend into one another, whatever is chosen or raised glows softly, soft rings
+    spread slowly and continuously across the background, and a click sends a faint ripple out from where it
+    landed. Note and PDF pages stay crisp and still.
 - Page colour: a new button on the note's toolbar (and in File → Page setup) gives the note's pages a paper
   colour. It is saved with the note and carries into PDF and Word exports, and printing.
 - Link to a heading: Insert → Link has a new "A heading" choice listing the headings of this note or any other
   note. Ctrl+click the link to jump straight to the heading.
+- Double-click the edge of the library to bring it smoothly back to its original width.
 
 ### Improved
+- The ruler's margin and indent markers work as in Google Docs: while dragging, a guide line runs down the page
+  and a label shows the exact measurement; they move in steps of an eighth of an inch, indents cannot cross each
+  other, and Escape cancels the drag.
+- Changes to the margins, the page colour and Page setup can be undone and redone with Ctrl+Z and Ctrl+Y (and
+  the toolbar buttons), in order with the typing around them.
+- Notes and PDF books ease in when opened instead of appearing all at once, and a gentle "Loading" shows only
+  if opening takes a while. Closing a tab, a dialog or a message fades it away instead of cutting it off, and
+  the contents of a folder slide in when it opens.
+- Nothing vanishes or jumps any more:
+  - Menus, right-click menus and colour pickers lift away as they close.
+  - The Outline, Comments, Find, header and footer options and block panels go the way they came.
+  - The PDF's thumbnails, bookmarks and contents slide in and out.
+  - The link, table and picture tools unfold under the toolbar and fold away, so the page moves smoothly.
+  - Switching to the drawing tools and back swaps the rows smoothly.
+  - Closing a folder folds its contents away, and deleted items fold out of the library. Renaming and the
+    favourite star ease in and out.
+  - A new page colour fades in, and zooming a note or a book eases into place.
+  - Choosing a heading in the Outline, a comment, or the next match in Find glides there instead of jumping.
+- The logo floats with a small, gentle drift from side to side as well as up and down.
+- The edge of the library is no longer a line: it is the same colour as the library and glows softly when the
+  pointer is over it.
 - Page breaks are no longer labelled, as in Google Docs: the page simply ends. The mark shows only when the
   break is selected.
 

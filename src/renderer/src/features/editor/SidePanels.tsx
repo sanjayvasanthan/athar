@@ -3,8 +3,10 @@ import { TextSelection } from '@tiptap/pm/state'
 import type { NoteComment } from '@shared/types'
 import { Check, MessageSquareText, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLeaveRef } from '../../components/motion'
 import { useT } from '../../i18n'
 import { commentRanges, goToPosition, headingsOf } from './extensions/docs'
+import { glideTo } from './glide'
 import { useEditorTick } from './Toolbar'
 
 // ───────────────────────── Outline ─────────────────────────
@@ -15,8 +17,10 @@ export function OutlinePanel({ editor, onClose }: { editor: Editor; onClose: () 
   const headings = headingsOf(editor.state.doc)
   const cursor = editor.state.selection.from
   const current = [...headings].reverse().find((heading) => heading.pos <= cursor)
+  // It slides back out to the side it came from as it closes.
+  const leave = useLeaveRef<HTMLElement>({ how: 'slide-start', place: 'over', duration: 200 })
   return (
-    <aside className="side-panel outline-panel">
+    <aside ref={leave} className="side-panel outline-panel">
       <div className="side-head">
         <span>{t('Outline')}</span>
         <button className="icon-btn" onClick={onClose} title={t('Close')}>
@@ -54,6 +58,7 @@ export function CommentsPanel({ editor, comments, onChange, activeId, setActiveI
   const [showResolved, setShowResolved] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const ranges = commentRanges(editor.state.doc)
+  const leave = useLeaveRef<HTMLElement>({ how: 'slide-end', place: 'over', duration: 200 })
 
   // Comments in the order their text appears in the note; comments whose text was deleted go last.
   const ordered = useMemo(
@@ -69,8 +74,9 @@ export function CommentsPanel({ editor, comments, onChange, activeId, setActiveI
     const range = ranges.get(comment.id)
     if (!range) return
     const { state, view } = editor
-    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, range.from, range.to)).scrollIntoView())
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, range.from, range.to)))
     view.focus()
+    requestAnimationFrame(() => glideTo(view, range.from))
   }
 
   const update = (id: string, patch: Partial<NoteComment>): void => onChange(comments.map((comment) => (comment.id === id ? { ...comment, ...patch, updatedAt: Date.now() } : comment)))
@@ -133,7 +139,7 @@ export function CommentsPanel({ editor, comments, onChange, activeId, setActiveI
   }
 
   return (
-    <aside className="side-panel comments-panel">
+    <aside ref={leave} className="side-panel comments-panel">
       <div className="side-head">
         <span>{t('Comments')}</span>
         <button className="icon-btn" onClick={onClose} title={t('Close')}>

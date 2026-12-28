@@ -2,29 +2,35 @@ import { METHODOLOGY_STATEMENT } from '@shared/defaults'
 import type { AccentName, LookName, ThemeName } from '@shared/types'
 import { BookOpen, FolderTree, Languages, NotebookPen, PenLine } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { ACCENTS, ACCENT_PREVIEW, AccentLabel, accentColor } from '../../components/Accent'
+import { ACCENTS, AccentLabel, CustomAccentPopover, WHEEL_GRADIENT, accentColor, accentPreview } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
+import { RippleRings } from '../../components/Ripples'
+import { useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
-import { t } from '../../i18n'
 
 const STEPS = 5
 
 /**
- * First-launch introduction: what Athar is, its methodology statement, a light or dark interface, its
- * colour and its look (Classic or Water). Shown once; it can be reopened from Settings ▸ About.
+ * First-launch introduction: what Athar is, its methodology statement, a light or dark interface, its colour
+ * and its look (Classic or Ripple). Shown once; it can be reopened from Settings ▸ About. It is shown in the
+ * computer's language (the interface language can be changed later in Settings).
  */
 export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
+  const t = useT()
   const [step, setStep] = useState(0)
   // Which way the steps are moving, so the next one slides in from the matching side.
   const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [leaving, setLeaving] = useState(false)
+  const [wheelAt, setWheelAt] = useState<DOMRect | null>(null)
   const theme = useSettings((state) => state.settings.theme)
   const accent = useSettings((state) => state.settings.accent)
+  const custom = useSettings((state) => state.settings.customAccent)
   const look = useSettings((state) => state.settings.look)
   const last = step === STEPS - 1
 
   const go = (next: number): void => {
     setDirection(next > step ? 'forward' : 'back')
+    setWheelAt(null)
     setStep(next)
   }
   /** The introduction fades away into the app before it is removed. */
@@ -39,9 +45,10 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
     <div
       className={`onboarding ${leaving ? 'leaving' : ''}`}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') last ? finish() : go(step + 1)
+        if (event.key === 'Enter' && !(event.target as Element).closest('select, input')) last ? finish() : go(step + 1)
       }}
     >
+      <RippleRings />
       {/* Only a strip along the top moves the window, so nothing on the card can ever act as a title bar. */}
       <div className="ob-drag" />
       <div className="card">
@@ -92,7 +99,7 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
               <div className="theme-choice">
                 {(['white', 'black'] as const).map((name) => (
                   <button key={name} className={`theme-card ${theme === name ? 'on' : ''}`} onClick={() => updateSettings({ theme: name })}>
-                    <ThemePreview theme={name} accent={accent} />
+                    <ThemePreview theme={name} accent={accent} custom={custom} />
                     {name === 'black' ? t('Dark') : t('Light')}
                   </button>
                 ))}
@@ -103,29 +110,37 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
             <>
               <Logo size={64} />
               <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your colour')}</h1>
-              <p>{t('Pick the colour of the interface, the logo included. You can change it at any time in Settings.')}</p>
+              <p>{t('Pick the colour of the interface, the logo included, or choose Custom to pick your own on a colour wheel. You can change it at any time in Settings.')}</p>
               <div className="theme-choice colours">
                 {ACCENTS.map((name) => (
-                  <button key={name} className={`theme-card ${accent === name ? 'on' : ''}`} onClick={() => updateSettings({ accent: name })}>
-                    <ThemePreview theme={theme} accent={name} />
+                  <button
+                    key={name}
+                    className={`theme-card ${accent === name ? 'on' : ''}`}
+                    onClick={(event) => {
+                      updateSettings({ accent: name })
+                      if (name === 'custom') setWheelAt(event.currentTarget.getBoundingClientRect())
+                    }}
+                  >
+                    <ThemePreview theme={theme} accent={name} custom={custom} wheel={name === 'custom'} />
                     <span className="row" style={{ justifyContent: 'center' }}>
                       <AccentLabel accent={name} />
                     </span>
                   </button>
                 ))}
               </div>
+              {wheelAt && <CustomAccentPopover anchor={wheelAt} onClose={() => setWheelAt(null)} />}
             </>
           )}
           {step === 4 && (
             <>
               <Logo size={64} />
               <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your look')}</h1>
-              <p>{t('Classic has clean, defined edges. Water blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+              <p>{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
               <div className="theme-choice">
-                {(['classic', 'water'] as const).map((name) => (
+                {(['classic', 'ripple'] as const).map((name) => (
                   <button key={name} className={`theme-card look-card ${look === name ? 'on' : ''}`} onClick={() => updateSettings({ look: name })}>
-                    <LookPreview theme={theme} accent={accent} look={name} />
-                    {name === 'water' ? t('Water') : t('Classic')}
+                    <LookPreview theme={theme} accent={accent} custom={custom} look={name} />
+                    {name === 'ripple' ? t('Ripple') : t('Classic')}
                   </button>
                 ))}
               </div>
@@ -155,28 +170,37 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
 }
 
 /** A miniature window: the library down the side and a page, in the given theme and colour. */
-function ThemePreview({ theme, accent }: { theme: ThemeName; accent: AccentName }): ReactNode {
-  const colours = ACCENT_PREVIEW[accent][theme]
+function ThemePreview({ theme, accent, custom, wheel }: { theme: ThemeName; accent: AccentName; custom: string; wheel?: boolean }): ReactNode {
+  const colours = accentPreview(accent, theme, custom)
   return (
-    <div className="preview" style={{ background: colours.window, ['--accent' as string]: accentColor(accent, theme) }}>
+    <div className="preview" style={{ background: colours.window, ['--accent' as string]: accentColor(accent, theme, custom) }}>
       <div className="side" style={{ background: colours.chrome }} />
       <div className="page" />
+      {/* The custom colour's card carries a small colour wheel, so it is clear it can be picked. */}
+      {wheel && <span className="preview-wheel" style={{ background: WHEEL_GRADIENT }} />}
     </div>
   )
 }
 
-/** The same miniature window drawn in a look: Classic's defined edges, or Water's blending, glow and ripples. */
-function LookPreview({ theme, accent, look }: { theme: ThemeName; accent: AccentName; look: LookName }): ReactNode {
-  const colours = ACCENT_PREVIEW[accent][theme]
+/** The same miniature window drawn in a look: Classic's defined edges, or Ripple's blending, glow and ripples. */
+function LookPreview({ theme, accent, custom, look }: { theme: ThemeName; accent: AccentName; custom: string; look: LookName }): ReactNode {
+  const colours = accentPreview(accent, theme, custom)
   return (
-    <div className={`preview look-${look}`} style={{ background: colours.window, ['--accent' as string]: accentColor(accent, theme), ['--chrome-colour' as string]: colours.chrome }}>
+    <div
+      className={`preview look-${look}`}
+      style={{
+        background: colours.window,
+        ['--accent' as string]: accentColor(accent, theme, custom),
+        ['--chrome-colour' as string]: colours.chrome
+      }}
+    >
       <div className="side" style={{ background: colours.chrome }}>
         <span className="item" />
         <span className="item chosen" />
         <span className="item" />
       </div>
       <div className="page" />
-      {look === 'water' && (
+      {look === 'ripple' && (
         <span className="ripples" aria-hidden>
           <span />
           <span />

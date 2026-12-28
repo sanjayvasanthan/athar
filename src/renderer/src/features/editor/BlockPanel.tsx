@@ -3,6 +3,7 @@ import type { ComponentFrame } from '@shared/types'
 import { ChevronDown, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Dropdown, MenuList } from '../../components/ui'
+import { useLeaveRef } from '../../components/motion'
 import { useT } from '../../i18n'
 import { openDialog, type MenuEntry } from '../../state/ui'
 import { IslamicBlockDialog } from './dialogs'
@@ -23,6 +24,7 @@ const FRAMES: (ComponentFrame | null)[] = [null, 'plain', 'bar', 'box']
 export function BlockPanel({ editor, onDocumentStyles }: { editor: Editor; onDocumentStyles: () => void }): ReactNode {
   useEditorTick(editor)
   const t = useT()
+  const leave = useLeaveRef<HTMLElement>({ how: 'lift', duration: 160 })
   const islamic = islamicBlockAround(editor.state)
   const callout = calloutAround(editor.state)
   if (!editor.isEditable || (!islamic && !callout)) return null
@@ -52,6 +54,7 @@ export function BlockPanel({ editor, onDocumentStyles }: { editor: Editor; onDoc
 
   return (
     <aside
+      ref={leave}
       className="block-panel"
       // The buttons act on the text without taking the cursor out of it (the colour picker still gets focus).
       onMouseDown={(event) => {

@@ -1,10 +1,10 @@
 /*
- * The Water look (data-look="water"), chosen in the introduction or in Settings. Classic keeps the defined
- * edges and the L-shaped shadows; Water has no lines: surfaces blend into one another, whatever is chosen or
+ * The Ripple look (data-look="ripple"), chosen in the introduction or in Settings. Classic keeps the defined
+ * edges and the L-shaped shadows; Ripple has no lines: surfaces blend into one another, whatever is chosen or
  * raised glows softly in the accent colour, and a click sends a faint ripple out from where it landed
- * (components/WaterRipples.tsx). Note and PDF pages stay crisp and still in both looks.
+ * (components/Ripples.tsx). Note and PDF pages stay crisp and still in both looks.
  */
-:root[data-look='water'] {
+:root[data-look='ripple'] {
   /* Lines fade to the faintest tint of the accent. */
   --border: rgba(var(--accent-rgb), 0.08);
   --border-strong: rgba(var(--accent-rgb), 0.2);
@@ -20,7 +20,7 @@
   /* The library melts down into a deeper tint of the accent. */
   --sidebar-bg: linear-gradient(180deg, var(--chrome) 0%, color-mix(in srgb, var(--chrome) 84%, var(--accent)) 100%);
 }
-:root[data-theme='black'][data-look='water'] {
+:root[data-theme='black'][data-look='ripple'] {
   --border: rgba(var(--accent-rgb), 0.1);
   --border-strong: rgba(var(--accent-rgb), 0.22);
   --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08), 0 0 50px rgba(var(--accent-rgb), 0.14);
@@ -29,9 +29,9 @@
 }
 
 /* Behind the pages: soft pools of colour that blend into the window instead of a flat fill. */
-:root[data-look='water'] .note-scroll,
-:root[data-look='water'] .pdf-scroll,
-:root[data-look='water'] .welcome-pane {
+:root[data-look='ripple'] .note-scroll,
+:root[data-look='ripple'] .pdf-scroll,
+:root[data-look='ripple'] .welcome-pane {
   background:
     radial-gradient(120% 80% at 0% 0%, rgba(var(--accent-rgb), 0.11), transparent 62%),
     radial-gradient(110% 75% at 100% 100%, rgba(var(--accent-deep-rgb), 0.09), transparent 60%),
@@ -39,26 +39,26 @@
 }
 
 /* Fields and menus: no outline, a soft glow when in use. */
-:root[data-look='water'] .field:focus,
-:root[data-look='water'] .field:focus-visible {
+:root[data-look='ripple'] .field:focus,
+:root[data-look='ripple'] .field:focus-visible {
   border-color: rgba(var(--accent-rgb), 0.45);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14), 0 0 16px rgba(var(--accent-rgb), 0.22);
 }
-:root[data-look='water'] .menu,
-:root[data-look='water'] .dialog,
-:root[data-look='water'] .popover {
+:root[data-look='ripple'] .menu,
+:root[data-look='ripple'] .dialog,
+:root[data-look='ripple'] .popover {
   border-color: transparent;
 }
 
 /* Hovering lights things from within rather than outlining them. */
-:root[data-look='water'] .icon-btn:hover:not(:disabled),
-:root[data-look='water'] .menu-item:hover,
-:root[data-look='water'] .tree-row:hover {
+:root[data-look='ripple'] .icon-btn:hover:not(:disabled),
+:root[data-look='ripple'] .menu-item:hover,
+:root[data-look='ripple'] .tree-row:hover {
   box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.18);
 }
 
 /* ───────── Ripples ───────── */
-.water-ripples {
+.click-ripples {
   position: fixed;
   inset: 0;
   z-index: 9000;
@@ -67,11 +67,11 @@
   /* Darken light surfaces, lighten dark ones: text and icons look the same, so the ripple seems to pass under them. */
   mix-blend-mode: multiply;
 }
-:root[data-theme='black'] .water-ripples {
+:root[data-theme='black'] .click-ripples {
   mix-blend-mode: screen;
 }
-.water-ripple,
-.water-ripple::after {
+.click-ripple,
+.click-ripple::after {
   position: absolute;
   width: 150px;
   height: 150px;
@@ -79,11 +79,11 @@
   background: radial-gradient(circle, rgba(var(--accent-rgb), 0) 50%, rgba(var(--accent-rgb), 0.2) 63%, rgba(var(--accent-rgb), 0.06) 70%, rgba(var(--accent-rgb), 0) 76%);
   animation: athar-ripple 0.95s cubic-bezier(0.15, 0.65, 0.3, 1) forwards;
 }
-.water-ripple {
+.click-ripple {
   margin: -75px 0 0 -75px;
 }
 /* A second, fainter ring a moment behind the first. */
-.water-ripple::after {
+.click-ripple::after {
   content: '';
   left: 0;
   top: 0;
@@ -92,13 +92,13 @@
   animation-delay: 0.16s;
 }
 /* On the introduction and the Welcome screen there is room for bigger rings. */
-.water-ripple.wide {
+.click-ripple.wide {
   width: 380px;
   height: 380px;
   margin: -190px 0 0 -190px;
   animation-duration: 1.4s;
 }
-.water-ripple.wide::after {
+.click-ripple.wide::after {
   width: 380px;
   height: 380px;
   animation-duration: 1.4s;
@@ -115,59 +115,22 @@
 }
 
 /* ───────── Introduction and Welcome screen: light moving as under water ───────── */
-:root[data-look='water'] .welcome-pane::before,
-:root[data-look='water'] .onboarding::before {
-  inset: auto;
-  top: -30vmax;
-  left: -30vmax;
-  width: 160vmax;
-  height: 160vmax;
-  background:
-    radial-gradient(closest-side at 32% 34%, rgba(var(--accent-rgb), 0.24), transparent),
-    radial-gradient(closest-side at 64% 58%, rgba(var(--accent-deep-rgb), 0.2), transparent),
-    radial-gradient(closest-side at 42% 72%, rgba(var(--accent-rgb), 0.16), transparent),
-    radial-gradient(closest-side at 72% 28%, rgba(var(--accent-rgb), 0.14), transparent);
-  filter: blur(24px);
-  animation: athar-water-sway 24s ease-in-out infinite alternate;
+/* The drifting light and the slow rings are drawn on one canvas (RippleRings in components/Ripples.tsx), so the
+   Classic look's two drifting circles are not shown. Huge animated layers did this before, but on a
+   high-resolution screen they needed more graphics memory than Chromium allows, and parts of the window were
+   dropped. */
+:root[data-look='ripple'] .welcome-pane::before,
+:root[data-look='ripple'] .onboarding::before,
+:root[data-look='ripple'] .welcome-pane::after,
+:root[data-look='ripple'] .onboarding::after {
+  display: none;
 }
-/* Slow, soft rings spreading from the middle, blurred so they never read as lines. */
-:root[data-look='water'] .welcome-pane::after,
-:root[data-look='water'] .onboarding::after {
-  inset: auto;
-  top: 50%;
-  left: 50%;
-  width: 110vmax;
-  height: 110vmax;
-  margin: -55vmax 0 0 -55vmax;
-  background: repeating-radial-gradient(circle, rgba(var(--accent-rgb), 0) 0, rgba(var(--accent-rgb), 0) 3vmax, rgba(var(--accent-rgb), 0.1) 4.6vmax, rgba(var(--accent-rgb), 0) 6.2vmax);
-  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 68%);
-  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.6) 30%, transparent 68%);
-  filter: blur(7px);
-  animation: athar-water-rings 12s linear infinite;
-}
-@keyframes athar-water-sway {
-  0% {
-    transform: translate(-4%, -3%) rotate(0deg) scale(1);
-  }
-  50% {
-    transform: translate(4%, 3%) rotate(8deg) scale(1.08);
-  }
-  100% {
-    transform: translate(-2%, 5%) rotate(-6deg) scale(0.96);
-  }
-}
-@keyframes athar-water-rings {
-  0% {
-    transform: scale(0.86);
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.14);
-    opacity: 0.55;
-  }
+.ripple-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 /* ───────── The look previews in the introduction ───────── */
@@ -194,7 +157,7 @@
   width: 200px;
 }
 .theme-card .preview.look-classic,
-.theme-card .preview.look-water {
+.theme-card .preview.look-ripple {
   height: 108px;
 }
 .preview .side .item {
@@ -214,18 +177,18 @@
 .preview.look-classic .page {
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08), 0 3px 10px rgba(0, 0, 0, 0.12);
 }
-.preview.look-water {
+.preview.look-ripple {
   border-color: transparent;
 }
-.preview.look-water .side {
+.preview.look-ripple .side {
   border-right: 0;
   background: linear-gradient(180deg, var(--chrome-colour), color-mix(in srgb, var(--chrome-colour) 78%, var(--accent))) !important;
 }
-.preview.look-water .side .item.chosen {
+.preview.look-ripple .side .item.chosen {
   background: var(--accent);
   box-shadow: 0 0 10px 1px var(--accent);
 }
-.preview.look-water .page {
+.preview.look-ripple .page {
   border-radius: 5px 5px 0 0;
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
 }
@@ -296,14 +259,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .water-ripples,
+  .click-ripples,
   .preview .ripples {
     display: none;
   }
-  :root[data-look='water'] .welcome-pane::before,
-  :root[data-look='water'] .onboarding::before,
-  :root[data-look='water'] .welcome-pane::after,
-  :root[data-look='water'] .onboarding::after {
-    animation: none;
-  }
+}
+
+/* ───────── Introduction extras ───────── */
+/* The custom colour's card: a small colour wheel on its preview. */
+.preview .preview-wheel {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.wheel-popover .menu-label {
+  padding: 10px 14px 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
 }

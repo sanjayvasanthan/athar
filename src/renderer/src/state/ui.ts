@@ -6,6 +6,8 @@ export interface Toast {
   kind: 'info' | 'success' | 'error'
   message: string
   action?: { label: string; run: () => void }
+  /** Fading out before it is removed. */
+  leaving?: boolean
 }
 
 export type MenuEntry =
@@ -45,8 +47,13 @@ export function toast(message: string, kind: Toast['kind'] = 'info', action?: To
   setTimeout(() => dismissToast(id), kind === 'error' ? 9000 : action ? 7000 : 3800)
 }
 
+/** A toast fades and slips away before it is removed, rather than vanishing. */
 export function dismissToast(id: number): void {
-  useUI.setState((state) => ({ toasts: state.toasts.filter((entry) => entry.id !== id) }))
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const remove = (): void => useUI.setState((state) => ({ toasts: state.toasts.filter((entry) => entry.id !== id) }))
+  if (reduced) return remove()
+  useUI.setState((state) => ({ toasts: state.toasts.map((entry) => (entry.id === id ? { ...entry, leaving: true } : entry)) }))
+  setTimeout(remove, 220)
 }
 
 /** Show an error from a failed operation in a consistent way. */

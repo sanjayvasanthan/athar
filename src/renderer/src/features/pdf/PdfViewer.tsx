@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Popover, promptDialog } from '../../components/ui'
+import { easeZoom, useLeaveRef } from '../../components/motion'
 import { useLibrary } from '../../state/library'
 import { reportError, toast } from '../../state/ui'
 import { listenForNavigation, registerSession } from '../../state/workspace'
@@ -83,7 +84,7 @@ export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
   }
   if (!loaded) {
     return (
-      <div className="empty-state">
+      <div className="empty-state note-loading">
         <div className="spinner" />
         <p>{t('Opening book…')}</p>
       </div>
@@ -146,6 +147,10 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
   const [range, setRange] = useState({ first: 0, last: 1 })
   const [currentPage, setCurrentPage] = useState(Math.min(pageCount, Math.max(1, initial.lastPage)))
   const [panel, setPanel] = useState<'thumbs' | 'bookmarks' | 'outline' | null>(null)
+  // Panels and bars go the way they came instead of vanishing.
+  const sideLeave = useLeaveRef<HTMLDivElement>({ how: 'slide-start', place: 'over', duration: 200 })
+  const findLeave = useLeaveRef<HTMLDivElement>({ how: 'lift', duration: 150 })
+  const annotateLeave = useLeaveRef<HTMLDivElement>({ how: 'lift', place: 'over', duration: 160 })
   const [annotating, setAnnotating] = useState(false)
   const [bookmarks, setBookmarks] = useState<PdfBookmark[]>(initial.bookmarks)
   const [fullscreen, setFullscreen] = useState(false)
@@ -293,6 +298,17 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     // Only when the scale or viewport changes; scrolling itself is handled by onScroll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, container.w, container.h])
+
+  // A zoom chosen with the buttons, keys or fit menu eases into place; one that follows the window's size does not.
+  const pagesRef = useRef<HTMLDivElement>(null)
+  const shownZoom = useRef(zoom)
+  const zoomChoice = useRef({ fitMode, customZoom })
+  useLayoutEffect(() => {
+    const chosen = zoomChoice.current
+    if (chosen.fitMode !== fitMode || chosen.customZoom !== customZoom) easeZoom(pagesRef.current, scrollRef.current, shownZoom.current, zoom)
+    zoomChoice.current = { fitMode, customZoom }
+    shownZoom.current = zoom
+  }, [zoom, fitMode, customZoom])
 
   // Always read the newest layout, so a jump requested before the pane has been measured still lands correctly.
   const layoutRef = useRef(layout)
@@ -638,7 +654,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
         </button>
       </div>
       {annotating && (
-        <div className="toolbar secondary">
+        <div ref={annotateLeave} className="toolbar secondary">
           <InkToolbar ctl={ctl} withText />
           <span className="tb-spacer" />
           <button className="btn small primary" onClick={() => setAnnotateMode(false)}>
@@ -649,7 +665,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
 
       <div className="pdf-body">
         {panel && (
-          <div className="pdf-side">
+          <div ref={sideLeave} className="pdf-side">
             {panel === 'thumbs' && <Thumbnails pdf={pdf} sizes={sizes} current={currentPage} onPick={(page) => goToPage(page)} />}
             {panel === 'bookmarks' && (
               <BookmarkList
@@ -677,7 +693,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           // Right-click opens the menu with Copy: put the highlight bar away so it does not cover the menu.
           onContextMenu={() => setSelection(null)}
         >
-          <div style={{ position: 'relative', width: layout.width, height: layout.height }}>
+          <div ref={pagesRef} style={{ position: 'relative', width: layout.width, height: layout.height }}>
             {visible.map((index) => (
               <PdfPage
                 key={index}
@@ -703,7 +719,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           </div>
         </div>
         {searchOpen && (
-          <div className="find-bar" onKeyDown={(event) => event.stopPropagation()}>
+          <div ref={findLeave} className="find-bar" onKeyDown={(event) => event.stopPropagation()}>
             <input
               ref={searchInput}
               className="field compact"

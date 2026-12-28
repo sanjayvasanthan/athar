@@ -1,3 +1,4 @@
+import { defaultSettings } from '@shared/defaults'
 import type { SearchResult, WorkspaceState } from '@shared/types'
 import { PanelLeft, Search, Settings, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -6,7 +7,7 @@ import { ContextMenuHost, DialogHost, ToastHost } from './components/ui'
 import { showContextMenu } from './features/editor/contextMenu'
 import { Sidebar, importAndOpen, newNoteAndOpen, openTemplates } from './features/library/Sidebar'
 import { Welcome } from './features/onboarding/Welcome'
-import { WaterRipples } from './components/WaterRipples'
+import { Ripples } from './components/Ripples'
 import { indexUnindexedPdfs } from './features/pdf/indexer'
 import { SettingsDialog, type SettingsSection } from './features/settings/SettingsDialog'
 import { handleGlobalKey, setAppCommands } from './features/shortcuts'
@@ -15,7 +16,7 @@ import { IS_MAC, keyLabel, resolveLanguage, setUiLanguage, t, useT } from './i18
 import { createFolder, refreshLibrary, setExpanded, targetFolderId, useLibrary } from './state/library'
 import { flushSettings, loadSettings, updateSettings, useSettings } from './state/settings'
 import { openDialog, reportError, toast } from './state/ui'
-import { flushAllSessions, getDockApi, splitActive } from './state/workspace'
+import { closePanelSmoothly, flushAllSessions, getDockApi, splitActive } from './state/workspace'
 
 export function App(): ReactNode {
   const tr = useT()
@@ -119,7 +120,7 @@ export function App(): ReactNode {
         title: t('Close the current tab'),
         defaultChord: 'Ctrl+W',
         run: () => {
-          getDockApi()?.activePanel?.api.close()
+          closePanelSmoothly(getDockApi()?.activePanel)
         }
       },
       { id: 'split-right', title: t('Move the current tab to a pane on the right'), defaultChord: 'Ctrl+Alt+ArrowRight', run: () => splitActive('right') },
@@ -170,6 +171,11 @@ export function App(): ReactNode {
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+  }
+  /** Double-clicking the library's edge glides it back to its original width. */
+  const resetSidebarWidth = (): void => {
+    setDragging(false)
+    updateSettings({ sidebarWidth: defaultSettings().sidebarWidth })
   }
 
   const platformClass = IS_MAC ? 'platform-mac' : 'platform-win'
@@ -236,7 +242,7 @@ export function App(): ReactNode {
             <Sidebar searchQuery={query} results={results} searching={searching} />
           </aside>
         </div>
-        {sidebarOpen && <div className={`sidebar-resizer ${dragging ? 'dragging' : ''}`} onPointerDown={startResize} />}
+        {sidebarOpen && <div className={`sidebar-resizer ${dragging ? 'dragging' : ''}`} onPointerDown={startResize} onDoubleClick={resetSidebarWidth} title={tr('Drag to resize the library. Double-click to return it to its original width.')} />}
         <Workspace initialLayout={workspace.layout} />
       </div>
 
@@ -254,7 +260,7 @@ export function App(): ReactNode {
       <DialogHost />
       <ContextMenuHost />
       <ToastHost />
-      <WaterRipples />
+      <Ripples />
     </div>
   )
 }

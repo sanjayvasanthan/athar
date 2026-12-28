@@ -1,8 +1,14 @@
 import { Extension } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { findAll } from '@shared/text'
+import { glideTo } from '../glide'
+
+/** Once the match is selected, glide the note to it (instead of jumping there). */
+function glideAfter(view: EditorView, pos: number): void {
+  requestAnimationFrame(() => glideTo(view, pos))
+}
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -69,7 +75,7 @@ export const Find = Extension.create({
     return {
       setFindQuery:
         (query) =>
-        ({ tr, dispatch, state }) => {
+        ({ tr, dispatch, state, view }) => {
           if (dispatch) {
             const hits = search(state.doc, query)
             // Start from the first match at or after the cursor.
@@ -77,28 +83,32 @@ export const Find = Extension.create({
             const current = hits.length ? (after >= 0 ? after : 0) : -1
             tr.setMeta(findKey, { query, hits, current })
             tr.setMeta('addToHistory', false)
-            if (current >= 0) tr.setSelection(TextSelection.create(tr.doc, hits[current].from, hits[current].to)).scrollIntoView()
+            if (current >= 0) {
+              tr.setSelection(TextSelection.create(tr.doc, hits[current].from, hits[current].to))
+              glideAfter(view, hits[current].from)
+            }
             dispatch(tr)
           }
           return true
         },
       findStep:
         (direction) =>
-        ({ tr, dispatch, state }) => {
+        ({ tr, dispatch, state, view }) => {
           const value = findKey.getState(state)
           if (!value || !value.hits.length) return false
           if (dispatch) {
             const current = (value.current + direction + value.hits.length) % value.hits.length
             tr.setMeta(findKey, { query: value.query, hits: value.hits, current })
             tr.setMeta('addToHistory', false)
-            tr.setSelection(TextSelection.create(tr.doc, value.hits[current].from, value.hits[current].to)).scrollIntoView()
+            tr.setSelection(TextSelection.create(tr.doc, value.hits[current].from, value.hits[current].to))
+            glideAfter(view, value.hits[current].from)
             dispatch(tr)
           }
           return true
         },
       replaceCurrent:
         (text) =>
-        ({ state, tr, dispatch }) => {
+        ({ state, tr, dispatch, view }) => {
           const value = findKey.getState(state)
           if (!value || value.current < 0 || !value.hits[value.current]) return false
           if (dispatch) {
@@ -109,7 +119,10 @@ export const Find = Extension.create({
             const next = hits.findIndex((candidate) => candidate.from >= hit.from + text.length)
             const current = hits.length ? (next >= 0 ? next : 0) : -1
             tr.setMeta(findKey, { query: value.query, hits, current })
-            if (current >= 0) tr.setSelection(TextSelection.create(tr.doc, hits[current].from, hits[current].to)).scrollIntoView()
+            if (current >= 0) {
+              tr.setSelection(TextSelection.create(tr.doc, hits[current].from, hits[current].to))
+              glideAfter(view, hits[current].from)
+            }
             dispatch(tr)
           }
           return true

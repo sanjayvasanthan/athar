@@ -4,8 +4,9 @@ import { MM_TO_PX, SCHEMA_VERSION } from '@shared/defaults'
 import { isRtlLanguage } from '@shared/languages'
 import type { HeaderFooter, NoteComment, NoteDoc, NoteFormat, PageSetup } from '@shared/types'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Replace, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Collapse, Dialog, Dropdown, MenuList, confirmDialog, promptDialog } from '../../components/ui'
+import { easeZoom, useLeaveRef } from '../../components/motion'
 import { fontsReady } from '../../fonts/fonts'
 import { keyLabel, t, useT } from '../../i18n'
 import { folderPath, getItem, renameItem, trashItems } from '../../state/library'
@@ -22,6 +23,7 @@ import { newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { DocumentSetupDialog } from './dialogs'
 import { LanguageDialog, PageSetupDialog, VersionHistoryDialog, WordCountDialog, countText } from './docDialogs'
 import { buildExtensions } from './extensions'
+import { recordPageChange, redoNote, undoNote } from './pageHistory'
 import { commentRanges, goToPosition, headingsOf } from './extensions/docs'
 import { findKey } from './extensions/find'
 import { pageOfPos, type PageInfo, type PaginationStorage } from './extensions/pagination'
@@ -81,7 +83,7 @@ export function NoteEditor({ source, printMode = false, onPrintReady }: NoteEdit
   }
   if (!doc) {
     return (
-      <div className="empty-state">
+      <div className="empty-state note-loading">
         <div className="spinner" />
       </div>
     )
@@ -154,6 +156,20 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   Object.assign(latest.current, { page, format, headerFooter, comments, languages })
   const editorRef = useRef<Editor | null>(null)
   const autosaveDelay = settings.autosaveDelayMs
+  /** Change the page setup as a step that Ctrl+Z can take back, as in Google Docs. */
+  const changePage = useCallback((kind: string, update: (current: PageSetup) => PageSetup) => {
+    const before = latest.current.page
+    const after = update(before)
+    if (JSON.stringify(after) === JSON.stringify(before)) return
+    latest.current.page = after
+    setPage(after)
+    recordPageChange(
+      editorRef.current,
+      kind,
+      () => setPage(before),
+      () => setPage(after)
+    )
+  }, [])
 
   const snapshot = useCallback((): NoteDoc | null => {
     const editor = editorRef.current
@@ -307,6 +323,16 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   const fitZoom = viewportWidth > 0 ? Math.max(0.3, (viewportWidth - 44) / metrics.width) : 1
   const zoom = printMode ? 1 : (manualZoom ?? Math.min(1, fitZoom))
 
+  // Zooming in or out (or back to fit) eases into place; the fit that follows the window's size does not.
+  const zoomRef = useRef<HTMLDivElement>(null)
+  const shownZoom = useRef(zoom)
+  const lastManualZoom = useRef(manualZoom)
+  useLayoutEffect(() => {
+    if (lastManualZoom.current !== manualZoom && !printMode) easeZoom(zoomRef.current, scrollRef.current, shownZoom.current, zoom)
+    lastManualZoom.current = manualZoom
+    shownZoom.current = zoom
+  }, [zoom, manualZoom, printMode])
+
   const onScroll = useCallback(() => {
     const element = scrollRef.current
     if (!element) return
@@ -458,8 +484,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   }, [])
 
   const openPageSetup = useCallback(() => {
-    openDialog((close) => <PageSetupDialog page={latest.current.page} onClose={close} onApply={setPage} />)
-  }, [])
+    openDialog((close) => <PageSetupDialog page={latest.current.page} onClose={close} onApply={(next) => changePage('setup', () => next)} />)
+  }, [changePage])
 
   const exportAs = useCallback(
     async (kind: ExportKind) => {
@@ -662,6 +688,12 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
         event.preventDefault()
         ink.deleteSelection()
       }
+    } else if (mod && !event.altKey && (key === 'z' || key === 'y') && editor && !hfEditor && !inField && !event.defaultPrevented && !(event.target as Element).closest('[contenteditable="true"]')) {
+      // Undo and redo still work when the keyboard is on the note but not in its text (after using the ruler,
+      // say), and take back page changes too.
+      event.preventDefault()
+      if (key === 'y' || event.shiftKey) redoNote(editor)
+      else undoNote(editor)
     }
   }
 
@@ -731,7 +763,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   }, [])
 
   const stack = (
-    <div className="note-zoom" style={{ width: metrics.width * zoom, height: totalHeight * zoom - (printMode ? 0.5 : 0) }}>
+    <div ref={zoomRef} className="note-zoom" style={{ width: metrics.width * zoom, height: totalHeight * zoom - (printMode ? 0.5 : 0) }}>
       {/* The page stack keeps its own direction: an Arabic interface does not mirror the note. */}
       <div className={`page-stack ${hfEditing ? 'hf-active' : ''}`} dir={primaryRtl ? 'rtl' : 'ltr'} style={stackStyle} {...noteDataAttrs(format)}>
         {Array.from({ length: sheetCount }, (_, index) => (
@@ -815,7 +847,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
           defaultFont={format.typography.enFont}
           defaultLineHeight={format.typography.lineHeight}
           pageColor={page.color}
-          setPageColor={(color) => setPage((current) => ({ ...current, color: color && color.toLowerCase() !== '#ffffff' ? color : undefined }))}
+          setPageColor={(color) => changePage('colour', (current) => ({ ...current, color: color && color.toLowerCase() !== '#ffffff' ? color : undefined }))}
           actions={actions}
         />
       )}
@@ -829,7 +861,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
             zoom={zoom}
             scrollRef={scrollRef}
             disabled={viewing}
-            onMargins={(left, right) => setPage((current) => ({ ...current, margins: { ...current.margins, left: left / MM_TO_PX, right: right / MM_TO_PX } }))}
+            onMargins={(left, right) => changePage('margins', (current) => ({ ...current, margins: { ...current.margins, left: left / MM_TO_PX, right: right / MM_TO_PX } }))}
           />
         </Collapse>
       )}
@@ -929,10 +961,12 @@ function FindBar({ editor, query, onQuery, onClose, inputRef, replace, setReplac
   useEditorTick(editor)
   const tr = useT()
   const [replacement, setReplacement] = useState('')
+  const leave = useLeaveRef<HTMLDivElement>({ how: 'lift', duration: 150 })
   const state = findKey.getState(editor.state)
   const total = state?.hits.length ?? 0
   return (
     <div
+      ref={leave}
       className="find-bar"
       onKeyDown={(event) => {
         event.stopPropagation()

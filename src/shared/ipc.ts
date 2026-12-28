@@ -42,7 +42,7 @@ export interface FileFilter {
 export interface AtharApi {
   // App
   getAppInfo(): Promise<AppInfo>
-  setTheme(theme: ThemeName, accent: AccentName): Promise<void>
+  setTheme(theme: ThemeName, accent: AccentName, custom?: string): Promise<void>
   openExternal(url: string): Promise<void>
   openDataFolder(): Promise<void>
   showItemInFolder(path: string): Promise<void>

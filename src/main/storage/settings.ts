@@ -1,4 +1,4 @@
-import { defaultSettings, upgradeComponentDefaults, upgradeHonorificDefaults, withDefaults } from '@shared/defaults'
+import { defaultSettings, normaliseAppearance, upgradeComponentDefaults, upgradeHonorificDefaults, withDefaults } from '@shared/defaults'
 import { builtinTemplates } from '@shared/templates'
 import type { Settings, Template, WorkspaceState } from '@shared/types'
 import { promises as fs } from 'node:fs'
@@ -12,12 +12,12 @@ export async function getSettings(): Promise<Settings> {
   if (cached) return cached
   const stored = await readJsonSafe<Settings>(paths.settings())
   // The honorific upgrade looks at the stored file before missing fields are filled in with today's defaults.
-  cached = withDefaults(stored ? upgradeComponentDefaults(upgradeHonorificDefaults(migrate('settings', stored))) : null, defaultSettings())
+  cached = normaliseAppearance(withDefaults(stored ? upgradeComponentDefaults(upgradeHonorificDefaults(migrate('settings', stored))) : null, defaultSettings()))
   return cached
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
-  cached = withDefaults(settings, defaultSettings())
+  cached = normaliseAppearance(withDefaults(settings, defaultSettings()))
   await writeJsonAtomic(paths.settings(), cached)
 }
 
