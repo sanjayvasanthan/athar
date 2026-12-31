@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from '@tiptap/core'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
+import { t } from '../../../i18n'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -76,7 +77,7 @@ export const Footnote = Node.create({
           const { $to } = state.selection
           if (!$to.parent.isTextblock || !$to.parent.type.spec.content?.includes('inline')) return false
           if (dispatch) {
-            const placeholder = 'Footnote'
+            const placeholder = t('Footnote')
             // The footnote is written in the same font as the text it belongs to (its size stays the footnote size).
             const textStyle = state.schema.marks.textStyle
             const marks = (state.storedMarks ?? $to.marks())

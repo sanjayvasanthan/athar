@@ -1,0 +1,395 @@
+/*
+ * The Galaxy look (data-look="galaxy"): the window sits among the stars. Everything floats on one deep sky, so
+ * the library, the title bar and the space behind the pages blend into it; the library's edge is only the
+ * faintest line of starlight. The introduction and the Welcome screen have a field of drifting, twinkling stars
+ * and now and then a shooting star, and a click sends out a faint ripple of star
+ * specks (components/Galaxy.tsx). Stars only, no planets. Note and PDF pages stay crisp and still.
+ *
+ * Also here: the library's own small effects in each of the three looks.
+ */
+:root[data-look='galaxy'] {
+  --border: rgba(var(--accent-rgb), 0.06);
+  --border-strong: rgba(var(--accent-rgb), 0.16);
+  /* Starlight instead of the L: a crisp, thin halo with a soft glow around it. */
+  --l-shadow-sm: 0 0 0 1px rgba(var(--accent-rgb), 0.2), 0 0 10px rgba(var(--accent-rgb), 0.3);
+  --l-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.2), 0 0 18px rgba(var(--accent-rgb), 0.32);
+  --l-shadow-lg: 0 0 0 1px rgba(var(--accent-rgb), 0.18), 0 0 32px 2px rgba(var(--accent-rgb), 0.34);
+  --glow: 0 0 0 1px rgba(var(--accent-rgb), 0.26), 0 0 20px rgba(var(--accent-rgb), 0.36);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.06), 0 14px 46px rgba(var(--accent-deep-rgb), 0.16), 0 0 30px rgba(var(--accent-rgb), 0.12);
+  --shadow-pop: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 20px 54px rgba(var(--accent-deep-rgb), 0.22), 0 0 34px rgba(var(--accent-rgb), 0.16);
+  --radius: 10px;
+  --radius-sm: 7px;
+  /* The sky: in the light theme a pale dawn, in the dark theme deep space, each tinted by the colour. */
+  --sky-top: color-mix(in srgb, #f6f5fc 86%, var(--accent));
+  --sky-bottom: color-mix(in srgb, #eceaf7 80%, var(--accent));
+  --star-rgb: var(--accent-deep-rgb);
+  --star-alpha: 0.4;
+  --workspace: color-mix(in srgb, #f3f2fa 88%, var(--accent));
+  --chrome: color-mix(in srgb, #f8f7fd 90%, var(--accent));
+  /* The library is a veil over the sky rather than a panel. */
+  --sidebar-bg: color-mix(in srgb, var(--chrome) 55%, transparent);
+}
+:root[data-theme='black'][data-look='galaxy'] {
+  --bg: #03040b;
+  --surface: color-mix(in srgb, #070914 93%, var(--accent));
+  --surface-2: color-mix(in srgb, #0b0e1d 91%, var(--accent));
+  --surface-3: color-mix(in srgb, #131830 88%, var(--accent));
+  --workspace: color-mix(in srgb, #03040b 95%, var(--accent));
+  --chrome: color-mix(in srgb, #070a17 93%, var(--accent));
+  --sky-top: color-mix(in srgb, #060818 90%, var(--accent));
+  --sky-bottom: color-mix(in srgb, #020309 95%, var(--accent));
+  --star-rgb: 255, 255, 255;
+  --star-alpha: 0.75;
+  --border: rgba(var(--accent-rgb), 0.08);
+  --border-strong: rgba(var(--accent-rgb), 0.2);
+  --page-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08), 0 0 54px rgba(var(--accent-rgb), 0.16);
+  --shadow-pop: 0 0 0 1px rgba(var(--accent-rgb), 0.16), 0 20px 54px rgba(0, 0, 0, 0.65), 0 0 36px rgba(var(--accent-rgb), 0.18);
+  --sidebar-bg: color-mix(in srgb, var(--chrome) 50%, transparent);
+}
+
+/* ───────── The sky behind everything ───────── */
+/* Fine, still stars scattered over the whole window: tiny dots on tiles of different sizes, so the pattern never
+   lines up into a visible grid. They do not move (only the introduction and Welcome screen's stars do). */
+:root[data-look='galaxy'] .app {
+  background:
+    radial-gradient(1.8px 1.8px at 23px 37px, rgba(var(--star-rgb), var(--star-alpha)), transparent 60%) 0 0 / 173px 173px,
+    radial-gradient(1.8px 1.8px at 131px 89px, rgba(var(--star-rgb), calc(var(--star-alpha) * 0.7)), transparent 60%) 0 0 / 173px 173px,
+    radial-gradient(2.2px 2.2px at 61px 141px, rgba(var(--star-rgb), var(--star-alpha)), transparent 60%) 0 0 / 241px 241px,
+    radial-gradient(1.8px 1.8px at 197px 23px, rgba(var(--accent-rgb), 0.8), transparent 60%) 0 0 / 241px 241px,
+    radial-gradient(1.8px 1.8px at 300px 210px, rgba(var(--star-rgb), calc(var(--star-alpha) * 0.6)), transparent 60%) 0 0 / 389px 389px,
+    radial-gradient(2.8px 2.8px at 89px 311px, rgba(var(--star-rgb), calc(var(--star-alpha) * 0.9)), transparent 60%) 0 0 / 389px 389px,
+    radial-gradient(1.8px 1.8px at 410px 120px, rgba(var(--accent-rgb), 0.7), transparent 60%) 0 0 / 521px 521px,
+    radial-gradient(80% 60% at 75% 15%, rgba(var(--accent-rgb), 0.1), transparent 70%),
+    radial-gradient(70% 55% at 10% 90%, rgba(var(--accent-deep-rgb), 0.12), transparent 70%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+}
+/* The title bar, the library, the tabs and the space behind the pages are veils over the same sky. */
+:root[data-look='galaxy'] .titlebar,
+:root[data-look='galaxy'] .athar-dock .dv-tabs-and-actions-container {
+  background: color-mix(in srgb, var(--chrome) 45%, transparent);
+}
+:root[data-look='galaxy'] .sidebar-shell,
+:root[data-look='galaxy'] .athar-dock,
+:root[data-look='galaxy'] .athar-dock .dv-groupview,
+:root[data-look='galaxy'] .athar-dock .dv-content-container,
+:root[data-look='galaxy'] .athar-dock .dv-render-overlay,
+:root[data-look='galaxy'] .athar-dock .dv-split-view-container,
+:root[data-look='galaxy'] .dock-panel {
+  background: transparent;
+  --dv-group-view-background-color: transparent;
+  --dv-tabs-and-actions-container-background-color: transparent;
+  --dv-separator-border: transparent;
+}
+:root[data-look='galaxy'] .note-pane,
+:root[data-look='galaxy'] .pdf-pane {
+  background: color-mix(in srgb, var(--workspace) 22%, transparent);
+}
+:root[data-look='galaxy'] .note-scroll,
+:root[data-look='galaxy'] .pdf-scroll {
+  background: transparent;
+}
+/* The introduction and the Welcome screen have the moving stars instead (and not Classic's drifting circles). */
+:root[data-look='galaxy'] .welcome-pane,
+:root[data-look='galaxy'] .onboarding {
+  background:
+    radial-gradient(90% 70% at 70% 20%, rgba(var(--accent-rgb), 0.12), transparent 70%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+}
+:root[data-look='galaxy'] .welcome-pane::before,
+:root[data-look='galaxy'] .onboarding::before,
+:root[data-look='galaxy'] .welcome-pane::after,
+:root[data-look='galaxy'] .onboarding::after {
+  display: none;
+}
+.star-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.click-stars {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9000;
+  pointer-events: none;
+}
+
+/* Fields and menus: no outline, starlight when in use. */
+:root[data-look='galaxy'] .field:focus,
+:root[data-look='galaxy'] .field:focus-visible {
+  border-color: rgba(var(--accent-rgb), 0.5);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14), 0 0 14px rgba(var(--accent-rgb), 0.26);
+}
+:root[data-look='galaxy'] .menu,
+:root[data-look='galaxy'] .dialog,
+:root[data-look='galaxy'] .popover {
+  border-color: transparent;
+}
+:root[data-look='galaxy'] .icon-btn:hover:not(:disabled),
+:root[data-look='galaxy'] .menu-item:hover {
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.2);
+}
+
+/* ───────── The look's preview in the introduction ───────── */
+.theme-card .preview.look-galaxy {
+  height: 108px;
+  border-color: transparent;
+}
+.preview.look-galaxy {
+  background: linear-gradient(180deg, color-mix(in srgb, #0a0d1f 88%, var(--accent)), #04050d) !important;
+}
+.preview.look-galaxy .side {
+  border-right: 0;
+  background: rgba(255, 255, 255, 0.04) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+.preview.look-galaxy .side .item {
+  background: rgba(255, 255, 255, 0.14);
+}
+.preview.look-galaxy .side .item.chosen {
+  background: var(--accent);
+  box-shadow: 0 0 8px 1px var(--accent);
+}
+.preview.look-galaxy .page {
+  border-radius: 5px 5px 0 0;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.preview .stars {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 12% 20%, #fff, transparent 80%),
+    radial-gradient(1px 1px at 30% 75%, #fff, transparent 80%),
+    radial-gradient(1.5px 1.5px at 48% 12%, #fff, transparent 80%),
+    radial-gradient(1px 1px at 66% 88%, var(--accent), transparent 80%),
+    radial-gradient(1px 1px at 84% 30%, #fff, transparent 80%),
+    radial-gradient(1px 1px at 93% 70%, #fff, transparent 80%),
+    radial-gradient(1.5px 1.5px at 22% 48%, var(--accent), transparent 80%);
+  animation: athar-preview-twinkle 3.4s ease-in-out infinite alternate;
+}
+/* A faint ring of dots spreading out, as where you click. */
+.preview .stars svg {
+  position: absolute;
+  left: 5%;
+  bottom: 6%;
+  width: 46px;
+  overflow: visible;
+  fill: #fff;
+  opacity: 0;
+  animation: athar-preview-spread 3.2s cubic-bezier(0.15, 0.65, 0.3, 1) infinite;
+}
+@keyframes athar-preview-twinkle {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes athar-preview-spread {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  12% {
+    opacity: 0.6;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+/* Three looks side by side. */
+.theme-card.look-card {
+  width: 172px;
+}
+
+/* ───────── The library's small effects, one set per look ───────── */
+/* Classic: a light sheen passes across a row under the pointer, and the chosen row's accent bar grows in. */
+:root:not([data-look='ripple']):not([data-look='galaxy']) .tree-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(var(--accent-rgb), 0.16) 50%, transparent 70%) no-repeat;
+  background-size: 220% 100%;
+  background-position: 130% 0;
+  opacity: 0;
+}
+:root:not([data-look='ripple']):not([data-look='galaxy']) .tree-row:hover::before {
+  animation: athar-row-sheen 0.7s var(--ease) forwards;
+}
+@keyframes athar-row-sheen {
+  from {
+    opacity: 1;
+    background-position: 130% 0;
+  }
+  to {
+    opacity: 1;
+    background-position: -30% 0;
+  }
+}
+:root:not([data-look='ripple']):not([data-look='galaxy']) .tree-row.selected::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  animation: athar-row-bar 0.28s var(--ease-spring);
+}
+@keyframes athar-row-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Ripple: a soft glow swells out from a row's icon under the pointer, and the chosen row breathes gently. */
+:root[data-look='ripple'] .tree-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at 26px 50%, rgba(var(--accent-rgb), 0.26), transparent 60%) no-repeat;
+  opacity: 0;
+}
+:root[data-look='ripple'] .tree-row:hover::before {
+  animation: athar-row-swell 0.9s var(--ease) forwards;
+}
+@keyframes athar-row-swell {
+  0% {
+    opacity: 0;
+    background-size: 10% 100%;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+    background-size: 260% 100%;
+  }
+}
+/* The arriving animation stays in the list: left out, it would play again on the row that stops being the chosen one,
+   and its name would jump. */
+:root[data-look='ripple'] .tree-row.selected {
+  animation:
+    athar-tree-in 0.24s var(--ease) backwards,
+    athar-row-breathe 3.6s ease-in-out infinite alternate;
+}
+@keyframes athar-row-breathe {
+  from {
+    box-shadow: var(--l-shadow-sm);
+  }
+  to {
+    box-shadow:
+      0 0 0 1px rgba(var(--accent-rgb), 0.2),
+      0 0 18px rgba(var(--accent-rgb), 0.42);
+  }
+}
+
+/* Galaxy: faint stars twinkle in the library, a row under the pointer catches the starlight, and the
+   chosen row carries a small twinkling star at its end. */
+:root[data-look='galaxy'] .sidebar {
+  position: relative;
+  /* The veil thins out to nothing at the library's edge. */
+  background: linear-gradient(90deg, var(--sidebar-bg) 20%, transparent);
+}
+[dir='rtl']:root[data-look='galaxy'] .sidebar {
+  background: linear-gradient(270deg, var(--sidebar-bg) 20%, transparent);
+}
+:root[data-look='galaxy'] .sidebar > * {
+  position: relative;
+  z-index: 1;
+}
+:root[data-look='galaxy'] .sidebar::before,
+:root[data-look='galaxy'] .sidebar::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+:root[data-look='galaxy'] .sidebar::before {
+  inset: 0;
+  background:
+    radial-gradient(1px 1px at 18% 12%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 72% 26%, rgba(var(--accent-rgb), 0.8), transparent 80%),
+    radial-gradient(1.5px 1.5px at 40% 47%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 86% 63%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 12% 81%, rgba(var(--accent-rgb), 0.7), transparent 80%),
+    radial-gradient(1px 1px at 58% 92%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%);
+  animation: athar-library-twinkle 5.5s ease-in-out infinite alternate;
+}
+:root[data-look='galaxy'] .sidebar::after {
+  inset: 0;
+  background:
+    radial-gradient(1px 1px at 30% 33%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 64% 8%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 92% 44%, rgba(var(--accent-rgb), 0.8), transparent 80%),
+    radial-gradient(1.5px 1.5px at 22% 69%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%),
+    radial-gradient(1px 1px at 78% 86%, rgba(var(--star-rgb), var(--star-alpha)), transparent 80%);
+  animation: athar-library-twinkle 7.3s ease-in-out -3s infinite alternate-reverse;
+}
+@keyframes athar-library-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+:root[data-look='galaxy'] .tree-row:hover {
+  box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.16);
+}
+:root[data-look='galaxy'] .tree-row:hover .name {
+  text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.55);
+}
+:root[data-look='galaxy'] .tree-row.selected::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 30px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.95), transparent) center / 100% 1.5px no-repeat,
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.95), transparent) center / 1.5px 100% no-repeat,
+    radial-gradient(closest-side, rgba(var(--accent-rgb), 0.7), transparent);
+  animation: athar-row-star 2.8s ease-in-out infinite;
+}
+@keyframes athar-row-star {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.6) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .click-stars {
+    display: none;
+  }
+  .preview .stars,
+  .preview .stars svg,
+  .tree-row::before,
+  .tree-row.selected,
+  .tree-row.selected::after,
+  .sidebar::before,
+  .sidebar::after {
+    animation: none !important;
+  }
+}

@@ -74,7 +74,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Collapse, ColorGrid, Dropdown, HIGHLIGHT_COLORS, MenuList, PAGE_COLORS, Popover, TEXT_COLORS } from '../../components/ui'
 import { mergeRefs, unfold, useLeaveRef } from '../../components/motion'
 import { FONTS, isFontAvailable, runFontStack } from '../../fonts/fonts'
-import { keyLabel, t, useT } from '../../i18n'
+import { keyLabel, t, useScriptSample, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
 import { openDialog, toast, type MenuEntry } from '../../state/ui'
 import type { InkController } from '../ink/controller'
@@ -86,6 +86,8 @@ import { IslamicBlockDialog, LinkDialog } from './dialogs'
 import { calloutAround, cursorFontFamily } from './extensions/islamic'
 import { headingsOf } from './extensions/docs'
 import { MoreFontsDialog } from './MoreFonts'
+import type { SaveState } from '../../state/autosave'
+import { insertPicture, readImage } from './images'
 import { canRedoNote, canUndoNote, redoNote, undoNote } from './pageHistory'
 
 /** Re-render the calling component whenever the editor's state changes (at most once per frame). */
@@ -111,7 +113,6 @@ export function useEditorTick(editor: Editor | null): void {
 }
 
 export type ExportKind = 'pdf' | 'docx' | 'markdown'
-export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
 
 /** Everything the File and Insert menus can do that needs the note around the editor. */
 export interface DocActions {
@@ -182,32 +183,6 @@ function currentTextStyle(editor: Editor): { fontFamily?: string; fontSize?: str
 /** Keep focus (and the text selection) in the editor when a toolbar control is clicked. */
 const keepFocus = (event: React.MouseEvent): void => {
   if (!(event.target as HTMLElement).closest('input, select, textarea')) event.preventDefault()
-}
-
-async function readImage(file: File): Promise<string> {
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-  if (file.size < 450_000) return dataUrl
-  // Large photos are scaled down so notes stay small and quick to save.
-  const image = new Image()
-  await new Promise((resolve, reject) => {
-    image.onload = resolve
-    image.onerror = reject
-    image.src = dataUrl
-  })
-  const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(image.naturalWidth * scale)
-  canvas.height = Math.round(image.naturalHeight * scale)
-  const context = canvas.getContext('2d')!
-  context.fillStyle = '#ffffff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.88)
 }
 
 const KIND_PREFIX: Record<ComponentKind, string> = { quran: 'q', hadith: 'h', scholar: 's' }
@@ -336,7 +311,11 @@ function FontMenu({ current, onPick, onDone }: { current: string; onPick: (name:
   const myFonts = useSettings((state) => state.settings.myFonts)
   const standard = FONTS.filter((font) => font.latin && isFontAvailable(font.name)).map((font) => font.name)
   const arabicOnly = FONTS.filter((font) => !font.latin).map((font) => font.name)
-  const item = (name: string): ReactNode => (
+  // In an interface not written in Latin letters, each font also shows a few words in that script.
+  const sample = useScriptSample()
+  const item = (name: string): ReactNode => {
+    const family = `"${name === 'Calibri' ? 'Athar Calibri' : name}", "Athar ${name} 100", sans-serif`
+    return (
     <button
       key={name}
       className="menu-item font-item"
@@ -346,9 +325,15 @@ function FontMenu({ current, onPick, onDone }: { current: string; onPick: (name:
       }}
     >
       <span style={{ width: 16 }}>{current === name ? '✓' : ''}</span>
-      <span style={{ fontFamily: `"${name === 'Calibri' ? 'Athar Calibri' : name}", "Athar ${name} 100", sans-serif`, fontSize: 14 }}>{name}</span>
+      <span dir="ltr" style={{ fontFamily: family, fontSize: 14 }}>{name}</span>
+      {sample && (
+        <span className="font-sample" dir="auto" style={{ fontFamily: family }}>
+          {sample}
+        </span>
+      )}
     </button>
-  )
+    )
+  }
   return (
     <div className="menu font-menu">
       <button
@@ -1188,7 +1173,8 @@ export function Toolbar(props: ToolbarProps): ReactNode {
           event.target.value = ''
           if (!file) return
           try {
-            editor.chain().focus().setImage({ src: await readImage(file) }).run()
+            insertPicture(editor.view, await readImage(file))
+            editor.commands.focus()
           } catch {
             toast(tr('That image could not be read.'), 'error')
           }

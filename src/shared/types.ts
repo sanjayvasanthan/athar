@@ -25,6 +25,12 @@ export interface LibraryItem {
   sizeBytes?: number
 }
 
+/** What came of importing PDF files: those added, and those that could not be. */
+export interface ImportResult {
+  items: LibraryItem[]
+  failed: { name: string; reason: string }[]
+}
+
 /** How versions before 1.4 sorted the library; only read once, to keep an older library in the order it was shown. */
 export type SortKey = 'name' | 'createdAt' | 'updatedAt'
 export interface SortOrder {
@@ -262,8 +268,8 @@ export interface Honorific {
 export type ThemeName = 'black' | 'white'
 /** The interface's accent colour (see styles/tokens.css). */
 export type AccentName = 'blue' | 'pink' | 'lavender' | 'green' | 'mono' | 'beige' | 'red' | 'custom'
-/** The interface's overall look: Classic (defined edges) or Ripple (blended, glowing, rippling). */
-export type LookName = 'classic' | 'ripple'
+/** The interface's overall look: Classic (defined edges), Ripple (blended, glowing, rippling) or Galaxy (among the stars). */
+export type LookName = 'classic' | 'ripple' | 'galaxy'
 export type DrawCursor = 'dot' | 'outline' | 'crosshair' | 'pen'
 
 export interface Settings {

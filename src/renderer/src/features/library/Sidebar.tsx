@@ -45,7 +45,9 @@ import { copyLink } from '../links/links'
 import { queuePdfIndexing } from '../pdf/indexer'
 import { MoveDialog, TrashDialog } from './dialogs'
 import { TemplatesDialog } from '../templates/TemplatesDialog'
+import { focusLastMenu } from '../../components/ui'
 import { t } from '../../i18n'
+import { useShell } from '../../state/shell'
 import { DRAG_TYPE, DropMarker, canDropInto, endTreeDrag, resolveSpot, setDragGhost, setSpot, useTreeDrag, useTreeMotion, zoneFor } from './treeDrag'
 
 export const kindIcon = (item: Pick<LibraryItem, 'kind'>, open = false, size = 15): ReactNode =>
@@ -65,7 +67,8 @@ export async function newNoteAndOpen(parentId: string | null, templateId: string
   const note = await createNote(parentId, templateId, name)
   if (!note) return
   openItem(note.id)
-  startRenaming(note.id)
+  // With the library hidden there is nowhere to type a name, so the note itself is ready to write in instead.
+  if (useShell.getState().sidebarOpen) startRenaming(note.id)
 }
 
 export async function importAndOpen(parentId: string | null, paths: string[] | null = null): Promise<void> {
@@ -172,7 +175,7 @@ async function handleDrop(event: DragEvent): Promise<void> {
   if (event.dataTransfer.files.length) {
     const paths = droppedPdfPaths(event)
     if (paths.length) await importAndOpen(place?.parentId ?? null, paths)
-    else reportError(new Error('Only PDF files can be imported.'))
+    else reportError(new Error(t('Only PDF files can be imported.')))
   }
 }
 
@@ -219,8 +222,13 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
       <div
         ref={rowLeave}
         className={`tree-row ${selected ? 'selected' : ''} ${dropInside ? 'drop-target' : ''} ${dragging ? 'dragging' : ''}`}
-        style={{ paddingLeft: 4 + depth * 15 }}
+        style={{ paddingInlineStart: 4 + depth * 15 }}
         title={item.name}
+        id={`tree-${item.id}`}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={selected}
+        aria-expanded={isFolder ? expanded : undefined}
         data-tree-id={item.id}
         data-flip={item.id}
         data-depth={depth}
@@ -270,7 +278,7 @@ function TreeRow({ item, depth }: RowProps): ReactNode {
             <TreeRow key={child.id} item={child} depth={depth + 1} />
           ))}
           {children.length === 0 && (
-            <div ref={emptyLeave} className="tree-empty" data-flip={`empty:${item.id}`} style={{ paddingLeft: 27 + (depth + 1) * 15 }}>
+            <div ref={emptyLeave} className="tree-empty" data-flip={`empty:${item.id}`} style={{ paddingInlineStart: 27 + (depth + 1) * 15 }}>
               {t('Empty folder')}
             </div>
           )}
@@ -328,14 +336,45 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
   const pinned = useMemo(() => byName(items.filter((item) => item.pinned && isLive(item, byId))), [items, byId])
   const trashCount = useMemo(() => items.filter((item) => item.deletedAt !== null).length, [items])
 
+  const selectedId = useLibrary((state) => state.selectedId)
+
+  /** The library from the keyboard: up and down choose, right and left open and close folders, Enter opens. */
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    if (event.target instanceof HTMLInputElement) return
-    const { selectedId } = useLibrary.getState()
+    if (event.target instanceof HTMLInputElement || (event.target as HTMLElement).closest('button')) return
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     const selected = selectedId ? byId.get(selectedId) : undefined
-    if (!selected) return
-    if (event.key === 'F2') startRenaming(selected.id)
+    const rows = Array.from(tree.current?.querySelectorAll<HTMLElement>('[data-tree-id]') ?? [])
+    const at = rows.findIndex((row) => row.dataset.treeId === selectedId)
+    const choose = (index: number): void => {
+      const row = rows[Math.max(0, Math.min(rows.length - 1, index))]
+      if (!row) return
+      selectItem(row.dataset.treeId!)
+      row.scrollIntoView({ block: 'nearest' })
+    }
+    const rtl = document.documentElement.dir === 'rtl'
+    const { expanded } = useLibrary.getState()
+    const isOpen = selected?.kind === 'folder' && expanded.has(selected.id)
+    let used = true
+    if (event.key === 'ArrowDown') choose(at + 1)
+    else if (event.key === 'ArrowUp') choose(at < 0 ? rows.length - 1 : at - 1)
+    else if (event.key === 'Home') choose(0)
+    else if (event.key === 'End') choose(rows.length - 1)
+    else if (!selected) used = false
+    else if (event.key === (rtl ? 'ArrowLeft' : 'ArrowRight')) {
+      if (selected.kind === 'folder' && !isOpen) toggleExpanded(selected.id, true)
+      else if (isOpen && childrenOf(selected.id, items).length) choose(at + 1)
+    } else if (event.key === (rtl ? 'ArrowRight' : 'ArrowLeft')) {
+      if (isOpen) toggleExpanded(selected.id, false)
+      else if (selected.parentId) choose(rows.findIndex((row) => row.dataset.treeId === selected.parentId))
+    } else if (event.key === 'F2') startRenaming(selected.id)
     else if (event.key === 'Delete') void trashWithPanels(selected)
-    else if (event.key === 'Enter') selected.kind === 'folder' ? toggleExpanded(selected.id) : openItem(selected.id)
+    else if (event.key === 'Enter' || event.key === ' ') selected.kind === 'folder' ? toggleExpanded(selected.id) : openItem(selected.id)
+    else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      const rect = (rows[at] ?? event.currentTarget).getBoundingClientRect()
+      openContextMenu({ clientX: rtl ? rect.right - 30 : rect.left + 30, clientY: rect.bottom, preventDefault: () => undefined }, itemMenu(selected))
+      focusLastMenu()
+    } else used = false
+    if (used) event.preventDefault()
   }
 
   const searchingNow = searchQuery.trim().length >= 2
@@ -367,6 +406,9 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
           ref={tree}
           className="sidebar-scroll tree"
           tabIndex={0}
+          role="tree"
+          aria-label={t('Library')}
+          aria-activedescendant={selectedId ? `tree-${selectedId}` : undefined}
           onKeyDown={onKeyDown}
           onClick={(event) => event.target === event.currentTarget && selectItem(null)}
           onContextMenu={(event) => {
@@ -394,7 +436,7 @@ export function Sidebar({ searchQuery, results, searching }: { searchQuery: stri
                   key={item.id}
                   className="tree-row fav-row"
                   data-flip={`fav:${item.id}`}
-                  style={{ paddingLeft: 8 }}
+                  style={{ paddingInlineStart: 8 }}
                   title={item.name}
                   onClick={() => (item.kind === 'folder' ? (toggleExpanded(item.id, true), selectItem(item.id)) : openItem(item.id))}
                   onContextMenu={(event) => openContextMenu(event, itemMenu(item))}
@@ -439,26 +481,38 @@ function highlightSnippet(snippet: string, start: number, end: number): ReactNod
   )
 }
 
+/** Up and down move through the results (and back up to the search box); Enter opens one. */
+function onResultKey(event: React.KeyboardEvent<HTMLDivElement>): void {
+  const entries = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('.search-result'))
+  const at = entries.indexOf(event.target as HTMLElement)
+  if (at < 0) return
+  if (event.key === 'ArrowDown') entries[at + 1]?.focus()
+  else if (event.key === 'ArrowUp') (entries[at - 1] ?? document.querySelector<HTMLElement>('.search-box input'))?.focus()
+  else if (event.key === 'Enter' || event.key === ' ') entries[at].click()
+  else return
+  event.preventDefault()
+}
+
 function SearchResults({ query, results, searching }: { query: string; results: SearchResult[] | null; searching: boolean }): ReactNode {
   if (!results) return <div className="empty-state" style={{ height: 120 }}>{searching && <div className="spinner" />}</div>
   if (results.length === 0) {
     return (
       <div className="empty-state" style={{ height: 'auto', padding: '30px 14px' }}>
-        <p>{t('No results for “')}{query}”.</p>
+        <p>{t('No results for “{query}”.', { query })}</p>
         <p className="hint">{t('Search looks in folder names, note titles and text, PDF names and PDF text. Diacritics are ignored, so “hadith” also finds “ḥadīth”.')}</p>
       </div>
     )
   }
   return (
-    <div className="search-results">
+    <div className="search-results" onKeyDown={onResultKey}>
       {results.map((result) => (
-        <div key={result.item.id} className="search-result" onClick={() => openItem(result.item.id, result.matches.length ? { nav: { find: query, page: result.matches[0].page } } : {})}>
+        <div key={result.item.id} className="search-result" role="button" tabIndex={0} onClick={() => openItem(result.item.id, result.matches.length ? { nav: { find: query, page: result.matches[0].page } } : {})}>
           <div className="head">
             {kindIcon(result.item)}
             <span className="truncate" dir="auto">
               {result.item.name}
             </span>
-            {result.totalMatches > 0 && <span className="hint" style={{ marginLeft: 'auto', flex: 'none' }}>{result.totalMatches}</span>}
+            {result.totalMatches > 0 && <span className="hint" style={{ marginInlineStart: 'auto', flex: 'none' }}>{result.totalMatches}</span>}
           </div>
           <div className="path">{result.path.length ? result.path.join(' › ') : t('Library')}</div>
           {result.matches.map((match, index) => (
@@ -471,7 +525,7 @@ function SearchResults({ query, results, searching }: { query: string; results: 
                 openItem(result.item.id, { nav: { find: query, page: match.page } })
               }}
             >
-              {match.page && <span className="page">p. {match.page}</span>}
+              {match.page && <span className="page">{t('p. {page}', { page: match.page })}</span>}
               {highlightSnippet(match.snippet, match.start, match.end)}
             </div>
           ))}

@@ -1,22 +1,33 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 ### New
 - Six more interface colours: lavender, green, black and white, beige and red, each in light and dark, plus
   **Custom**: pick any colour on a colour wheel, with a brightness slider and a colour code, and the whole
   interface and the logo follow it. Black and white turns white on the dark theme; in red, warnings turn orange
   so they still stand out. Anyone who had chosen cherry blossom keeps a matching custom pink.
-- Two looks to choose from in the introduction and in Settings:
+- Three looks to choose from in the introduction and in Settings:
   - **Classic**: the look so far, with clean, defined edges.
   - **Ripple**: no lines. Surfaces blend into one another, whatever is chosen or raised glows softly, soft rings
     spread slowly and continuously across the background, and a click sends a faint ripple out from where it
-    landed. Note and PDF pages stay crisp and still.
+    landed.
+  - **Galaxy**: the window sits among the stars. The library, the title bar and the space around the pages
+    blend into one deep sky. Behind the
+    introduction and the Welcome screen, stars twinkle and drift past a faint band of light, with now and then a
+    shooting star. A click sends out a faint ripple of tiny stars.
+
+  Note and PDF pages stay crisp and still in every look.
 - Page colour: a new button on the note's toolbar (and in File → Page setup) gives the note's pages a paper
-  colour. It is saved with the note and carries into PDF and Word exports, and printing.
+  colour. It is saved with the note and carries into PDF and Word exports, and printing. On a dark page colour
+  the text cursor turns white, so you can still see where you clicked.
 - Link to a heading: Insert → Link has a new "A heading" choice listing the headings of this note or any other
   note. Ctrl+click the link to jump straight to the heading.
 - Double-click the edge of the library to bring it smoothly back to its original width.
+- While something is dragged in the library, a faint line of light shows where it will land, like the library's own
+  edge, instead of a bright line with a dot.
+- With Athar in Arabic, Urdu, Persian or Bengali, the font menu shows a few words in that script beside each
+  font's name, written in the font, so you can see how it looks in your language.
 
 ### Improved
 - The ruler's margin and indent markers work as in Google Docs: while dragging, a guide line runs down the page
@@ -38,10 +49,60 @@
   - A new page colour fades in, and zooming a note or a book eases into place.
   - Choosing a heading in the Outline, a comment, or the next match in Find glides there instead of jumping.
 - The logo floats with a small, gentle drift from side to side as well as up and down.
-- The edge of the library is no longer a line: it is the same colour as the library and glows softly when the
-  pointer is over it.
+- The library has no edge any more: one background runs behind the whole window and the library fades into it,
+  in every look, leaving only the faintest line of light. The edge glows softly when the pointer is over it.
+- Animations run at the full refresh rate of the screen the window is on, whatever it is. On Windows, a fast screen
+  beside a 60 Hz main one used to be held to 60.
+- The backgrounds are drawn by the graphics card at the screen's full resolution: Ripple's is no longer drawn at
+  half size, and the library's fade no longer shows faint stripes.
+- Closing a note or a book also clears it as the chosen file in the library; if another is open, that one is
+  chosen instead.
+- The library has small touches of its own in each look. In Classic, a light sheen passes across a row under
+  the pointer and the chosen row's bar grows in. In Ripple, a soft glow swells from a row and the chosen row
+  breathes gently. In Galaxy, faint stars twinkle behind it and the chosen row carries a small twinkling star.
+- When the last tab closes, the Welcome screen's background is uncovered in place instead of starting lower
+  down and jumping up.
+- Scholar quotations have no frame by default. A scholar side bar kept from an older version as the default
+  for new notes is changed to no frame, once. Notes you have already written keep their style.
+- The introduction is simpler: it no longer says notes are written in Arabic and English, and the row of
+  feature tags under the welcome is gone.
+- The methodology statement is now shown in the interface language, in the introduction and in Settings →
+  About.
+- The installed app now includes the licence text of every library it uses, not only the main ones.
 - Page breaks are no longer labelled, as in Google Docs: the page simply ends. The mark shows only when the
   break is selected.
+- Long notes are quicker to open and to type in, and searching a large library is much quicker.
+- The library can be used from the keyboard: arrows to move, open and close folders, Enter to open, F2 to rename,
+  Delete for the Trash. The arrow keys also move through search results and menus.
+- Everything is now shown in the interface language, including file dialogs, error messages, dates and numbers. In
+  Arabic, Urdu and Persian, menus inside menus open to the left and folders are indented from the right.
+
+### Fixed
+- **Keeping your work safe**
+  - If a note or a book's annotations cannot be saved, Athar keeps trying, and asks before a tab or the window is
+    closed instead of losing the changes.
+  - If the list of the library is damaged, it is rebuilt from the notes and books on disk instead of appearing empty.
+  - If the window stops working it is opened again, and a problem at start is explained instead of loading forever.
+  - The weekly automatic backup ran at every start, which pushed out older backups.
+  - One file that is not a PDF no longer spoils an import; the others come in and the bad one is named.
+- **Books**
+  - Books with pages of different widths no longer crash or keep changing size with Fit width.
+  - Highlights can be undone with Ctrl+Z without turning on Annotate, and one that runs over two pages is undone at once.
+  - Making an annotated copy of a protected book explains why it cannot be done.
+- **Notes**
+  - Undo after deleting, adding or moving a page brings back the handwriting on it as well as the text.
+  - Screenshots and copied pictures can be pasted, and picture files dropped on the page.
+  - Word copies start each numbered list afresh and keep its numbering style and first number.
+  - Markdown copies no longer turn a line such as “1998.” or “# word” into a list or a heading.
+  - A hand resting on the screen no longer disturbs a pen stroke.
+  - Escape closes the special characters after one is chosen.
+- **Tabs and library**
+  - Pressing Ctrl+W twice quickly closes two tabs, and opening a note again while its tab is closing keeps it.
+  - The split buttons work on the pane they are in, and shortcuts no longer act behind an open dialog.
+  - Notes made from a template and restored versions are found by search straight away.
+  - A new folder can be named while searching, and choosing a folder in the search results shows it in the library.
+  - The blue frame that sometimes appeared around the library is gone.
+  - In Ripple, choosing another note no longer makes the name of the one before it jump.
 
 ## 1.4.0
 

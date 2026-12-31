@@ -195,23 +195,35 @@ export function upgradeHonorificDefaults<T extends Partial<Settings>>(settings: 
 }
 
 /** Raise when the built-in Qur'an / ḥadīth / scholar styles change, so unchanged older settings follow. */
-export const COMPONENT_DEFAULTS = 2
+export const COMPONENT_DEFAULTS = 3
 
 /**
  * 1.2 stopped colouring ḥadīth translations green, stopped forcing Amiri Quran on Qur'an quotations and took the
  * blue side line and italics off scholar quotations:
  * blocks now follow the note's fonts and colours. Saved defaults for new notes that still have the old
  * built-in values get the new ones, once; a style someone chose themselves is kept.
+ *
+ * 1.5 makes "No frame" the default for scholar quotations: a scholar side bar saved as the default for new notes
+ * (as older versions set it) becomes no frame, once.
  */
 export function upgradeComponentDefaults<T extends Partial<Settings>>(settings: T): T & { componentDefaults: number } {
-  if ((settings.componentDefaults ?? 1) >= COMPONENT_DEFAULTS) return settings as T & { componentDefaults: number }
+  const from = settings.componentDefaults ?? 1
+  if (from >= COMPONENT_DEFAULTS) return settings as T & { componentDefaults: number }
   const components = settings.defaultFormat?.components
   if (!components?.quran || !components.hadith) return { ...settings, componentDefaults: COMPONENT_DEFAULTS }
+  if (from === 2) {
+    const scholar = components.scholar?.frame === 'bar' ? { ...components.scholar, frame: 'plain' as const } : components.scholar
+    return { ...settings, defaultFormat: { ...settings.defaultFormat!, components: { ...components, scholar } }, componentDefaults: COMPONENT_DEFAULTS }
+  }
   const quran = components.quran.arabicFont === 'Amiri Quran' ? { ...components.quran, arabicFont: '' } : components.quran
   const hadith = components.hadith.translationColor === '#274e13' ? { ...components.hadith, translationColor: '#000000' } : components.hadith
   // Scholar quotations lost their blue side line and italic attribution (the name is now written in the text).
   const oldScholar = components.scholar && components.scholar.frame === 'bar' && components.scholar.accentColor === '#5bb8f5' && components.scholar.referenceItalic && !components.scholar.referenceInline
-  const scholar = oldScholar ? { ...components.scholar, frame: 'plain' as const, referenceItalic: false, referenceInline: true } : components.scholar
+  const scholar = oldScholar
+    ? { ...components.scholar, frame: 'plain' as const, referenceItalic: false, referenceInline: true }
+    : components.scholar?.frame === 'bar'
+      ? { ...components.scholar, frame: 'plain' as const }
+      : components.scholar
   return { ...settings, defaultFormat: { ...settings.defaultFormat!, components: { ...components, quran, hadith, scholar } }, componentDefaults: COMPONENT_DEFAULTS }
 }
 
@@ -258,7 +270,7 @@ export function normaliseAppearance(settings: Settings): Settings {
   if (!ACCENT_NAMES.includes(accent)) accent = 'blue'
   if (!isHexColour(customAccent)) customAccent = DEFAULT_CUSTOM_ACCENT
   if (look === 'water') look = 'ripple'
-  if (look !== 'classic' && look !== 'ripple') look = 'classic'
+  if (look !== 'classic' && look !== 'ripple' && look !== 'galaxy') look = 'classic'
   return { ...settings, accent: accent as Settings['accent'], customAccent, look: look as Settings['look'] }
 }
 

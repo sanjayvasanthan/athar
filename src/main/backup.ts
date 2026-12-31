@@ -5,11 +5,12 @@ import type { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import yauzl from 'yauzl'
 import yazl from 'yazl'
+import { t } from './i18n'
 import { clearSearchCache } from './search'
 import { exists } from './storage/atomic'
 import { library } from './storage/library'
 import { ensureDataDirs, paths } from './storage/paths'
-import { getSettings, invalidateSettingsCache, saveSettings } from './storage/settings'
+import { getSettings, invalidateSettingsCache, recordBackup } from './storage/settings'
 
 /**
  * Backups are ordinary zip archives (extension .atharbackup) containing a copy
@@ -82,8 +83,7 @@ export async function createBackupAt(destination: string): Promise<string> {
   }
   await fs.rename(partial, destination)
 
-  const settings = await getSettings()
-  await saveSettings({ ...settings, backup: { ...settings.backup, lastBackupAt: Date.now() } })
+  await recordBackup()
   return destination
 }
 
@@ -137,7 +137,7 @@ async function extractTo(file: string, target: string): Promise<void> {
       const destination = resolve(targetRoot, entry.fileName)
       // Refuse entries that would be written outside the target folder.
       if (destination !== targetRoot && !destination.startsWith(targetRoot + sep)) {
-        reject(new Error('The backup contains an invalid file path.'))
+        reject(new Error(t('The backup contains an invalid file path.')))
         return
       }
       if (entry.fileName.endsWith('/')) {
@@ -158,6 +158,18 @@ async function extractTo(file: string, target: string): Promise<void> {
   }).finally(() => zip.close())
 }
 
+/** Windows refuses to move a folder while any file in it is still being read; wait a little for that to finish. */
+async function renamePatiently(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fs.rename(from, to)
+    } catch (error) {
+      if (attempt >= 8) throw error
+      await new Promise((resolvePromise) => setTimeout(resolvePromise, 100 * (attempt + 1)))
+    }
+  }
+}
+
 /**
  * Restore a backup. The current library is not deleted: it is moved aside to
  * "Library (before restore …)" next to the data folder so nothing is lost if
@@ -170,18 +182,26 @@ export async function restoreBackupFrom(file: string): Promise<void> {
   try {
     await extractTo(file, staging)
     if (!(await exists(join(staging, MANIFEST))) || !(await exists(join(staging, 'index.json')))) {
-      throw new Error('This file is not an Athar backup.')
+      throw new Error(t('This file is not an Athar backup.'))
     }
     await fs.rm(join(staging, MANIFEST), { force: true })
-    if (await exists(root)) {
-      await fs.rename(root, `${root} (before restore ${timestamp()})`)
-    }
-    await fs.rename(staging, root)
+    // Swapped between two library changes, never in the middle of one.
+    await library.replaceWith(async () => {
+      const aside = `${root} (before restore ${timestamp()})`
+      const had = await exists(root)
+      if (had) await renamePatiently(root, aside)
+      try {
+        await renamePatiently(staging, root)
+      } catch (error) {
+        // Put the library back rather than leave none.
+        if (had) await renamePatiently(aside, root)
+        throw error
+      }
+      invalidateSettingsCache()
+      clearSearchCache()
+      ensureDataDirs()
+    })
   } finally {
     await fs.rm(staging, { recursive: true, force: true })
   }
-  library.reset()
-  invalidateSettingsCache()
-  clearSearchCache()
-  ensureDataDirs()
 }

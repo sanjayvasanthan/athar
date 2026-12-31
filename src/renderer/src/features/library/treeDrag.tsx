@@ -115,7 +115,7 @@ export function DropMarker({ container }: { container: RefObject<HTMLElement> })
         const bottom = rows[rows.length - 1]
         if (last && bottom) {
           top = bottom.offsetTop + bottom.offsetHeight
-          indent = parseFloat(last.style.paddingLeft) || 0
+          indent = parseFloat(last.style.paddingInlineStart) || 0
         }
       } else {
         const row = rows.find((candidate) => candidate.dataset.treeId === spot.id)
@@ -123,7 +123,7 @@ export function DropMarker({ container }: { container: RefObject<HTMLElement> })
           // Below an open folder the item goes inside it, so the marker is indented one level.
           const intoFolder = spot.zone === 'after' && row.dataset.kind === 'folder' && expanded.has(spot.id ?? '')
           top = spot.zone === 'before' ? row.offsetTop : row.offsetTop + row.offsetHeight
-          indent = (parseFloat(row.style.paddingLeft) || 0) + (intoFolder ? 15 : 0)
+          indent = (parseFloat(row.style.paddingInlineStart) || 0) + (intoFolder ? 15 : 0)
         }
       }
     }
@@ -135,7 +135,7 @@ export function DropMarker({ container }: { container: RefObject<HTMLElement> })
     // The first time it appears it is placed without gliding there from wherever it was last.
     if (!shown.current) element.style.transition = 'none'
     element.style.transform = `translateY(${top - 1}px)`
-    element.style.left = `${indent + 22}px`
+    element.style.insetInlineStart = `${indent + 22}px`
     element.classList.add('on')
     if (!shown.current) {
       void element.offsetWidth

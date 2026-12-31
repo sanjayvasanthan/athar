@@ -1,5 +1,7 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { unsavedDocuments } from '../state/autosave'
+import { reloadSafely } from '../state/closing'
 
 interface Props {
   children: ReactNode
@@ -9,6 +11,21 @@ interface Props {
 
 interface State {
   error: Error | null
+}
+
+/** Whether the work really is saved: what was open is written as it goes, which can take a moment, or fail. */
+function SavedOrNot(): ReactNode {
+  const [unsaved, setUnsaved] = useState(true)
+  useEffect(() => {
+    const check = (): void => setUnsaved(unsavedDocuments().length > 0)
+    const first = setTimeout(check, 60)
+    const timer = setInterval(check, 500)
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
+  }, [])
+  return <p className="hint">{unsaved ? t('Saving your latest changes. Leave Athar open until this message changes.') : t('Your work is saved. Try again, and if it keeps happening, restart Athar.')}</p>
 }
 
 /**
@@ -31,13 +48,13 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="error-boundary" role="alert">
         <strong>{t('Something went wrong here.')}</strong>
-        <p className="hint">{t('Your work is saved. Try again, and if it keeps happening, restart Athar.')}</p>
+        <SavedOrNot />
         <pre className="hint">{this.state.error.message}</pre>
         <div className="row" style={{ gap: 8, justifyContent: 'center' }}>
           <button className="btn primary" onClick={() => this.setState({ error: null })}>
             {t('Try again')}
           </button>
-          <button className="btn" onClick={() => location.reload()}>
+          <button className="btn" onClick={() => void reloadSafely()}>
             {t('Reload Athar')}
           </button>
         </div>

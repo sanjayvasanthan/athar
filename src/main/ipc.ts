@@ -3,6 +3,7 @@ import { app, dialog, ipcMain, session, shell, type IpcMainInvokeEvent } from 'e
 import { join } from 'node:path'
 import { BACKUP_EXTENSION, backupFolder, createBackupAt, defaultBackupName, listBackups, restoreBackupFrom } from './backup'
 import { exportNotePdf, notifyPrintReady, printNote, saveFile } from './exporter'
+import { t, useMainLanguage } from './i18n'
 import { search } from './search'
 import { library } from './storage/library'
 import { paths } from './storage/paths'
@@ -15,7 +16,7 @@ import {
   saveTemplate,
   saveWorkspace
 } from './storage/settings'
-import { applyTheme, finishClosing, getMainWindow, sendEvent } from './windows'
+import { applyTheme, closingStarted, finishClosing, getMainWindow, sendEvent, takeReopened } from './windows'
 
 type Handlers = {
   [K in keyof AtharApi]: (event: IpcMainInvokeEvent, ...args: Parameters<AtharApi[K]>) => ReturnType<AtharApi[K]>
@@ -25,6 +26,13 @@ const handlers: Handlers = {
   // ── App ──
   async getAppInfo() {
     return { version: app.getVersion(), dataDir: paths.root(), backupDir: backupFolder(await getSettings()), platform: process.platform, locale: app.getLocale() }
+  },
+  async getStartupNotices() {
+    await library.list()
+    return { recovered: library.takeRecovered(), reopened: takeReopened() }
+  },
+  async quitNow() {
+    app.quit()
   },
   async setTheme(_event, theme, accent, custom) {
     applyTheme(theme, accent, custom)
@@ -38,8 +46,11 @@ const handlers: Handlers = {
   async showItemInFolder(_event, path) {
     shell.showItemInFolder(path)
   },
-  async flushed() {
-    finishClosing()
+  async closing() {
+    closingStarted()
+  },
+  async flushed(_event, close) {
+    finishClosing(close !== false)
   },
 
   // ── Spelling (uses the operating system's own dictionaries, offline) ──
@@ -76,6 +87,7 @@ const handlers: Handlers = {
   getSettings: () => getSettings(),
   async saveSettings(_event, settings) {
     await saveSettings(settings)
+    await useMainLanguage(settings.uiLanguage)
     session.defaultSession.setSpellCheckerEnabled(settings.spellcheck)
   },
   getWorkspace: () => getWorkspace(),
@@ -90,12 +102,12 @@ const handlers: Handlers = {
     if (!chosen) {
       const win = getMainWindow()
       const options: Electron.OpenDialogOptions = {
-        title: 'Import PDF books',
+        title: t('Import PDF books'),
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+        filters: [{ name: t('PDF documents'), extensions: ['pdf'] }]
       }
       const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
-      if (result.canceled) return []
+      if (result.canceled) return { items: [], failed: [] }
       chosen = result.filePaths
     }
     return library.importPdfs(parentId, chosen)
@@ -148,9 +160,9 @@ const handlers: Handlers = {
       if (chooseLocation) {
         const win = getMainWindow()
         const options: Electron.SaveDialogOptions = {
-          title: 'Export Athar data',
+          title: t('Export Athar data'),
           defaultPath: defaultBackupName(),
-          filters: [{ name: 'Athar backup', extensions: [BACKUP_EXTENSION] }]
+          filters: [{ name: t('Athar backup'), extensions: [BACKUP_EXTENSION] }]
         }
         const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
         if (result.canceled || !result.filePath) return { ok: false, canceled: true }
@@ -168,10 +180,10 @@ const handlers: Handlers = {
       if (!source) {
         const win = getMainWindow()
         const options: Electron.OpenDialogOptions = {
-          title: 'Restore an Athar backup',
+          title: t('Restore an Athar backup'),
           properties: ['openFile'],
           defaultPath: backupFolder(await getSettings()),
-          filters: [{ name: 'Athar backup', extensions: [BACKUP_EXTENSION, 'zip'] }]
+          filters: [{ name: t('Athar backup'), extensions: [BACKUP_EXTENSION, 'zip'] }]
         }
         const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
         if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true }
@@ -179,6 +191,7 @@ const handlers: Handlers = {
       }
       await restoreBackupFrom(source)
       const restored = await getSettings()
+      await useMainLanguage(restored.uiLanguage)
       applyTheme(restored.theme, restored.accent, restored.customAccent)
       sendEvent({ type: 'restored' })
       return { ok: true, path: source }
@@ -189,7 +202,7 @@ const handlers: Handlers = {
   async chooseBackupFolder() {
     const win = getMainWindow()
     const options: Electron.OpenDialogOptions = {
-      title: 'Choose a folder for backups',
+      title: t('Choose a folder for backups'),
       properties: ['openDirectory', 'createDirectory']
     }
     const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)

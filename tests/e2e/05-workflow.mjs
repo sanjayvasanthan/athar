@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { makeSamplePdf } from './fixtures.mjs'
 import { check, failureCount, fileMenu, launch, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
 
-const samplePdf = await makeSamplePdf(join(outDir, 'sample-book.pdf'), 12)
+const samplePdf = await makeSamplePdf(join(outDir, 'books-05', 'sample-book.pdf'), 12)
 let { app, page, dataDir } = await launch()
 await passWelcome(page)
 
@@ -179,7 +179,7 @@ await page.click('.menu-item:has-text("Move to…")')
 await page.locator('.dialog .tree-row', { hasText: 'Fiqh' }).click()
 await page.click('.dialog .btn.primary')
 await page.waitForTimeout(500)
-const indent = (name) => row(name).evaluate((element) => parseInt(element.style.paddingLeft))
+const indent = (name) => row(name).evaluate((element) => parseInt(element.style.paddingInlineStart))
 check('note moved into the folder', (await indent('Sharḥ Lesson 3')) > (await indent('Fiqh')))
 await row('Fiqh').click({ button: 'right' })
 await page.click('.menu-item:has-text("Add to favourites")')

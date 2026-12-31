@@ -19,7 +19,7 @@ if (!legacyOnly) {
 
 const rowNames = () => page.locator('.sidebar .tree-row:not(.fav-row) .name').allTextContents()
 const row = (name) => page.locator('.sidebar .tree-row', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) }).first()
-const indent = (name) => row(name).evaluate((element) => parseInt(element.style.paddingLeft))
+const indent = (name) => row(name).evaluate((element) => parseInt(element.style.paddingInlineStart))
 const renameTo = async (name) => {
   await page.waitForSelector('.tree-row input.rename')
   await page.fill('.tree-row input.rename', name)

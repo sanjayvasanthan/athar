@@ -297,7 +297,7 @@ export function LinkDialog({ initialHref, needsText, noteId, noteHeadings = [], 
         return
       }
       href = buildLink({ itemId: target.id, page: target.kind === 'pdf' && Number(page) > 0 ? Number(page) : undefined, quote: targetId === initial?.itemId ? quote : undefined })
-      label = target.name + (target.kind === 'pdf' && Number(page) > 0 ? `, p. ${page}` : '')
+      label = target.kind === 'pdf' && Number(page) > 0 ? t('{name}, p. {page}', { name: target.name, page: Number(page) }) : target.name
     } else if (mode === 'heading') {
       if (!headingNote || !heading) {
         toast(t('Choose a heading to link to.'))

@@ -80,9 +80,19 @@ export function Popover({ anchor, onClose, children, className = '', align = 'st
     }
   }, [onClose])
 
+  // Used from the keyboard, the popover gives the focus back to where it was opened from.
+  const held = useRef(false)
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null
+    return () => {
+      if (held.current && (!document.activeElement || document.activeElement === document.body) && previous?.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [])
+
   return createPortal(
     <div
       ref={popoverRef}
+      onFocus={() => (held.current = true)}
       className={`popover ${className}`}
       style={{ left: position?.left ?? -9999, top: position?.top ?? -9999, visibility: position ? 'visible' : 'hidden', ...style }}
     >
@@ -119,12 +129,38 @@ export function Dropdown({ trigger, children, className, align }: DropdownProps)
 
 // ───────────────────────── Menus ─────────────────────────
 
+/** Up and down move through a menu, right opens the menu inside it and left goes back (mirrored when read from the right). */
+function onMenuKey(event: React.KeyboardEvent<HTMLDivElement>): void {
+  const entries = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('.menu-item:not(:disabled)'))
+  const at = entries.indexOf(document.activeElement as HTMLElement)
+  if (at < 0) return
+  const rtl = document.documentElement.dir === 'rtl'
+  if (event.key === 'ArrowDown') entries[(at + 1) % entries.length].focus()
+  else if (event.key === 'ArrowUp') entries[(at - 1 + entries.length) % entries.length].focus()
+  else if (event.key === 'Home') entries[0].focus()
+  else if (event.key === 'End') entries[entries.length - 1].focus()
+  else if (event.key === (rtl ? 'ArrowLeft' : 'ArrowRight') && entries[at].getAttribute('aria-haspopup')) {
+    entries[at].click()
+    focusLastMenu()
+  } else return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+/** Give the keyboard to the menu that has just been opened with it. */
+export function focusLastMenu(): void {
+  setTimeout(() => {
+    const menus = document.querySelectorAll('.popover .menu')
+    menus[menus.length - 1]?.querySelector<HTMLElement>('.menu-item:not(:disabled)')?.focus()
+  }, 30)
+}
+
 export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => void }): ReactNode {
   const [open, setOpen] = useState<{ index: number; rect: DOMRect } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => () => clearTimeout(timer.current), [])
   return (
-    <div className="menu" role="menu" onMouseLeave={() => clearTimeout(timer.current)}>
+    <div className="menu" role="menu" onMouseLeave={() => clearTimeout(timer.current)} onKeyDown={onMenuKey}>
       {items.map((item, index) => {
         if ('separator' in item) return <div key={index} className="menu-sep" />
         if ('heading' in item) {
@@ -136,6 +172,7 @@ export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => 
         }
         if ('submenu' in item) {
           const show = (element: HTMLElement): void => setOpen({ index, rect: element.getBoundingClientRect() })
+          const rtl = document.documentElement.dir === 'rtl'
           return (
             <div key={index}>
               <button
@@ -155,7 +192,7 @@ export function MenuList({ items, onDone }: { items: MenuEntry[]; onDone: () => 
                 <ChevronRight size={14} className="submenu-arrow" />
               </button>
               {open?.index === index && (
-                <Popover anchor={{ left: open.rect.right - 4, right: open.rect.right - 4, top: open.rect.top - 6, bottom: open.rect.top - 10 }} onClose={() => setOpen(null)}>
+                <Popover align={rtl ? 'end' : 'start'} anchor={{ left: open.rect.right - 4, right: rtl ? open.rect.left + 4 : open.rect.right - 4, top: open.rect.top - 6, bottom: open.rect.top - 10 }} onClose={() => setOpen(null)}>
                   <MenuList items={item.submenu} onDone={onDone} />
                 </Popover>
               )}
@@ -234,7 +271,9 @@ export function Dialog({ title, onClose, children, footer, size = 'normal', onSu
   onCloseRef.current = onClose
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape') return
+      // Something in the dialog has used the key. (The note underneath always claims Escape, so that does not count.)
+      if (event.defaultPrevented && ref.current?.contains(event.target as Node)) return
       const backdrops = document.querySelectorAll('.dialog-backdrop')
       if (backdrops[backdrops.length - 1] !== ref.current?.parentElement) return
       if (document.querySelector('.popover')) return
@@ -311,7 +350,10 @@ export function confirmDialog(options: {
   title: string
   message: ReactNode
   confirmLabel?: string
+  cancelLabel?: string
   danger?: boolean
+  /** Confirming loses work: the other button is the one Enter presses. */
+  cautious?: boolean
 }): Promise<boolean> {
   return new Promise((resolve) => {
     openDialog((close) => {
@@ -323,14 +365,14 @@ export function confirmDialog(options: {
         <Dialog
           title={options.title}
           onClose={() => finish(false)}
-          onSubmit={() => finish(true)}
+          onSubmit={() => finish(!options.cautious)}
           footer={
             <>
-              <button className="btn" onClick={() => finish(false)}>
-                {t('Cancel')}
+              <button className="btn" data-autofocus={options.cautious || undefined} onClick={() => finish(false)}>
+                {options.cancelLabel ?? t('Cancel')}
               </button>
-              <button className={`btn ${options.danger ? 'danger' : 'primary'}`} data-autofocus onClick={() => finish(true)}>
-                {options.confirmLabel ?? 'OK'}
+              <button className={`btn ${options.danger ? 'danger' : 'primary'}`} data-autofocus={!options.cautious || undefined} onClick={() => finish(true)}>
+                {options.confirmLabel ?? t('OK')}
               </button>
             </>
           }
@@ -376,7 +418,7 @@ function PromptBody({
             {t('Cancel')}
           </button>
           <button className="btn primary" disabled={!value.trim()} onClick={submit}>
-            {options.confirmLabel ?? 'OK'}
+            {options.confirmLabel ?? t('OK')}
           </button>
         </>
       }
@@ -477,7 +519,7 @@ export function ColorGrid({
   value,
   onPick,
   allowNone,
-  noneLabel = 'None'
+  noneLabel = t('None')
 }: {
   colors: string[]
   value?: string | null

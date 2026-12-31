@@ -2,6 +2,7 @@ import type {
   BackupInfo,
   CopyOptions,
   ExportResult,
+  ImportResult,
   LibraryItem,
   NoteDoc,
   PdfState,
@@ -46,8 +47,14 @@ export interface AtharApi {
   openExternal(url: string): Promise<void>
   openDataFolder(): Promise<void>
   showItemInFolder(path: string): Promise<void>
-  /** The renderer has written all pending changes; the window may now close. */
-  flushed(): Promise<void>
+  /** Things to tell the user once after opening: a library index rebuilt from its files, or a window brought back after it stopped. */
+  getStartupNotices(): Promise<{ recovered: number; reopened: boolean }>
+  /** Close Athar (from the screen shown when it could not start). */
+  quitNow(): Promise<void>
+  /** The window was asked to close and has begun saving. */
+  closing(): Promise<void>
+  /** Every pending change is written and the window may now close; false when the user chose to keep it open. */
+  flushed(close: boolean): Promise<void>
 
   // Spelling
   /** Languages Windows (or macOS) can spell-check. */
@@ -69,7 +76,7 @@ export interface AtharApi {
   createFolder(parentId: string | null, name: string): Promise<LibraryItem>
   createNote(parentId: string | null, name: string, templateId: string | null): Promise<LibraryItem>
   /** With no paths, a file picker is shown. */
-  importPdfs(parentId: string | null, paths: string[] | null): Promise<LibraryItem[]>
+  importPdfs(parentId: string | null, paths: string[] | null): Promise<ImportResult>
   renameItem(id: string, name: string): Promise<void>
   moveItems(ids: string[], parentId: string | null): Promise<void>
   /** Put an item into a folder (null = top level), just before another item there (null = at the end). */
@@ -127,6 +134,9 @@ export const API_METHODS = [
   'openExternal',
   'openDataFolder',
   'showItemInFolder',
+  'getStartupNotices',
+  'quitNow',
+  'closing',
   'flushed',
   'spellcheckLanguages',
   'setSpellcheckLanguages',

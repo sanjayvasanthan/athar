@@ -4,7 +4,7 @@ import type { NoteComment } from '@shared/types'
 import { Check, MessageSquareText, Pencil, RotateCcw, Trash2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLeaveRef } from '../../components/motion'
-import { useT } from '../../i18n'
+import { formatDate, useT } from '../../i18n'
 import { commentRanges, goToPosition, headingsOf } from './extensions/docs'
 import { glideTo } from './glide'
 import { useEditorTick } from './Toolbar'
@@ -50,7 +50,7 @@ interface CommentsProps {
   onClose: () => void
 }
 
-const timeAgo = (time: number): string => new Date(time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+const timeAgo = (time: number): string => formatDate(time, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 export function CommentsPanel({ editor, comments, onChange, activeId, setActiveId, draftId, setDraftId, onClose }: CommentsProps): ReactNode {
   useEditorTick(editor)

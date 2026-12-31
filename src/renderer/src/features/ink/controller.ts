@@ -52,8 +52,13 @@ export interface InkController {
   setSelection: (selection: InkSelection | null) => void
   /** Replace the elements of one page and record the change for undo. */
   commit: (page: number, elements: InkElement[]) => void
-  /** Replace every page at once (e.g. when pages are reordered). */
-  commitAll: (pages: InkPages) => void
+  /** Change several pages as one step (a highlight that runs over a page boundary). */
+  commitPages: (changes: Map<number, InkElement[]>) => void
+  /** Pages were added, removed or moved: carry the drawings, and the drawing history, over to the new page numbers. */
+  reindex: (change: (pages: InkPages) => InkPages) => void
+  /** When something was last drawn or changed, and when that was last undone. */
+  lastChange: number
+  lastUndo: number
   undo: () => void
   redo: () => void
   canUndo: boolean
@@ -80,6 +85,8 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
   const [fingerDraws, setFingerDraws] = useState(true)
   const past = useRef<InkPages[]>([])
   const future = useRef<InkPages[]>([])
+  const lastChange = useRef(0)
+  const lastUndo = useRef(0)
   const [, bump] = useState(0)
   const pagesRef = useRef(pages)
   pagesRef.current = pages
@@ -91,6 +98,7 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
       past.current.push(pagesRef.current)
       if (past.current.length > HISTORY_LIMIT) past.current.shift()
       future.current = []
+      lastChange.current = Date.now()
     }
     pagesRef.current = next
     setPages(next)
@@ -108,12 +116,33 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
     [apply]
   )
 
-  const commitAll = useCallback((next: InkPages) => apply(next, true), [apply])
+  const commitPages = useCallback(
+    (changes: Map<number, InkElement[]>) => {
+      const next = { ...pagesRef.current }
+      for (const [page, elements] of changes) {
+        if (elements.length) next[page] = elements
+        else delete next[page]
+      }
+      apply(next, true)
+    },
+    [apply]
+  )
+
+  const reindex = useCallback(
+    (change: (current: InkPages) => InkPages) => {
+      past.current = past.current.map(change)
+      future.current = future.current.map(change)
+      setSelection(null)
+      apply(change(pagesRef.current), false)
+    },
+    [apply]
+  )
 
   const undo = useCallback(() => {
     const previous = past.current.pop()
     if (!previous) return
     future.current.push(pagesRef.current)
+    lastUndo.current = Date.now()
     setSelection(null)
     apply(previous, false)
   }, [apply])
@@ -122,6 +151,7 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
     const next = future.current.pop()
     if (!next) return
     past.current.push(pagesRef.current)
+    lastChange.current = Date.now()
     setSelection(null)
     apply(next, false)
   }, [apply])
@@ -172,7 +202,10 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
       selection,
       setSelection,
       commit,
-      commitAll,
+      commitPages,
+      reindex,
+      lastChange: lastChange.current,
+      lastUndo: lastUndo.current,
       undo,
       redo,
       canUndo: past.current.length > 0,
@@ -183,6 +216,6 @@ export function useInkController(initial: InkPages, onChange: (pages: InkPages) 
       reset
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages, tool, styles, selection, fingerDraws, commit, commitAll, undo, redo, setStyle, deleteSelection, changeTool, reset, past.current.length, future.current.length]
+    [pages, tool, styles, selection, fingerDraws, commit, commitPages, reindex, undo, redo, setStyle, deleteSelection, changeTool, reset, past.current.length, future.current.length]
   )
 }

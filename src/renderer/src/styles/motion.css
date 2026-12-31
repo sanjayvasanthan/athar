@@ -263,7 +263,7 @@ body,
   box-shadow: var(--l-shadow-sm);
 }
 /* Arranging the library by dragging. The row being moved fades back while a small card with its name follows the
-   pointer, and a glowing marker glides to the gap it would land in. */
+   pointer, and a faint line glides to the gap it would land in: the same soft light as the library's own edge. */
 .sidebar-scroll.tree {
   position: relative;
 }
@@ -274,30 +274,24 @@ body,
 .drop-marker {
   position: absolute;
   top: 0;
-  right: 10px;
+  inset-inline-end: 10px;
   height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, var(--accent), rgba(var(--accent-rgb), 0.15));
-  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.75);
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.6) 18%, rgba(var(--accent-rgb), 0.6) 82%, transparent) center / 100% 1px no-repeat;
   opacity: 0;
   pointer-events: none;
   z-index: 3;
   transition:
     transform 0.14s var(--ease),
-    left 0.14s var(--ease),
+    inset-inline-start 0.14s var(--ease),
     opacity 0.12s ease;
 }
 .drop-marker::before {
   content: '';
   position: absolute;
-  left: -5px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  margin-top: -4px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--sidebar-bg);
+  inset: -6px 0;
+  border-radius: 999px;
+  background: radial-gradient(closest-side, rgba(var(--accent-rgb), 0.4), rgba(var(--accent-rgb), 0.14) 55%, rgba(var(--accent-rgb), 0));
+  filter: blur(3px);
 }
 .drop-marker.on {
   opacity: 1;
@@ -404,7 +398,10 @@ body,
 }
 .athar-dock .dv-render-overlay[style*='visibility: hidden'] {
   z-index: 0;
-  transition: visibility 0s linear 0.22s;
+  opacity: 0;
+  transition:
+    visibility 0s linear 0.22s,
+    opacity 0.12s linear 0.1s;
 }
 .dock-panel.pane-arrive {
   animation: athar-fade-in 0.2s ease-out;
@@ -792,24 +789,6 @@ body,
 .onboarding .ob-step > :nth-child(6) {
   animation-delay: 0.3s;
 }
-.onboarding .feature {
-  animation: athar-rise-in 0.45s var(--ease) both;
-}
-.onboarding .feature:nth-child(1) {
-  animation-delay: 0.28s;
-}
-.onboarding .feature:nth-child(2) {
-  animation-delay: 0.34s;
-}
-.onboarding .feature:nth-child(3) {
-  animation-delay: 0.4s;
-}
-.onboarding .feature:nth-child(4) {
-  animation-delay: 0.46s;
-}
-.onboarding .feature:nth-child(5) {
-  animation-delay: 0.52s;
-}
 /* Finishing: the introduction fades away into the app. */
 .onboarding.leaving {
   animation: athar-leave 0.38s ease forwards;
@@ -896,6 +875,10 @@ body,
 }
 .tree-row .chevron svg.open {
   transform: rotate(90deg);
+}
+/* Read from the right, a closed folder points to where its contents will appear: the left. */
+[dir='rtl'] .tree-row .chevron svg:not(.open) {
+  transform: rotate(180deg);
 }
 /* Settings: each page eases in when chosen. */
 .settings-page {
@@ -1046,7 +1029,6 @@ body,
   .onboarding .ob-step > svg:first-child,
   .onboarding .ob-step,
   .onboarding .ob-step > *,
-  .onboarding .feature,
   .onboarding.leaving,
   .welcome-pane .empty-state h2,
   .onboarding h1,
@@ -1192,6 +1174,32 @@ html.print-mode .note-zoom {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease;
+}
+/* The last document: the Welcome screen's background (.welcome-back, Workspace.tsx) already lies behind the whole
+   window, tab strip included. The dock turns clear and the strip fades with the document, so the background is
+   uncovered where it will stay instead of starting below the tabs and jumping up. */
+.athar-dock.dock-emptying .dv-dockview,
+.athar-dock.dock-emptying .dv-groupview,
+.athar-dock.dock-emptying .dv-content-container,
+.athar-dock.dock-empty .dv-dockview,
+.athar-dock.dock-empty .dv-groupview,
+.athar-dock.dock-empty .dv-watermark-container {
+  background: transparent !important;
+}
+.athar-dock.dock-emptying .dv-tabs-and-actions-container {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.athar-dock .welcome-front {
+  background: none !important;
+}
+.athar-dock .welcome-front::before,
+.athar-dock .welcome-front::after {
+  display: none;
+}
+/* The space round a document is see-through, so the background eases in behind it rather than showing at once. */
+.welcome-back {
+  animation: athar-fade-in 0.18s ease both;
 }
 
 /* ───────── Things that used to appear or vanish at once (components/motion.ts leaves the animated copies) ───────── */

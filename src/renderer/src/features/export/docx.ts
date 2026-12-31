@@ -12,6 +12,7 @@ import {
   HeadingLevel,
   ImageRun,
   LevelFormat,
+  type ILevelsOptions,
   PageBreak,
   PageNumber,
   PageOrientation,
@@ -60,6 +61,42 @@ interface Context {
   footnotes: Record<number, { children: Paragraph[] }>
   images: Map<string, { data: Uint8Array; type: 'png' | 'jpg' | 'gif'; width: number; height: number }>
   contentWidthPx: number
+  /** One numbering per list that has its own numbers or bullets, so each starts afresh instead of running on. */
+  lists: { reference: string; levels: ILevelsOptions[] }[]
+}
+
+type LevelFormatValue = (typeof LevelFormat)[keyof typeof LevelFormat]
+const NUMBER_FORMATS: Record<string, LevelFormatValue> = {
+  decimal: LevelFormat.DECIMAL,
+  'decimal-leading-zero': LevelFormat.DECIMAL_ZERO,
+  'upper-alpha': LevelFormat.UPPER_LETTER,
+  'lower-alpha': LevelFormat.LOWER_LETTER,
+  'upper-roman': LevelFormat.UPPER_ROMAN,
+  'lower-roman': LevelFormat.LOWER_ROMAN,
+  'arabic-indic': LevelFormat.HINDI_NUMBERS
+}
+const BULLETS: Record<string, string> = { disc: '●', circle: '○', square: '■' }
+const NESTED_NUMBERS = [LevelFormat.DECIMAL, LevelFormat.LOWER_LETTER, LevelFormat.LOWER_ROMAN]
+
+/** Set up Word's numbering for one list and return its reference. */
+function listNumbering(node: PMJson, context: Context, depth: number): string {
+  const style = node.attrs?.listStyle ? String(node.attrs.listStyle) : null
+  const ordered = node.type === 'orderedList'
+  const reference = `athar-list-${context.lists.length + 1}`
+  const start = Number(node.attrs?.start ?? 1)
+  context.lists.push({
+    reference,
+    levels: Array.from({ length: 9 }, (_, level) => ({
+      level,
+      format: !ordered ? LevelFormat.BULLET : ((level === depth && style && NUMBER_FORMATS[style]) || NESTED_NUMBERS[Math.min(level, 2)]),
+      // A bullet of one's own is stored as CSS text in quotation marks.
+      text: ordered ? `%${level + 1}.` : style ? (BULLETS[style] ?? (style.replace(/["']/g, '').trim() || '●')) : ['●', '○', '■'][Math.min(level, 2)],
+      alignment: AlignmentType.START,
+      ...(level === depth && Number.isFinite(start) ? { start } : {}),
+      style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } }
+    }))
+  })
+  return reference
 }
 
 function startsRtl(node: PMJson): boolean {
@@ -203,6 +240,8 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
       case 'bulletList':
       case 'orderedList': {
         const depth = listDepth + 1
+        const level = Math.min(depth, 8)
+        const reference = node.type === 'orderedList' || node.attrs?.listStyle ? listNumbering(node, context, level) : null
         for (const item of node.content ?? []) {
           let first = true
           for (const child of item.content ?? []) {
@@ -210,9 +249,9 @@ function blockNodes(nodes: PMJson[] | undefined, context: Context, extra: Extra 
               out.push(...blockNodes([child], context, extra, depth))
             } else if (child.type === 'paragraph') {
               const numbering = first
-                ? node.type === 'orderedList'
-                  ? { numbering: { reference: 'athar-numbered', level: Math.min(depth, 8) } }
-                  : { bullet: { level: Math.min(depth, 8) } }
+                ? reference
+                  ? { numbering: { reference, level } }
+                  : { bullet: { level } }
                 : { indent: { left: 720 * (depth + 1) } }
               out.push(new Paragraph({ ...extra, ...numbering, bidirectional: startsRtl(child), alignment: alignment(child), spacing: { ...paragraphSpacing(child, context), after: 0 }, children: runs(child.content, context) }))
               first = false
@@ -390,7 +429,7 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
   const { width } = pagePixels(page)
   const marginLeftPx = (page.margins.left * 96) / 25.4
   const marginRightPx = (page.margins.right * 96) / 25.4
-  const context: Context = { root: content, format, footnotes: {}, images: await collectImages(content), contentWidthPx: width - marginLeftPx - marginRightPx }
+  const context: Context = { root: content, format, footnotes: {}, images: await collectImages(content), contentWidthPx: width - marginLeftPx - marginRightPx, lists: [] }
   const children = blockNodes(content.content, context)
 
   // Headers and footers, including the different first page.
@@ -419,20 +458,7 @@ export async function toDocx(note: NoteDoc, title: string): Promise<Uint8Array> 
         }
       }
     },
-    numbering: {
-      config: [
-        {
-          reference: 'athar-numbered',
-          levels: Array.from({ length: 9 }, (_, level) => ({
-            level,
-            format: level % 3 === 0 ? LevelFormat.DECIMAL : level % 3 === 1 ? LevelFormat.LOWER_LETTER : LevelFormat.LOWER_ROMAN,
-            text: `%${level + 1}.`,
-            alignment: AlignmentType.START,
-            style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } }
-          }))
-        }
-      ]
-    },
+    numbering: { config: context.lists },
     footnotes: context.footnotes,
     sections: [
       {

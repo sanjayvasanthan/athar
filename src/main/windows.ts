@@ -1,9 +1,10 @@
 import { EVENT_CHANNEL, type AtharEvent } from '@shared/ipc'
 import { customChromeColour } from '@shared/accent'
 import type { AccentName, ThemeName } from '@shared/types'
-import { BrowserWindow, app, nativeTheme, screen, shell } from 'electron'
+import { BrowserWindow, app, dialog, nativeTheme, screen, shell } from 'electron'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { t } from './i18n'
 
 const TITLE_BAR_HEIGHT = 40
 /** The minimise / maximise / close buttons stop just short of the bottom of the title bar. */
@@ -99,6 +100,14 @@ export function lockDownNavigation(win: BrowserWindow): void {
 
 let mainWindow: BrowserWindow | null = null
 let closing = false
+/** The window has answered that it is saving (or asking the user about something that could not be saved). */
+let closeAnswered = false
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+let quitting = false
+
+export function setQuitting(value: boolean): void {
+  quitting = value
+}
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
@@ -118,9 +127,81 @@ export function applyTheme(theme: ThemeName, accent: AccentName = 'blue', custom
   }
 }
 
-/** Called by the renderer once every pending change is on disk. */
-export function finishClosing(): void {
-  if (closing && mainWindow && !mainWindow.isDestroyed()) mainWindow.destroy()
+/** The window has begun saving before it closes, so it must not be closed over its head. */
+export function closingStarted(): void {
+  closeAnswered = true
+  clearTimeout(closeTimer)
+}
+
+/** Called by the renderer once every pending change is on disk, or with false when the user chose to stay. */
+export function finishClosing(close: boolean): void {
+  if (!closing || !mainWindow || mainWindow.isDestroyed()) return
+  clearTimeout(closeTimer)
+  if (!close) {
+    closing = false
+    quitting = false
+    return
+  }
+  mainWindow.destroy()
+  // Holding the window open to save cancelled the quit that asked for it, so carry on with it now.
+  if (quitting) app.quit()
+}
+
+/** Something went wrong with the window itself: ask, in a system message box, what to do. */
+async function askAboutWindow(win: BrowserWindow, message: string, detail: string, buttons: string[], signal?: AbortSignal): Promise<number> {
+  const { response } = await dialog.showMessageBox(win, { type: 'warning', title: 'Athar', message, detail, buttons, defaultId: 0, cancelId: 0, noLink: true, signal })
+  return response
+}
+
+let crashes: number[] = []
+
+/** If the page inside the window stops working, bring it back instead of leaving an empty window. */
+function watchHealth(win: BrowserWindow): void {
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return
+    console.error('The window stopped working:', details.reason, details.exitCode)
+    if (closing) {
+      win.destroy()
+      if (quitting) app.quit()
+      return
+    }
+    const now = Date.now()
+    crashes = [...crashes.filter((time) => now - time < 60_000), now]
+    if (crashes.length < 3) {
+      reopened = true
+      loadRenderer(win).catch(() => undefined)
+      return
+    }
+    // It keeps happening: do not reload for ever.
+    crashes = []
+    void askAboutWindow(win, t('Athar keeps stopping'), t('Your notes are safe on this computer. You can open Athar again, or close it and restart your computer.'), [t('Open again'), t('Close Athar')]).then((choice) => {
+      if (win.isDestroyed()) return
+      if (choice === 0) loadRenderer(win).catch(() => undefined)
+      else win.destroy()
+    })
+  })
+
+  let waiting: AbortController | null = null
+  win.webContents.on('unresponsive', () => {
+    if (waiting || win.isDestroyed()) return
+    const asked = new AbortController()
+    waiting = asked
+    void askAboutWindow(win, t('Athar is not responding'), t('You can wait for it to finish, or reload it. Changes from the last few seconds may be lost if you reload.'), [t('Wait'), t('Reload Athar')], asked.signal)
+      .then((choice) => {
+        if (choice === 1 && !asked.signal.aborted && !win.isDestroyed()) win.webContents.forcefullyCrashRenderer()
+      })
+      .catch(() => undefined)
+      .finally(() => (waiting = null))
+  })
+  win.webContents.on('responsive', () => waiting?.abort())
+}
+
+/** Whether the window has just been brought back after stopping; told once. */
+let reopened = false
+export function takeReopened(): boolean {
+  const value = reopened
+  reopened = false
+  return value
 }
 
 export function createMainWindow(theme: ThemeName, accent: AccentName, iconPath: string, custom?: string): BrowserWindow {
@@ -128,6 +209,7 @@ export function createMainWindow(theme: ThemeName, accent: AccentName, iconPath:
   const colors = THEME_COLORS[theme]
   nativeTheme.themeSource = theme === 'black' ? 'dark' : 'light'
   closing = false
+  quitting = false
 
   const win = new BrowserWindow({
     title: 'Athar',
@@ -153,6 +235,7 @@ export function createMainWindow(theme: ThemeName, accent: AccentName, iconPath:
   })
   mainWindow = win
   lockDownNavigation(win)
+  watchHealth(win)
   // Right-clicks are shown with Athar's own menu, including spelling suggestions from the system dictionary.
   win.webContents.on('context-menu', (_event, params) => {
     sendEvent({
@@ -171,12 +254,18 @@ export function createMainWindow(theme: ThemeName, accent: AccentName, iconPath:
   // Give the renderer a moment to flush autosaves before the window goes away.
   win.on('close', (event) => {
     saveWindowState(win)
+    event.preventDefault()
+    // Asked again while it is still saving: it closes by itself in a moment, so nothing is lost to impatience.
     if (closing) return
     closing = true
-    event.preventDefault()
+    closeAnswered = false
     sendEvent({ type: 'flush-saves' })
-    setTimeout(() => {
-      if (!win.isDestroyed()) win.destroy()
+    clearTimeout(closeTimer)
+    // Only a window that does not answer at all is closed without waiting for it.
+    closeTimer = setTimeout(() => {
+      if (closeAnswered || win.isDestroyed()) return
+      win.destroy()
+      if (quitting) app.quit()
     }, 4000)
   })
   win.on('closed', () => {

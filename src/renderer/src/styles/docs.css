@@ -92,6 +92,9 @@
   margin-inline-start: auto;
   color: var(--text-faint);
 }
+[dir='rtl'] .submenu-arrow {
+  transform: scaleX(-1);
+}
 .menu-item .arabic {
   font-size: 14px;
 }
@@ -613,6 +616,7 @@
   margin: 0;
 }
 .hf-editor {
+  caret-color: var(--caret, #000);
   outline: none;
   min-height: 1.3em;
   white-space: pre-wrap;
@@ -1075,4 +1079,12 @@ html.print-mode .hf-options {
 .tb-zoom {
   width: 56px;
   justify-content: space-between;
+}
+/* In an interface not written in Latin letters, a few words in its script beside each font's name. */
+.font-item .font-sample {
+  margin-inline-start: auto;
+  padding-inline-start: 16px;
+  font-size: 14px;
+  color: var(--text-dim, var(--text-faint));
+  white-space: nowrap;
 }

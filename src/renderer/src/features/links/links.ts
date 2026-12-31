@@ -46,9 +46,9 @@ export function parseLink(href: string): LinkTarget | null {
 /** Human-readable label for a link target, e.g. “Kitāb at-Tawḥīd, p. 42”. */
 export function describeLink(target: LinkTarget): string {
   const item = getItem(target.itemId)
-  const name = item?.name ?? 'Missing document'
+  const name = item?.name ?? t('Missing document')
   if (target.heading) return `${name} › ${target.heading}`
-  return target.page ? `${name}, p. ${target.page}` : name
+  return target.page ? t('{name}, p. {page}', { name, page: target.page }) : name
 }
 
 /** Follow a link: internal links open in the workspace, web links in the default browser. */

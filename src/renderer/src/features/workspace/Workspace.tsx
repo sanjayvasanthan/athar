@@ -6,14 +6,23 @@ import { BookOpen, FilePlus2, FileText, FileUp, FolderPlus, LayoutTemplate, Squa
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from '../../components/ErrorBoundary'
 import { Logo } from '../../components/Logo'
-import { RippleRings } from '../../components/Ripples'
+import { StarField } from '../../components/Galaxy'
 import { t, useT } from '../../i18n'
+import { savingSuspended } from '../../state/autosave'
 import { createFolder, isLive, onExpandedChange, revealItem, targetFolderId, useLibrary } from '../../state/library'
 import { openContextMenu } from '../../state/ui'
-import { PANEL_PREFIX, closePanelSmoothly, setDockApi, splitActive } from '../../state/workspace'
+import { PANEL_PREFIX, closePanelSmoothly, setDockApi, setWorkspaceWriter, splitPanel, useDockFill } from '../../state/workspace'
 import { NoteEditor, type DocSource } from '../editor/NoteEditor'
 import { importAndOpen, newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { PdfViewer } from '../pdf/PdfViewer'
+
+/** What screen readers are told as tabs open and close. */
+const dockMessages = {
+  panelOpened: (title: string) => t('{name} opened', { name: title }),
+  panelClosed: (title: string) => t('{name} closed', { name: title }),
+  closeTab: (title: string) => t('Close {name}', { name: title }),
+  closeTabPlain: () => t('Close')
+}
 
 // ───────────────────────── Panels ─────────────────────────
 
@@ -63,7 +72,7 @@ function useFocusWhenActive(api: IDockviewPanelProps['api']): React.RefObject<HT
 function NotePanel({ params, api }: IDockviewPanelProps<{ itemId: string }>): ReactNode {
   const focusRef = useFocusWhenActive(api)
   const { itemId } = params
-  const name = useLibrary((state) => state.byId.get(itemId)?.name ?? 'Note')
+  const name = useLibrary((state) => state.byId.get(itemId)?.name) ?? t('Note')
   const source = useMemo<DocSource>(
     () => ({
       key: `note:${itemId}`,
@@ -111,7 +120,7 @@ function TemplatePanel({ params, api }: IDockviewPanelProps<{ templateId: string
       itemId: null,
       load: async () => {
         const found = (await window.athar.api.listTemplates()).find((entry) => entry.id === templateId)
-        if (!found) throw new Error('This template no longer exists.')
+        if (!found) throw new Error(t('This template no longer exists.'))
         template.current = found
         api.setTitle(t('Template: {name}', { name: found.name }))
         return { schemaVersion: SCHEMA_VERSION, id: found.id, content: found.content, page: found.page, format: found.format, ink: {}, headerFooter: found.headerFooter ?? defaultHeaderFooter(), comments: [], languages: ['en', 'ar'], updatedAt: found.updatedAt } satisfies NoteDoc
@@ -208,23 +217,38 @@ function DocTab({ api, containerApi, params }: IDockviewPanelHeaderProps<{ itemI
   )
 }
 
-function GroupActions({ group }: IDockviewHeaderActionsProps): ReactNode {
+function GroupActions({ group, containerApi }: IDockviewHeaderActionsProps): ReactNode {
   const tr = useT()
   const [count, setCount] = useState(group.panels.length)
   useEffect(() => {
     const update = (): void => setCount(group.panels.length)
-    const added = group.api.onDidActivePanelChange(update)
+    const changed = containerApi.onDidLayoutChange(update)
     update()
-    return () => added.dispose()
-  }, [group])
+    return () => changed.dispose()
+  }, [group, containerApi])
   return (
     <div className="dock-actions">
-      <button className="icon-btn" title={tr('Move this tab to a new pane on the right (view two documents side by side)')} disabled={count < 2} onClick={() => splitActive('right')}>
+      <button className="icon-btn" title={tr('Move this tab to a new pane on the right (view two documents side by side)')} disabled={count < 2} onClick={() => splitPanel('right', group.activePanel)}>
         <SquareSplitHorizontal size={14} />
       </button>
-      <button className="icon-btn" title={tr('Move this tab to a new pane below')} disabled={count < 2} onClick={() => splitActive('below')}>
+      <button className="icon-btn" title={tr('Move this tab to a new pane below')} disabled={count < 2} onClick={() => splitPanel('below', group.activePanel)}>
         <SquareSplitVertical size={14} />
       </button>
+    </div>
+  )
+}
+
+/**
+ * The Welcome screen's moving background. It lies behind the library, the tabs and the documents alike (App.tsx)
+ * rather than inside the empty dock: it runs on under the library's edge instead of being cut off there, and it is
+ * already in place while the last document fades out.
+ */
+export function WelcomeBackground(): ReactNode {
+  const fill = useDockFill((state) => state.fill)
+  if (fill === 'open') return null
+  return (
+    <div className="welcome-pane welcome-back" aria-hidden>
+      <StarField />
     </div>
   )
 }
@@ -232,8 +256,7 @@ function GroupActions({ group }: IDockviewHeaderActionsProps): ReactNode {
 function EmptyWorkspace(): ReactNode {
   const tr = useT()
   return (
-    <div className="welcome-pane">
-      <RippleRings />
+    <div className="welcome-pane welcome-front">
       <div className="empty-state">
         <Logo size={72} variant="mark" />
         <h2>Athar</h2>
@@ -271,8 +294,8 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
   const persist = (): void => {
     clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      if (!dock.current) return
-      void window.athar.api.saveWorkspace({ layout: dock.current.toJSON(), expandedFolders: [...useLibrary.getState().expanded] })
+      if (!dock.current || savingSuspended()) return
+      window.athar.api.saveWorkspace({ layout: dock.current.toJSON(), expandedFolders: [...useLibrary.getState().expanded] }).catch((error) => console.warn('Could not save the open tabs', error))
     }, 500)
   }
 
@@ -280,6 +303,10 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
     const api = event.api
     dock.current = api
     setDockApi(api)
+    setWorkspaceWriter(() => {
+      clearTimeout(saveTimer.current)
+      return window.athar.api.saveWorkspace({ layout: api.toJSON(), expandedFolders: [...useLibrary.getState().expanded] })
+    })
     if (initialLayout) {
       try {
         api.fromJSON(initialLayout as Parameters<DockviewApi['fromJSON']>[0])
@@ -318,7 +345,7 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
         for (const panel of [...api.panels]) {
           if (!panel.id.startsWith(PANEL_PREFIX)) continue
           const item = state.byId.get(panel.id.slice(PANEL_PREFIX.length))
-          if (!item || !isLive(item, state.byId)) panel.api.close()
+          if (!item || !isLive(item, state.byId)) closePanelSmoothly(panel, { ask: false })
           else if (panel.title !== item.name) panel.api.setTitle(item.name)
         }
       }),
@@ -328,15 +355,17 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
   useEffect(
     () => () => {
       setDockApi(null)
+      setWorkspaceWriter(null)
       clearTimeout(saveTimer.current)
     },
     []
   )
 
   const tr = useT()
+  const fill = useDockFill((state) => state.fill)
   const dropLabels = `.athar-dock{--athar-drop-move:${JSON.stringify(tr('Move here'))};--athar-drop-left:${JSON.stringify(tr('Split left'))};--athar-drop-right:${JSON.stringify(tr('Split right'))};--athar-drop-top:${JSON.stringify(tr('Split above'))};--athar-drop-bottom:${JSON.stringify(tr('Split below'))}}`
   return (
-    <div className="workspace athar-dock">
+    <div className={`workspace athar-dock${fill === 'open' ? '' : ` dock-${fill}`}`}>
       <style>{dropLabels}</style>
       <DockviewReact
         theme={dockTheme}
@@ -346,6 +375,7 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
         watermarkComponent={EmptyWorkspace}
         onReady={onReady}
         disableFloatingGroups
+        messages={dockMessages}
         defaultRenderer="always"
         // Dragging a tab: no thin strips along the outer edges of the window, and the preview
         // always covers the half of the pane the document will take (or the whole pane for "move here").
@@ -357,7 +387,3 @@ export function Workspace({ initialLayout }: { initialLayout: unknown | null }):
 }
 
 /** Immediately write the current layout (used before the window closes). */
-export async function saveWorkspaceNow(api: DockviewApi | null): Promise<void> {
-  if (!api) return
-  await window.athar.api.saveWorkspace({ layout: api.toJSON(), expandedFolders: [...useLibrary.getState().expanded] })
-}

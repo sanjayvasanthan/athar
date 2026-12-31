@@ -11,7 +11,7 @@ import { _electron as electron } from 'playwright-core'
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const outDir = join(root, 'test-output')
 
-export async function launch({ fresh = true, dataDir = join(outDir, 'user-data') } = {}) {
+export async function launch({ fresh = true, dataDir = join(outDir, process.env.TEST_DATA ?? 'user-data') } = {}) {
   if (fresh) rmSync(dataDir, { recursive: true, force: true })
   mkdirSync(dataDir, { recursive: true })
   const app = await electron.launch({ args: [root], cwd: root, env: { ...process.env, ATHAR_DATA_DIR: dataDir } })

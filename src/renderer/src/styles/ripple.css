@@ -28,16 +28,6 @@
   --sidebar-bg: linear-gradient(180deg, var(--chrome) 0%, color-mix(in srgb, var(--chrome) 88%, var(--accent)) 100%);
 }
 
-/* Behind the pages: soft pools of colour that blend into the window instead of a flat fill. */
-:root[data-look='ripple'] .note-scroll,
-:root[data-look='ripple'] .pdf-scroll,
-:root[data-look='ripple'] .welcome-pane {
-  background:
-    radial-gradient(120% 80% at 0% 0%, rgba(var(--accent-rgb), 0.11), transparent 62%),
-    radial-gradient(110% 75% at 100% 100%, rgba(var(--accent-deep-rgb), 0.09), transparent 60%),
-    var(--workspace);
-}
-
 /* Fields and menus: no outline, a soft glow when in use. */
 :root[data-look='ripple'] .field:focus,
 :root[data-look='ripple'] .field:focus-visible {
@@ -115,24 +105,14 @@
 }
 
 /* ───────── Introduction and Welcome screen: light moving as under water ───────── */
-/* The drifting light and the slow rings are drawn on one canvas (RippleRings in components/Ripples.tsx), so the
-   Classic look's two drifting circles are not shown. Huge animated layers did this before, but on a
-   high-resolution screen they needed more graphics memory than Chromium allows, and parts of the window were
-   dropped. */
+/* The drifting light and the slow rings are drawn on one canvas (components/Backdrop.tsx), so the Classic look's two
+   drifting circles are not shown. */
 :root[data-look='ripple'] .welcome-pane::before,
 :root[data-look='ripple'] .onboarding::before,
 :root[data-look='ripple'] .welcome-pane::after,
 :root[data-look='ripple'] .onboarding::after {
   display: none;
 }
-.ripple-rings {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
 /* ───────── The look previews in the introduction ───────── */
 .theme-choice.colours {
   display: grid;

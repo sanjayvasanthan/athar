@@ -1,0 +1,119 @@
+/*
+ * One background behind the whole window, so the library blends into the space beside it. The library, the space
+ * round the pages and the Welcome screen used to be separate blocks of colour, each cut off where the next began,
+ * and that read as a line down the library's edge. Now the background lies under all of them (.app-body), and the
+ * library is a veil over it that thins out to nothing towards its edge.
+ */
+.app-body {
+  position: relative;
+}
+.sidebar-shell {
+  position: relative;
+}
+/* From the title bar's colour at the top into the colour behind the pages. */
+:root:not([data-look='galaxy']) .app-body {
+  --base: linear-gradient(180deg, var(--chrome), var(--workspace) 150px);
+  background: var(--base);
+}
+/* Ripple's soft pools of colour run right across, under the library too. */
+:root[data-look='ripple'] .app-body {
+  background:
+    radial-gradient(90% 70% at 0% 100%, rgba(var(--accent-rgb), 0.13), transparent 70%),
+    radial-gradient(80% 60% at 30% 20%, rgba(var(--accent-rgb), 0.08), transparent 70%),
+    radial-gradient(90% 75% at 100% 100%, rgba(var(--accent-deep-rgb), 0.09), transparent 65%),
+    var(--base);
+}
+:root:not([data-look='galaxy']) .sidebar {
+  position: relative;
+  background: none;
+}
+:root:not([data-look='galaxy']) .sidebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--sidebar-bg);
+  -webkit-mask-image: linear-gradient(90deg, #000 15%, rgba(0, 0, 0, 0.55) 55%, transparent);
+  mask-image: linear-gradient(90deg, #000 15%, rgba(0, 0, 0, 0.55) 55%, transparent);
+}
+[dir='rtl']:root:not([data-look='galaxy']) .sidebar::before {
+  -webkit-mask-image: linear-gradient(270deg, #000 15%, rgba(0, 0, 0, 0.55) 55%, transparent);
+  mask-image: linear-gradient(270deg, #000 15%, rgba(0, 0, 0, 0.55) 55%, transparent);
+}
+:root:not([data-look='galaxy']) .sidebar > * {
+  position: relative;
+}
+/* The dock and the space round the pages let the background through. */
+:root:not([data-look='galaxy']) .athar-dock,
+:root:not([data-look='galaxy']) .athar-dock .dv-groupview,
+:root:not([data-look='galaxy']) .athar-dock .dv-content-container,
+:root:not([data-look='galaxy']) .athar-dock .dv-render-overlay,
+:root:not([data-look='galaxy']) .athar-dock .dv-split-view-container,
+:root:not([data-look='galaxy']) .dock-panel,
+:root:not([data-look='galaxy']) .note-pane,
+:root:not([data-look='galaxy']) .pdf-pane:not(.fullscreen),
+:root:not([data-look='galaxy']) .note-scroll,
+:root:not([data-look='galaxy']) .pdf-pane:not(.fullscreen) .pdf-scroll {
+  background: transparent;
+  --dv-group-view-background-color: transparent;
+}
+/* The tab strip, the toolbar, the ruler and the status bar keep their colour, but ease into it from their
+   beginning rather than starting with an edge against the library. */
+:root:not([data-look='galaxy']) .athar-dock .dv-tabs-and-actions-container {
+  background: linear-gradient(90deg, transparent, var(--chrome) 160px);
+}
+:root:not([data-look='galaxy']) .docs-toolbar,
+:root:not([data-look='galaxy']) .pdf-toolbar,
+:root:not([data-look='galaxy']) .note-pane .ruler,
+:root:not([data-look='galaxy']) .status-bar {
+  background: linear-gradient(90deg, transparent, var(--surface) 160px);
+}
+[dir='rtl']:root:not([data-look='galaxy']) .athar-dock .dv-tabs-and-actions-container {
+  background: linear-gradient(270deg, transparent, var(--chrome) 160px);
+}
+[dir='rtl']:root:not([data-look='galaxy']) .docs-toolbar,
+[dir='rtl']:root:not([data-look='galaxy']) .pdf-toolbar,
+[dir='rtl']:root:not([data-look='galaxy']) .note-pane .ruler,
+[dir='rtl']:root:not([data-look='galaxy']) .status-bar {
+  background: linear-gradient(270deg, transparent, var(--surface) 160px);
+}
+/* The Welcome screen adds only its moving lights and rings to the background that is already there. */
+:root:not([data-look='galaxy']) .app-body > .welcome-back {
+  background: none;
+}
+:root:not([data-look='ripple']):not([data-look='galaxy']) .welcome-back::before {
+  left: -4vmax;
+}
+
+/* The library's edge, in every look: only the faintest line of light, fading out towards the top and bottom. */
+.sidebar-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(var(--accent-rgb), 0.16) 18%, rgba(var(--star-rgb, var(--accent-rgb)), 0.09) 50%, rgba(var(--accent-rgb), 0.16) 82%, transparent);
+  pointer-events: none;
+}
+
+/* The same background drawn by the graphics card (components/Backdrop.tsx): sharp at any resolution, and without the
+   faint stripes stacked gradients leave. The CSS above shows only where that cannot be used. The colours it needs
+   are resolved here, in properties that paint nothing by themselves. */
+canvas.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--chrome);
+  outline-color: var(--workspace);
+  border-image-source: var(--sidebar-bg);
+}
+.app-body.backdrop-on .sidebar::before {
+  opacity: 0;
+}
+.app-body.backdrop-on > .welcome-back::before,
+.app-body.backdrop-on > .welcome-back::after {
+  display: none;
+}

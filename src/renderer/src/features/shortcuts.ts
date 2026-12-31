@@ -81,6 +81,7 @@ export function handleGlobalKey(event: KeyboardEvent): void {
   if (command) {
     event.preventDefault()
     event.stopPropagation()
-    command.run()
+    // What a command would act on is out of sight behind an open box or the introduction, so it waits until that is closed.
+    if (!document.querySelector('.dialog-slot:not(.closing), .onboarding')) command.run()
   }
 }

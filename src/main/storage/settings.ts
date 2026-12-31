@@ -2,6 +2,7 @@ import { defaultSettings, normaliseAppearance, upgradeComponentDefaults, upgrade
 import { builtinTemplates } from '@shared/templates'
 import type { Settings, Template, WorkspaceState } from '@shared/types'
 import { promises as fs } from 'node:fs'
+import { t } from '../i18n'
 import { readJsonSafe, removeQuiet, writeJsonAtomic } from './atomic'
 import { migrate } from './migrations'
 import { assertId, paths } from './paths'
@@ -17,8 +18,18 @@ export async function getSettings(): Promise<Settings> {
 }
 
 export async function saveSettings(settings: Settings): Promise<void> {
-  cached = normaliseAppearance(withDefaults(settings, defaultSettings()))
-  await writeJsonAtomic(paths.settings(), cached)
+  const next = normaliseAppearance(withDefaults(settings, defaultSettings()))
+  // The window keeps its own copy of the settings and does not know when a backup was made: only this side does.
+  const known = (await getSettings()).backup.lastBackupAt
+  if (known > next.backup.lastBackupAt) next.backup = { ...next.backup, lastBackupAt: known }
+  cached = next
+  await writeJsonAtomic(paths.settings(), next)
+}
+
+/** Note when a backup was made, without disturbing any other setting. */
+export async function recordBackup(at = Date.now()): Promise<void> {
+  const settings = await getSettings()
+  await saveSettings({ ...settings, backup: { ...settings.backup, lastBackupAt: at } })
 }
 
 export function invalidateSettingsCache(): void {
@@ -62,13 +73,13 @@ export async function getTemplate(id: string): Promise<Template | null> {
 }
 
 export async function saveTemplate(template: Template): Promise<void> {
-  if (template.id.startsWith('builtin-')) throw new Error('Built-in templates cannot be changed. Duplicate it first.')
+  if (template.id.startsWith('builtin-')) throw new Error(t('Built-in templates cannot be changed. Duplicate it first.'))
   assertId(template.id)
   await writeJsonAtomic(paths.template(template.id), { ...template, builtin: false, updatedAt: Date.now() })
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
-  if (id.startsWith('builtin-')) throw new Error('Built-in templates cannot be deleted.')
+  if (id.startsWith('builtin-')) throw new Error(t('Built-in templates cannot be deleted.'))
   assertId(id)
   await removeQuiet(paths.template(id), `${paths.template(id)}.bak`)
 }

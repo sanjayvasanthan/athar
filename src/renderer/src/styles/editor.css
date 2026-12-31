@@ -134,7 +134,8 @@ textarea.ink-text-edit {
   padding: var(--pg-mt-first, var(--pg-mt)) var(--pg-mr) var(--pg-mb) var(--pg-ml);
   outline: none;
   color: var(--page-ink);
-  caret-color: #000;
+  /* White on a dark page colour (see noteStyle.ts). */
+  caret-color: var(--caret, #000);
   font-family: var(--doc-font);
   font-size: var(--doc-size);
   line-height: var(--doc-lh);
@@ -240,7 +241,7 @@ textarea.ink-text-edit {
   width: 1.5px;
   height: calc(var(--doc-size, 11pt) * 1.25);
   transform: translateY(-50%);
-  background: #000;
+  background: var(--caret, #000);
   animation: athar-caret-blink 1.06s steps(1) infinite;
 }
 .ProseMirror-focused hr.line-caret-before::before {

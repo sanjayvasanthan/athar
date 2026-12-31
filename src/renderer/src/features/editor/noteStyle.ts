@@ -78,7 +78,11 @@ export function noteCssVars(format: NoteFormat, page: PageSetup, gap: number): C
   }
 
   // The note's paper colour (pages are white unless the note says otherwise).
-  if (page.color && /^#[0-9a-f]{6}$/i.test(page.color)) vars['--page'] = page.color
+  if (page.color && /^#[0-9a-f]{6}$/i.test(page.color)) {
+    vars['--page'] = page.color
+    // On a dark page the black text cursor cannot be seen: it turns white there.
+    if (isDarkColour(page.color)) vars['--caret'] = '#ffffff'
+  }
 
   // Honorifics follow the surrounding text unless the note pins them to one font.
   if (typography.honorificFont) vars['--honorific-font'] = runFontStack(typography.honorificFont)
@@ -122,4 +126,13 @@ export function noteDataAttrs(format: NoteFormat): Record<string, string> {
     'data-h-frame': format.components.hadith.frame,
     'data-s-frame': format.components.scholar.frame
   }
+}
+
+/** Whether a #rrggbb colour is dark enough that black does not show up on it (relative luminance below 0.25). */
+export function isDarkColour(hex: string): boolean {
+  const channel = (index: number): number => {
+    const value = parseInt(hex.slice(index, index + 2), 16) / 255
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) < 0.25
 }

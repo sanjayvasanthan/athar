@@ -56,11 +56,15 @@ export function dismissToast(id: number): void {
   setTimeout(remove, 220)
 }
 
+/** What went wrong, without the wrapping Electron puts round errors from the main process. */
+export function errorMessage(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  return raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+}
+
 /** Show an error from a failed operation in a consistent way. */
 export function reportError(error: unknown, context?: string): void {
-  const raw = error instanceof Error ? error.message : String(error)
-  // Strip Electron's IPC wrapper text so the user sees only the real message.
-  const message = raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+  const message = errorMessage(error)
   console.error(context ?? 'Error', error)
   toast(context ? `${context}: ${message}` : message, 'error')
 }

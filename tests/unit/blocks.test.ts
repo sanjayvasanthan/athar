@@ -72,4 +72,16 @@ describe('block styles', () => {
     const later = upgradeComponentDefaults({ ...upgraded, defaultFormat: { ...upgraded.defaultFormat!, components: { ...upgraded.defaultFormat!.components, hadith: { ...upgraded.defaultFormat!.components.hadith, translationColor: '#274e13' } } } })
     expect(later.defaultFormat?.components.hadith.translationColor).toBe('#274e13')
   })
+
+  it('makes No frame the default for scholar quotations in 1.5 settings, once', () => {
+    const current = defaultSettings('win32')
+    const with15 = { ...current, componentDefaults: 2, defaultFormat: { ...current.defaultFormat, components: { ...current.defaultFormat.components, scholar: { ...current.defaultFormat.components.scholar, frame: 'bar' as const } } } }
+    const upgraded = upgradeComponentDefaults(with15)
+    expect(upgraded.defaultFormat?.components.scholar.frame).toBe('plain')
+    expect(upgraded.componentDefaults).toBe(COMPONENT_DEFAULTS)
+    // Chosen again afterwards: kept.
+    const again = upgradeComponentDefaults({ ...upgraded, defaultFormat: { ...upgraded.defaultFormat!, components: { ...upgraded.defaultFormat!.components, scholar: { ...upgraded.defaultFormat!.components.scholar, frame: 'bar' as const } } } })
+    expect(again.defaultFormat?.components.scholar.frame).toBe('bar')
+    expect(defaultSettings('win32').defaultFormat.components.scholar.frame).toBe('plain')
+  })
 })

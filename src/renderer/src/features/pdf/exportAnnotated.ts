@@ -1,5 +1,6 @@
 import type { InkElement, InkPages, InkText } from '@shared/types'
 import { BlendMode, LineCapStyle, PDFDocument, rgb, type PDFPage } from 'pdf-lib'
+import { t } from '../../i18n'
 import { getStroke } from 'perfect-freehand'
 import { arrowHead, strokeOptions } from '../ink/geometry'
 
@@ -168,7 +169,14 @@ async function draw(document: PDFDocument, page: PDFPage, element: InkElement): 
 }
 
 export async function buildAnnotatedPdf(original: Uint8Array, annotations: InkPages): Promise<Uint8Array> {
-  const document = await PDFDocument.load(original, { ignoreEncryption: true, updateMetadata: false })
+  let document: PDFDocument
+  try {
+    document = await PDFDocument.load(original, { updateMetadata: false })
+  } catch (error) {
+    // Writing into a protected book would give pages that open blank, so say so instead.
+    if (/encrypted/i.test(String((error as Error)?.message))) throw new Error(t('This book is protected against changes, so a copy with your annotations cannot be made. Your annotations are safe in Athar.'))
+    throw error
+  }
   const pages = document.getPages()
   for (const [key, elements] of Object.entries(annotations)) {
     const page = pages[Number(key)]

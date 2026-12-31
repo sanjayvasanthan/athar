@@ -21,7 +21,7 @@ check('the fourth step chooses the colour', (await page.locator('.onboarding .th
 await page.click('.onboarding .btn.primary')
 await page.waitForTimeout(200)
 await shot(page, '03c-look')
-check('the fifth step chooses the look', (await page.locator('.onboarding .theme-card').allInnerTexts()).map((text) => text.trim()).join('|') === 'Classic|Ripple')
+check('the fifth step chooses the look', (await page.locator('.onboarding .theme-card').allInnerTexts()).map((text) => text.trim()).join('|') === 'Classic|Ripple|Galaxy')
 await page.click('.onboarding .btn.primary')
 await page.waitForSelector('.onboarding', { state: 'detached' })
 await page.waitForTimeout(500)

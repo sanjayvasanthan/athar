@@ -8,6 +8,8 @@ import { openTemplateEditor } from '../../state/workspace'
 import { newNoteAndOpen } from '../library/Sidebar'
 import { t } from '../../i18n'
 
+const nameOf = (template: Template): string => (template.builtin ? t(template.name) : template.name)
+
 /**
  * Choose a template for a new note, and manage custom templates.
  * Templates are optional starting points: the note created from one is an
@@ -31,16 +33,16 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
 
   const create = (): void => {
     if (!chosen) return
-    void newNoteAndOpen(parentId, chosen.id, name.trim() || (chosen.id === 'builtin-blank' ? undefined : chosen.name))
+    void newNoteAndOpen(parentId, chosen.id, name.trim() || (chosen.id === 'builtin-blank' ? undefined : nameOf(chosen)))
     onClose()
   }
 
   const duplicate = async (template: Template): Promise<void> => {
-    const copyName = await promptDialog({ title: t('New template'), label: t('Template name'), initial: template.builtin ? `My ${template.name.toLowerCase()}` : `${template.builtin ? t(template.name) : template.name} (copy)`, confirmLabel: t('Create') })
+    const copyName = await promptDialog({ title: t('New template'), label: t('Template name'), initial: t('{name} (copy)', { name: nameOf(template) }), confirmLabel: t('Create') })
     if (!copyName) return
     try {
       const id = crypto.randomUUID()
-      await window.athar.api.saveTemplate({ ...template, id, name: copyName, builtin: false, description: template.builtin ? template.description : template.description || 'Custom template', updatedAt: Date.now() })
+      await window.athar.api.saveTemplate({ ...template, id, name: copyName, builtin: false, description: template.builtin ? template.description : template.description || t('Custom template'), updatedAt: Date.now() })
       toast(t('Template “{copyName}” created', { copyName: copyName }), 'success')
       setSelected(id)
       reload()
@@ -102,7 +104,7 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
     >
       <div className="field-row">
         <label>{t('Note name')}</label>
-        <input className="field" dir="auto" placeholder={chosen && chosen.id !== 'builtin-blank' ? chosen.name : t('Untitled note')} value={name} onChange={(event) => setName(event.target.value)} />
+        <input className="field" dir="auto" placeholder={chosen && chosen.id !== 'builtin-blank' ? nameOf(chosen) : t('Untitled note')} value={name} onChange={(event) => setName(event.target.value)} />
         <span className="hint" style={{ flex: 'none' }}>
           {t('in')} {folder ? `“${folder.name}”` : t('Library')}
         </span>
@@ -114,7 +116,7 @@ export function TemplatesDialog({ parentId, onClose }: { parentId: string | null
           {templates.map((template) => (
             <button key={template.id} className={`template-card ${template.id === selected ? 'on' : ''}`} onClick={() => setSelected(template.id)} onDoubleClick={create}>
               <span className="name" dir="auto">
-                {template.builtin ? t(template.name) : template.name}
+                {nameOf(template)}
               </span>
               <span className="desc">{template.builtin ? t(template.description) : template.description}</span>
               <span className="tag">{template.builtin ? t('Built-in') : t('Custom')}</span>

@@ -7,10 +7,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ACCENTS, AccentLabel, CustomAccentPopover } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
 import { Dialog, Segmented, Switch, confirmDialog } from '../../components/ui'
-import { UI_LANGUAGES, keyLabel, useT } from '../../i18n'
+import { UI_LANGUAGES, formatDate, keyLabel, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
 import { openDialog, reportError, toast } from '../../state/ui'
-import { flushAllSessions } from '../../state/workspace'
+import { flushAllSessions, suspendSaving } from '../../state/autosave'
+import { mayLoseUnsaved, saveEverything } from '../../state/closing'
 import { ComponentFields, FootnoteFields, HeadingFields, TypographyFields } from '../editor/FormatFields'
 import { LanguageDialog } from '../editor/docDialogs'
 import { cursorPreview } from '../ink/cursor'
@@ -106,11 +107,12 @@ function Appearance(): ReactNode {
           onChange={(look) => updateSettings({ look })}
           options={[
             { value: 'classic', label: t('Classic') },
-            { value: 'ripple', label: t('Ripple') }
+            { value: 'ripple', label: t('Ripple') },
+            { value: 'galaxy', label: t('Galaxy') }
           ]}
         />
       </div>
-      <p className="hint settings-note">{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+      <p className="hint settings-note">{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click. Galaxy sets everything among slowly drifting stars, and a faint ripple of stars spreads where you click.')}</p>
       <p className="hint settings-note">{t('The theme, colour and look change the interface only, the logo included. Your notes keep their own colours, and each note’s page colour is set from its toolbar.')}</p>
       <div className="field-row">
         <label>{t('Interface language')}</label>
@@ -456,10 +458,15 @@ function Backup(): ReactNode {
     if (!confirmed) return
     setBusy(true)
     try {
-      await flushAllSessions()
+      await saveEverything()
+      if (!(await mayLoseUnsaved(t('Restore anyway')))) return
+      // From here until the window reloads with the restored library, nothing from the old one may be written.
+      suspendSaving(true)
       const result = await window.athar.api.restoreBackup(file)
+      if (!result.ok) suspendSaving(false)
       if (result.error) toast(t('Restore failed: {error}', { error: result.error }), 'error')
     } catch (error) {
+      suspendSaving(false)
       reportError(error, t('Restore failed'))
     } finally {
       setBusy(false)
@@ -536,7 +543,7 @@ function Backup(): ReactNode {
         <div key={backup.file} className="shortcut-row">
           <span className="grow truncate">{backup.name}</span>
           <span className="hint">
-            {new Date(backup.createdAt).toLocaleString()} · {formatSize(backup.sizeBytes)}
+            {formatDate(backup.createdAt)} · {formatSize(backup.sizeBytes)}
           </span>
           <button className="btn small" disabled={busy} onClick={() => void restore(backup.file)}>
             {t('Restore')}
@@ -574,12 +581,9 @@ function About({ onShowWelcome }: { onShowWelcome: () => void }): ReactNode {
       <h2 style={{ margin: '12px 0 0', fontSize: 24, fontWeight: 600 }}>Athar</h2>
       <div className="hint">{t('Version {version}', { version: info?.version ?? '…' })}</div>
       <p style={{ color: 'var(--text-dim)', maxWidth: 480, margin: '14px auto 0', lineHeight: 1.7 }}>
-        {t('Athar is a digital study environment for students of Islamic knowledge: a place to organise study materials, read and annotate books, write notes in Arabic and English, and keep references together.')}
+        {t('Athar is a digital study environment for students of Islamic knowledge: a place to organise study materials, read and annotate books, write notes and keep references together.')}
       </p>
-      {/* Always shown word for word, in every interface language. */}
-      <div className="methodology" dir="ltr" lang="en">
-        {METHODOLOGY_STATEMENT}
-      </div>
+      <div className="methodology">{t(METHODOLOGY_STATEMENT)}</div>
       <p className="hint">{t('All documents are stored locally on this computer. Athar works fully offline.')}</p>
       <button className="btn" onClick={onShowWelcome}>
         {t('Show the welcome introduction again')}

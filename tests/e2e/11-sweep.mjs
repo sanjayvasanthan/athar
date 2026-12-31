@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { check, failureCount, launch, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
 import { makeSamplePdf } from './fixtures.mjs'
 
-const { app, page } = await launch({ dataDir: join(outDir, 'sweep-data') })
+const { app, page } = await launch({ dataDir: join(outDir, `sweep-data${process.env.SWEEP_PART ?? ''}`) })
 const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 page.on('console', (message) => {
@@ -16,6 +16,10 @@ await passWelcome(page)
 
 // SWEEP_FROM=n starts at the n-th section (for re-running the end of the sweep while fixing it).
 const FROM = Number(process.env.SWEEP_FROM ?? 0)
+// SWEEP_TO=n stops after the n-th section, and SWEEP_MENUS=a-b takes only the a-th to b-th toolbar menu. Together with
+// SWEEP_PART (a name for the data folder) the sweep can run as several parts at the same time.
+const TO = Number(process.env.SWEEP_TO ?? 99)
+const [MENU_FROM, MENU_TO] = (process.env.SWEEP_MENUS ?? '0-99').split('-').map(Number)
 let problems = 0
 /** After every action: Athar is still on screen and nothing went wrong. */
 async function guard(label) {
@@ -35,8 +39,10 @@ async function guard(label) {
 const NOTE = 'Sweep note'
 async function backToNote() {
   for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  // Escape has closed most dialogs already: give them time to fade before looking for one still open.
+  await page.waitForTimeout(250)
   for (let i = 0; i < 4 && (await page.locator('.dialog-backdrop').count()); i++) {
-    await page.locator('.dialog-backdrop').last().locator('.dialog-head .icon-btn').click().catch(() => page.keyboard.press('Escape'))
+    await page.locator('.dialog-backdrop').last().locator('.dialog-head .icon-btn').click({ timeout: 1500 }).catch(() => page.keyboard.press('Escape'))
     await page.waitForTimeout(150)
   }
   await page.locator('.doc-tab', { hasText: NOTE }).first().click().catch(() => undefined)
@@ -132,26 +138,29 @@ for (let i = 0; i < 60; i++) {
 }
 await guard('typing a long note')
 
-if (FROM <= 1) {
+if (FROM <= 1 && TO >= 1) {
 // ── Every toolbar menu ──
 const button = (title) => () => page.locator(`.note-pane:visible button[title^="${title}"]`).first().click()
 const cls = (selector) => () => page.locator(`.note-pane:visible ${selector}`).first().click()
-await sweepMenu('File', cls('.tb-file'), { skip: ['Print', 'Move to trash'], prepare: selectSomeText })
-await sweepMenu('Insert', cls('.tb-insert'), { prepare: selectSomeText })
-await sweepMenu('Zoom', cls('.tb-zoom'))
-await sweepMenu('Styles', cls('.tb-style'), { prepare: selectSomeText })
-await sweepMenu('Font', cls('.tb-font'), { prepare: selectSomeText })
-await sweepMenu('Align', button('Align'), { prepare: selectSomeText })
-await sweepMenu('Line spacing', button('Line & paragraph spacing'), { prepare: selectSomeText })
-await sweepMenu('Bullet styles', button('Bullet styles'), { prepare: selectSomeText })
-await sweepMenu('Numbering styles', button('Numbering styles'), { prepare: selectSomeText })
-await sweepMenu('More', button('More'), { prepare: selectSomeText })
-await sweepMenu('All honorifics', button('All honorifics'), { prepare: selectSomeText })
-await sweepMenu('Pages', button('Add, move or delete pages'))
-await sweepMenu('Editing mode', cls('.tb-mode'))
+const menus = [
+  () => sweepMenu('File', cls('.tb-file'), { skip: ['Print', 'Move to trash'], prepare: selectSomeText }),
+  () => sweepMenu('Insert', cls('.tb-insert'), { prepare: selectSomeText }),
+  () => sweepMenu('Zoom', cls('.tb-zoom')),
+  () => sweepMenu('Styles', cls('.tb-style'), { prepare: selectSomeText }),
+  () => sweepMenu('Font', cls('.tb-font'), { prepare: selectSomeText }),
+  () => sweepMenu('Align', button('Align'), { prepare: selectSomeText }),
+  () => sweepMenu('Line spacing', button('Line & paragraph spacing'), { prepare: selectSomeText }),
+  () => sweepMenu('Bullet styles', button('Bullet styles'), { prepare: selectSomeText }),
+  () => sweepMenu('Numbering styles', button('Numbering styles'), { prepare: selectSomeText }),
+  () => sweepMenu('More', button('More'), { prepare: selectSomeText }),
+  () => sweepMenu('All honorifics', button('All honorifics'), { prepare: selectSomeText }),
+  () => sweepMenu('Pages', button('Add, move or delete pages')),
+  () => sweepMenu('Editing mode', cls('.tb-mode'))
+]
+for (const [index, sweep] of menus.entries()) if (index >= MENU_FROM && index <= MENU_TO) await sweep()
 }
 
-if (FROM <= 2) {
+if (FROM <= 2 && TO >= 2) {
 // ── Every plain toolbar button, with text selected ──
 const titles = await page.evaluate(() =>
   [...document.querySelectorAll('.note-pane .docs-toolbar button[title], .note-pane .note-status button[title], .note-pane .status-bar button[title]')]
@@ -168,7 +177,7 @@ for (const title of titles) {
 }
 }
 
-if (FROM <= 3) {
+if (FROM <= 3 && TO >= 3) {
 // ── Islamic blocks, inserted through their dialogs ──
 for (const [title, fill] of [
   ['Qur’an quotation', async () => page.locator('.dialog input').first().fill('1')],
@@ -185,8 +194,14 @@ for (const [title, fill] of [
 }
 }
 
-if (FROM <= 4) {
+if (FROM <= 4 && TO >= 4) {
 // ── Headers and footers on several pages ──
+// The buttons before may have undone the long note's second page.
+if ((await page.locator('.note-pane:visible .hf-zone.header').count()) < 2) {
+  await page.locator('.note-pane:visible .note-content p').last().click()
+  await page.keyboard.press('Control+Enter')
+  await page.waitForTimeout(500)
+}
 for (const kind of ['header', 'footer']) {
   for (const index of [0, 1]) {
     const zone = page.locator(`.note-pane:visible .hf-zone.${kind}`).nth(index)
@@ -206,7 +221,7 @@ for (const kind of ['header', 'footer']) {
 await backToNote()
 }
 
-if (FROM <= 5) {
+if (FROM <= 5 && TO >= 5) {
 // ── Tables: every entry of the table menu ──
 await page.locator('.note-pane:visible .note-content p').last().click()
 await page.locator('.note-pane:visible .tb-insert').click()
@@ -225,7 +240,7 @@ const inTable = async () => {
 await sweepMenu('Table options', () => page.locator('.note-pane:visible .context button', { hasText: 'Table options' }).click(), { prepare: inTable })
 }
 
-if (FROM <= 6) {
+if (FROM <= 6 && TO >= 6) {
 // ── Right-click menu ──
 await selectSomeText()
 const point = await page.locator('.note-pane:visible .note-content p').first().boundingBox()
@@ -238,7 +253,7 @@ const rightClick = async () => {
 await sweepMenu('Right-click menu', rightClick, { prepare: selectSomeText })
 }
 
-if (FROM <= 7) {
+if (FROM <= 7 && TO >= 7) {
 // ── Drawing: every tool, a stroke each, undo and redo ──
 await page.keyboard.press('Control+d')
 await page.waitForSelector('.ink-layer.active')
@@ -262,7 +277,7 @@ await guard('drawing undo / redo')
 await backToNote()
 }
 
-if (FROM <= 8) {
+if (FROM <= 8 && TO >= 8) {
 // ── A second note beside the first, and a book ──
 await page.keyboard.press('Control+n')
 await page.waitForTimeout(800)
@@ -286,13 +301,13 @@ for (const title of pdfTitles) {
 }
 }
 
-if (FROM <= 9) {
+if (FROM <= 9 && TO >= 9) {
 // ── Library menus ──
 const firstRow = page.locator('.sidebar .tree-row', { hasText: /^Untitled note/ }).first()
 await sweepMenu('Library item menu', () => firstRow.click({ button: 'right' }), { skip: ['Delete permanently'] })
 }
 
-if (FROM <= 10) {
+if (FROM <= 10 && TO >= 10) {
 // ── Settings: every page, every select and checkbox ──
 await page.keyboard.press('Control+,')
 await page.waitForSelector('.settings-nav')
@@ -323,7 +338,7 @@ for (const section of sections) {
 await page.locator('.dialog-head .icon-btn').click()
 }
 
-if (FROM <= 11) {
+if (FROM <= 11 && TO >= 11) {
 // ── Every interface language ──
 if (!(await page.locator('.note-pane').count())) {
   await page.keyboard.press('Control+n')

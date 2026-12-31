@@ -116,17 +116,26 @@ export function Ruler({ editor, width, marginLeft, marginRight, zoom, scrollRef,
       setPreview({})
     }
     window.addEventListener('pointermove', onMove)
+    // Taken away by the system (another window coming to the front, a touch turned into a scroll): put it back.
+    const onCancel = (): void => {
+      setDrag(null)
+      setPreview({})
+    }
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('blur', onCancel)
     window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('blur', onCancel)
       window.removeEventListener('keydown', onKey, true)
     }
   }, [drag, zoom, width, rtl, editor, onMargins])
 
   const start = (kind: NonNullable<Drag>['kind'], value: number, extra?: number) => (event: React.PointerEvent): void => {
-    if (disabled) return
+    if (disabled || event.button !== 0) return
     event.preventDefault()
     event.stopPropagation()
     setDrag({ kind, startX: event.clientX, startValue: value, extra })

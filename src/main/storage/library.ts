@@ -1,13 +1,16 @@
 import { EMPTY_DOC, PDF_OPENING_ZOOM, SCHEMA_VERSION, defaultFormat, defaultHeaderFooter, defaultPage, withDefaults } from '@shared/defaults'
-import type { CopyOptions, HeaderFooter, LibraryItem, NoteDoc, PdfState, VersionInfo } from '@shared/types'
+import type { CopyOptions, HeaderFooter, ImportResult, LibraryItem, NoteDoc, PdfState, VersionInfo } from '@shared/types'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { basename, extname } from 'node:path'
-import { SerialQueue, readJsonSafe, removeQuiet, writeFileAtomic, writeJsonAtomic } from './atomic'
+import { notePlainText, countWords } from '@shared/plainText'
+import { t } from '../i18n'
+import { SerialQueue, readJson, readJsonSafe, removeQuiet, writeFileAtomic, writeJsonAtomic } from './atomic'
 import { migrate } from './migrations'
 import { compareLibraryOrder, legacyCompare } from '@shared/libraryOrder'
 import { assertId, paths } from './paths'
+import { recoverItems } from './recover'
 import { getSettings, getTemplate } from './settings'
 
 interface IndexFile {
@@ -23,6 +26,7 @@ interface IndexFile {
 class Library {
   private items = new Map<string, LibraryItem>()
   private loaded = false
+  private recovered = 0
   private queue = new SerialQueue()
   private listeners = new Set<() => void>()
 
@@ -30,22 +34,47 @@ class Library {
     this.listeners.add(listener)
   }
 
-  /** Forget the in-memory index (used after restoring a backup). */
-  reset(): void {
-    this.items.clear()
-    this.loaded = false
+  /** Swap the files under the library (restoring a backup) while no other change is under way, then read them afresh. */
+  replaceWith(swap: () => Promise<void>): Promise<void> {
+    return this.queue.run(async () => {
+      await swap()
+      this.items.clear()
+      this.loaded = false
+    })
+  }
+
+  /** How many items were rebuilt because the index was damaged; told once, so the user can be shown a notice. */
+  takeRecovered(): number {
+    const count = this.recovered
+    this.recovered = 0
+    return count
   }
 
   private async load(): Promise<void> {
     if (this.loaded) return
-    const stored = await readJsonSafe<IndexFile>(paths.index())
+    const { value: stored } = await readJson<IndexFile>(paths.index())
     this.items.clear()
-    if (stored?.items) {
-      for (const item of migrate('index', stored).items) {
+    let entries: LibraryItem[] = []
+    let rebuilt = false
+    if (Array.isArray(stored?.items)) entries = migrate('index', stored).items
+    else {
+      // Neither the index nor its copy can be used. The notes and books are still on disk: build it again from them.
+      const recovered = await recoverItems()
+      if (recovered) {
+        entries = recovered
+        rebuilt = true
+      }
+    }
+    if (entries.length) {
+      for (const item of entries) {
         if (item?.id) this.items.set(item.id, { ...item, pinned: !!item.pinned, deletedAt: item.deletedAt ?? null })
       }
     }
     await this.placeUnordered()
+    if (rebuilt) {
+      this.recovered = this.items.size
+      await writeJsonAtomic(paths.index(), { schemaVersion: SCHEMA_VERSION, items: [...this.items.values()] } satisfies IndexFile)
+    }
     this.loaded = true
   }
 
@@ -92,9 +121,16 @@ class Library {
   private mutate<T>(job: () => Promise<T> | T): Promise<T> {
     return this.queue.run(async () => {
       await this.load()
-      const result = await job()
-      await this.persist()
-      return result
+      // If the change fails, or cannot be written, forget it: what is in memory must always be what is on disk.
+      const before = new Map([...this.items].map(([id, item]) => [id, { ...item }]))
+      try {
+        const result = await job()
+        await this.persist()
+        return result
+      } catch (error) {
+        this.items = before
+        throw error
+      }
     })
   }
 
@@ -140,7 +176,7 @@ class Library {
         .filter((item) => item.id !== ignoreId && item.deletedAt === null)
         .map((item) => item.name.toLowerCase())
     )
-    const base = wanted.trim() || 'Untitled'
+    const base = wanted.trim() || t('Untitled')
     if (!taken.has(base.toLowerCase())) return base
     for (let n = 2; ; n++) {
       const candidate = `${base} ${n}`
@@ -167,14 +203,14 @@ class Library {
   }
 
   createFolder(parentId: string | null, name: string): Promise<LibraryItem> {
-    return this.mutate(() => this.newItem('folder', parentId, name || 'New folder'))
+    return this.mutate(() => this.newItem('folder', parentId, name || t('New folder')))
   }
 
   createNote(parentId: string | null, name: string, templateId: string | null): Promise<LibraryItem> {
     return this.mutate(async () => {
       const settings = await getSettings()
       const template = templateId ? await getTemplate(templateId) : null
-      const item = this.newItem('note', parentId, name || 'Untitled note')
+      const item = this.newItem('note', parentId, name || t('Untitled note'))
       const doc: NoteDoc = {
         schemaVersion: SCHEMA_VERSION,
         id: item.id,
@@ -188,33 +224,38 @@ class Library {
         updatedAt: item.updatedAt
       }
       await writeJsonAtomic(paths.note(item.id), doc, false)
-      await writeFileAtomic(paths.noteText(item.id), '', false)
+      await writeFileAtomic(paths.noteText(item.id), notePlainText(doc.content), false)
       return item
     })
   }
 
-  importPdfs(parentId: string | null, files: string[]): Promise<LibraryItem[]> {
+  /** Import each file on its own: one that cannot be imported is reported and does not hold back the others. */
+  importPdfs(parentId: string | null, files: string[]): Promise<ImportResult> {
     return this.mutate(async () => {
-      const created: LibraryItem[] = []
+      const result: ImportResult = { items: [], failed: [] }
       for (const file of files) {
-        if (extname(file).toLowerCase() !== '.pdf') continue
-        const stat = await fs.stat(file)
-        if (!stat.isFile()) continue
-        const header = Buffer.alloc(5)
-        const handle = await fs.open(file, 'r')
+        const name = basename(file)
+        let item: LibraryItem | null = null
         try {
-          await handle.read(header, 0, 5, 0)
-        } finally {
-          await handle.close()
+          const stat = await fs.stat(file)
+          if (extname(file).toLowerCase() !== '.pdf' || !stat.isFile() || !(await looksLikePdf(file))) {
+            result.failed.push({ name, reason: t('It is not a PDF file.') })
+            continue
+          }
+          item = this.newItem('pdf', parentId, basename(file, extname(file)))
+          item.sizeBytes = stat.size
+          // The original is copied once and never written to again.
+          await fs.copyFile(file, paths.pdf(item.id))
+          result.items.push(item)
+        } catch (error) {
+          if (item) {
+            this.items.delete(item.id)
+            await removeQuiet(paths.pdf(item.id)).catch(() => undefined)
+          }
+          result.failed.push({ name, reason: (error as NodeJS.ErrnoException).code === 'ENOENT' ? t('It could not be found.') : (error as Error).message })
         }
-        if (header.toString('latin1') !== '%PDF-') throw new Error(`“${basename(file)}” is not a valid PDF file.`)
-        const item = this.newItem('pdf', parentId, basename(file, extname(file)))
-        item.sizeBytes = stat.size
-        // The original is copied once and never written to again.
-        await fs.copyFile(file, paths.pdf(item.id))
-        created.push(item)
       }
-      return created
+      return result
     })
   }
 
@@ -231,7 +272,7 @@ class Library {
   move(ids: string[], parentId: string | null): Promise<void> {
     return this.mutate(() => {
       const target = this.validParent(parentId)
-      if (parentId !== null && target === null) throw new Error('The destination folder no longer exists.')
+      if (parentId !== null && target === null) throw new Error(t('The destination folder no longer exists.'))
       for (const id of ids) {
         const item = this.items.get(id)
         if (!item || item.parentId === target) continue
@@ -246,7 +287,7 @@ class Library {
     if (item.kind === 'folder' && target !== null) {
       // A folder cannot be moved into itself or one of its own subfolders.
       if (target === item.id || this.descendants(item.id).some((child) => child.id === target)) {
-        throw new Error(`“${item.name}” cannot be moved into itself.`)
+        throw new Error(t('“{name}” cannot be moved into itself.', { name: item.name }))
       }
     }
     item.name = this.uniqueName(target, item.name, item.id)
@@ -260,7 +301,7 @@ class Library {
       const item = this.items.get(id)
       if (!item || id === beforeId) return
       const target = this.validParent(parentId)
-      if (parentId !== null && target === null) throw new Error('The destination folder no longer exists.')
+      if (parentId !== null && target === null) throw new Error(t('The destination folder no longer exists.'))
       if (item.parentId !== target) this.moveInto(item, target)
       const siblings = this.ordered(target).filter((sibling) => sibling.id !== id)
       const index = beforeId ? siblings.findIndex((sibling) => sibling.id === beforeId) : -1
@@ -278,17 +319,17 @@ class Library {
 
   duplicate(id: string): Promise<LibraryItem> {
     const source = this.items.get(id)
-    return this.makeCopy(id, { name: `Copy of ${source?.name ?? 'document'}`, parentId: source?.parentId ?? null, includeComments: true, includeAnnotations: true })
+    return this.makeCopy(id, { name: t('Copy of {name}', { name: source?.name ?? '' }), parentId: source?.parentId ?? null, includeComments: true, includeAnnotations: true })
   }
 
   /** "Make a copy": notes, PDFs, or whole folders with everything inside them. */
   makeCopy(id: string, options: CopyOptions): Promise<LibraryItem> {
     return this.mutate(async () => {
       const source = this.items.get(id)
-      if (!source) throw new Error('That item no longer exists.')
+      if (!source) throw new Error(t('That item no longer exists.'))
       const target = this.validParent(options.parentId)
       if (source.kind === 'folder' && target !== null && (target === source.id || this.descendants(source.id).some((child) => child.id === target))) {
-        throw new Error('A folder cannot be copied into itself.')
+        throw new Error(t('A folder cannot be copied into itself.'))
       }
       const copy = await this.copyInto(source, target, options.name.trim() || source.name, options)
       // A copy made in the same folder goes just below the original.
@@ -364,30 +405,26 @@ class Library {
   }
 
   deletePermanently(ids: string[]): Promise<void> {
-    return this.mutate(async () => {
-      for (const id of ids) {
-        const item = this.items.get(id)
-        if (!item) continue
-        const doomed = [item, ...(item.kind === 'folder' ? this.descendants(item.id) : [])]
-        for (const victim of doomed) {
-          this.items.delete(victim.id)
-          await this.removeFiles(victim)
-        }
-      }
-    })
+    return this.discard(() => ids.map((id) => this.items.get(id)))
   }
 
   emptyTrash(): Promise<void> {
-    return this.mutate(async () => {
-      const trashed = [...this.items.values()].filter((item) => item.deletedAt !== null)
-      for (const item of trashed) {
-        const doomed = [item, ...(item.kind === 'folder' ? this.descendants(item.id) : [])]
-        for (const victim of doomed) {
-          this.items.delete(victim.id)
-          await this.removeFiles(victim)
-        }
+    return this.discard(() => [...this.items.values()].filter((item) => item.deletedAt !== null))
+  }
+
+  /** Take items (and everything inside them) out of the index, and only once that is saved remove their files. */
+  private async discard(pick: () => (LibraryItem | undefined)[]): Promise<void> {
+    const doomed = await this.mutate(() => {
+      const gone = new Map<string, LibraryItem>()
+      for (const item of pick()) {
+        if (!item) continue
+        for (const victim of [item, ...(item.kind === 'folder' ? this.descendants(item.id) : [])]) gone.set(victim.id, victim)
       }
+      for (const id of gone.keys()) this.items.delete(id)
+      return [...gone.values()]
     })
+    // A file that is still in use elsewhere stays behind unlisted; the item itself is gone either way.
+    for (const item of doomed) await this.removeFiles(item).catch((error) => console.warn('Could not remove the files of', item.id, error))
   }
 
   private async removeFiles(item: LibraryItem): Promise<void> {
@@ -408,8 +445,8 @@ class Library {
 
   private async readNote(id: string): Promise<NoteDoc> {
     assertId(id)
-    const stored = await readJsonSafe<NoteDoc>(paths.note(id))
-    if (!stored) throw new Error('This note could not be read from disk.')
+    const stored = (await readJsonSafe<NoteDoc>(paths.note(id))) ?? (await this.newestVersion(id))
+    if (!stored) throw new Error(t('This note could not be read from disk.'))
     const doc = migrate('note', stored)
     return {
       ...doc,
@@ -422,6 +459,15 @@ class Library {
       comments: Array.isArray(doc.comments) ? doc.comments : [],
       languages: Array.isArray(doc.languages) && doc.languages.length ? doc.languages : ['en', 'ar']
     }
+  }
+
+  /** Last resort for a note whose file and backup copy are both damaged: the latest version kept in its history. */
+  private async newestVersion(id: string): Promise<NoteDoc | null> {
+    for (const version of await this.listVersions(id)) {
+      const stored = await readJsonSafe<NoteDoc>(join(paths.noteHistory(id), `${version.id}-${version.words}.json`)).catch(() => null)
+      if (stored) return stored
+    }
+    return null
   }
 
   async loadNote(id: string): Promise<NoteDoc> {
@@ -439,7 +485,7 @@ class Library {
     void this.mutate(() => {
       const item = this.items.get(doc.id)
       if (item) item.updatedAt = now
-    })
+    }).catch((error) => console.warn('Could not record when the note was changed', error))
     return now
   }
 
@@ -453,7 +499,7 @@ class Library {
     const folder = paths.noteHistory(doc.id)
     const versions = await this.listVersions(doc.id)
     if (versions[0] && now - versions[0].createdAt < 5 * 60_000) return
-    const words = plainText.trim() ? plainText.trim().split(/\s+/).length : 0
+    const words = countWords(plainText)
     await fs.mkdir(folder, { recursive: true })
     await writeJsonAtomic(join(folder, `${now}-${words}.json`), { ...doc, schemaVersion: SCHEMA_VERSION, updatedAt: now }, false)
     await this.pruneVersions(doc.id, [{ id: String(now), createdAt: now, sizeBytes: 0, words }, ...versions], now)
@@ -494,11 +540,11 @@ class Library {
 
   async loadVersion(id: string, versionId: string): Promise<NoteDoc> {
     assertId(id)
-    if (!/^\d+$/.test(versionId)) throw new Error('Invalid version')
+    if (!/^\d+$/.test(versionId)) throw new Error(t('That version no longer exists.'))
     const version = (await this.listVersions(id)).find((entry) => entry.id === versionId)
-    if (!version) throw new Error('That version no longer exists.')
+    if (!version) throw new Error(t('That version no longer exists.'))
     const stored = await readJsonSafe<NoteDoc>(join(paths.noteHistory(id), `${version.id}-${version.words}.json`))
-    if (!stored) throw new Error('That version could not be read.')
+    if (!stored) throw new Error(t('That version could not be read.'))
     const doc = migrate('note', stored)
     return {
       ...doc,
@@ -553,6 +599,18 @@ class Library {
 
   async readPdf(id: string): Promise<Uint8Array> {
     return fs.readFile(paths.pdf(assertId(id)))
+  }
+}
+
+async function looksLikePdf(file: string): Promise<boolean> {
+  // The marker is normally the very first thing; some programs put a little before it, and readers accept that.
+  const head = Buffer.alloc(1024)
+  const handle = await fs.open(file, 'r')
+  try {
+    const { bytesRead } = await handle.read(head, 0, head.length, 0)
+    return head.subarray(0, bytesRead).toString('latin1').includes('%PDF-')
+  } finally {
+    await handle.close()
   }
 }
 

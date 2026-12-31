@@ -31,7 +31,8 @@ import { Popover, promptDialog } from '../../components/ui'
 import { easeZoom, useLeaveRef } from '../../components/motion'
 import { useLibrary } from '../../state/library'
 import { reportError, toast } from '../../state/ui'
-import { listenForNavigation, registerSession } from '../../state/workspace'
+import { flushSession, useAutosave } from '../../state/autosave'
+import { listenForNavigation } from '../../state/workspace'
 import { InkToolbar } from '../ink/InkToolbar'
 import { useInkController } from '../ink/controller'
 import { newInkId } from '../ink/geometry'
@@ -53,7 +54,7 @@ interface Size {
 }
 
 export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
-  const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; state: PdfState; first: Size } | null>(null)
+  const [loaded, setLoaded] = useState<{ pdf: PDFDocumentProxy; state: PdfState; measured: Measured } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -61,9 +62,10 @@ export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
     const task = openPdf(itemId)
     void (async () => {
       try {
-        const [pdf, state] = await Promise.all([task.promise, window.athar.api.loadPdfState(itemId)])
-        const viewport = (await pdf.getPage(1)).getViewport({ scale: 1 })
-        if (!cancelled) setLoaded({ pdf, state, first: { w: viewport.width, h: viewport.height } })
+        // If this book was closed a moment ago, let that finish saving first.
+        const [pdf, state] = await Promise.all([task.promise, flushSession(`pdf:${itemId}`).then(() => window.athar.api.loadPdfState(itemId))])
+        const measured = await measurePages(pdf, state.lastPage)
+        if (!cancelled) setLoaded({ pdf, state, measured })
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason))
       }
@@ -90,7 +92,51 @@ export function PdfViewer({ itemId }: { itemId: string }): ReactNode {
       </div>
     )
   }
-  return <LoadedPdf key={itemId} itemId={itemId} pdf={loaded.pdf} initial={loaded.state} firstSize={loaded.first} />
+  return <LoadedPdf key={itemId} itemId={itemId} pdf={loaded.pdf} initial={loaded.state} measured={loaded.measured} />
+}
+
+/** Page sizes known before the book is shown, and the size "Fit width" and "Fit page" are worked out from. */
+interface Measured {
+  sizes: Size[]
+  fit: Size
+}
+
+/**
+ * Measure some of the pages: the first, the one being opened, and others spread through the book. The rest are taken
+ * to be like most of those until they come into view.
+ *
+ * The size to fit is settled here once. If it followed the page in view, a book with pages of different sizes would
+ * change its zoom while scrolling, which moves another page into view, which changes the zoom again, without end.
+ */
+async function measurePages(pdf: PDFDocumentProxy, opening: number): Promise<Measured> {
+  const count = pdf.numPages
+  const numbers = new Set([1, Math.min(count, Math.max(1, opening))])
+  const step = Math.max(1, count / 30)
+  for (let at = 1; at <= count; at += step) numbers.add(Math.floor(at))
+  const known = new Map<number, Size>()
+  await Promise.all(
+    [...numbers].map(async (number) => {
+      try {
+        const { width, height } = (await pdf.getPage(number)).getViewport({ scale: 1 })
+        known.set(number, { w: width, h: height })
+      } catch {
+        // One page that cannot be read does not keep the others from opening.
+      }
+    })
+  )
+  const seen = new Map<string, { size: Size; times: number }>()
+  for (const size of known.values()) {
+    const key = `${Math.round(size.w)}x${Math.round(size.h)}`
+    const entry = seen.get(key) ?? { size, times: 0 }
+    entry.times++
+    seen.set(key, entry)
+  }
+  const kinds = [...seen.values()].sort((a, b) => b.times - a.times)
+  const usual = kinds[0]?.size ?? { w: 595, h: 842 }
+  // Fit the largest size that is a real part of the book; an odd cover or fold-out does not make every page smaller.
+  const real = kinds.filter((kind) => kind.times >= known.size * 0.2)
+  const fit = { w: Math.max(usual.w, ...real.map((kind) => kind.size.w)), h: Math.max(usual.h, ...real.map((kind) => kind.size.h)) }
+  return { sizes: Array.from({ length: count }, (_, index) => known.get(index + 1) ?? usual), fit }
 }
 
 interface SelectionInfo {
@@ -133,14 +179,14 @@ async function destinationPage(pdf: PDFDocumentProxy, target: unknown): Promise<
   return index + 1
 }
 
-function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: PDFDocumentProxy; initial: PdfState; firstSize: Size }): ReactNode {
-  const name = useLibrary((state) => state.byId.get(itemId)?.name ?? 'Document')
+function LoadedPdf({ itemId, pdf, initial, measured }: { itemId: string; pdf: PDFDocumentProxy; initial: PdfState; measured: Measured }): ReactNode {
+  const name = useLibrary((state) => state.byId.get(itemId)?.name) ?? t('Document')
   const pageCount = pdf.numPages
   const rootRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const viewerKey = useMemo(() => `pdf-${itemId}-${Math.random().toString(36).slice(2, 7)}`, [itemId])
 
-  const [sizes, setSizes] = useState<Size[]>(() => Array.from({ length: pageCount }, () => firstSize))
+  const [sizes, setSizes] = useState<Size[]>(measured.sizes)
   const [container, setContainer] = useState({ w: 0, h: 0 })
   const [fitMode, setFitMode] = useState<PdfState['fitMode']>(initial.fitMode)
   const [customZoom, setCustomZoom] = useState(initial.zoom || 1)
@@ -166,45 +212,28 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
   const searchInput = useRef<HTMLInputElement>(null)
 
   // ───────────────────────── Persistence ─────────────────────────
-  const dirty = useRef(false)
-  const saveTimer = useRef<ReturnType<typeof setTimeout>>()
   const latest = useRef({ annotations: initial.annotations, bookmarks, currentPage, fitMode, customZoom })
   latest.current.bookmarks = bookmarks
   latest.current.currentPage = currentPage
   latest.current.fitMode = fitMode
   latest.current.customZoom = customZoom
 
-  const saveNow = useCallback(async () => {
-    clearTimeout(saveTimer.current)
-    if (!dirty.current) return
-    dirty.current = false
-    const value = latest.current
-    try {
-      await window.athar.api.savePdfState({ schemaVersion: SCHEMA_VERSION, id: itemId, annotations: value.annotations, bookmarks: value.bookmarks, lastPage: value.currentPage, zoom: value.customZoom, fitMode: value.fitMode, updatedAt: Date.now() })
-    } catch (error) {
-      dirty.current = true
-      reportError(error, t('Could not save annotations'))
-    }
-  }, [itemId])
-
-  const markDirty = useCallback(() => {
-    dirty.current = true
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => void saveNow(), 700)
-  }, [saveNow])
+  const autosave = useAutosave({
+    key: `pdf:${itemId}`,
+    title: () => name,
+    delay: () => 700,
+    write: () => {
+      const value = latest.current
+      return window.athar.api.savePdfState({ schemaVersion: SCHEMA_VERSION, id: itemId, annotations: value.annotations, bookmarks: value.bookmarks, lastPage: value.currentPage, zoom: value.customZoom, fitMode: value.fitMode, updatedAt: Date.now() })
+    },
+    failed: () => t('Could not save annotations')
+  })
+  const markDirty = useCallback(() => autosave.markDirty(), [autosave])
 
   const ctl = useInkController(initial.annotations, (next) => {
     latest.current.annotations = next
     markDirty()
   })
-
-  useEffect(() => {
-    const unregister = registerSession(`pdf:${itemId}`, { flush: saveNow })
-    return () => {
-      unregister()
-      void saveNow()
-    }
-  }, [itemId, saveNow])
 
   // Reading position, zoom and bookmarks are saved too (skip the very first render).
   const mounted = useRef(false)
@@ -223,14 +252,14 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     return () => observer.disconnect()
   }, [])
 
-  const reference = sizes[currentPage - 1] ?? firstSize
+  const { fit } = measured
   const zoom = useMemo(() => {
     if (!container.w) return customZoom
-    const fitWidth = (container.w - PADDING * 2) / reference.w
+    const fitWidth = (container.w - PADDING * 2) / fit.w
     if (fitMode === 'width') return Math.max(0.2, fitWidth)
-    if (fitMode === 'page') return Math.max(0.2, Math.min(fitWidth, (container.h - PADDING * 2) / reference.h))
+    if (fitMode === 'page') return Math.max(0.2, Math.min(fitWidth, (container.h - PADDING * 2) / fit.h))
     return customZoom
-  }, [container, fitMode, customZoom, reference.w, reference.h])
+  }, [container, fitMode, customZoom, fit])
 
   const [renderZoom, setRenderZoom] = useState(zoom)
   useEffect(() => {
@@ -299,6 +328,41 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, container.w, container.h])
 
+  /** The page a gliding jump is heading for. */
+  const heading = useRef<number | null>(null)
+  useEffect(() => {
+    const element = scrollRef.current
+    const arrived = (): void => void (heading.current = null)
+    element?.addEventListener('scrollend', arrived)
+    return () => element?.removeEventListener('scrollend', arrived)
+  }, [])
+
+  // A page turned out to be another size than expected once it came near: if it is above, everything in view would
+  // move, so scroll by as much. The view stays still.
+  const laidOut = useRef({ layout, zoom, width: container.w })
+  useLayoutEffect(() => {
+    const before = laidOut.current
+    laidOut.current = { layout, zoom, width: container.w }
+    const element = scrollRef.current
+    if (!element) return
+    // Pages are centred across the widest one, so that is what sideways scrolling is measured from.
+    if (before.layout.width !== layout.width && element.scrollWidth > element.clientWidth) element.scrollLeft += (layout.width - before.layout.width) / 2
+    if (before.layout.tops === layout.tops || before.zoom !== zoom || before.width !== container.w) return
+    if (heading.current !== null) {
+      element.scrollTo({ top: layout.tops[heading.current] - 6, behavior: 'smooth' })
+      return
+    }
+    let page = 0
+    while (page < pageCount - 1 && before.layout.tops[page + 1] <= element.scrollTop) page++
+    const moved = layout.tops[page] - before.layout.tops[page]
+    if (Math.abs(moved) > 0.01) {
+      restoring.current = true
+      element.scrollTop += moved
+      restoring.current = false
+    }
+    updateVisible()
+  }, [layout, zoom, container.w, pageCount, updateVisible])
+
   // A zoom chosen with the buttons, keys or fit menu eases into place; one that follows the window's size does not.
   const pagesRef = useRef<HTMLDivElement>(null)
   const shownZoom = useRef(zoom)
@@ -317,6 +381,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     (number: number, smooth = false) => {
       const index = Math.max(0, Math.min(pageCount - 1, number - 1))
       anchor.current = { page: index, fraction: 0 }
+      heading.current = smooth ? index : null
       scrollRef.current?.scrollTo({ top: layoutRef.current.tops[index] - 6, behavior: smooth ? 'smooth' : 'auto' })
     },
     [pageCount]
@@ -473,10 +538,15 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
 
   const addMarkup = (markup: InkMarkup['markup'], color: string): void => {
     if (!selection) return
+    // Over several pages it is still one highlight, taken back by one Ctrl+Z.
+    const changes = new Map<number, InkElement[]>()
     for (const [page, rects] of selection.byPage) {
       const element: InkMarkup = { id: newInkId(), type: 'markup', markup, color, rects, text: selection.text }
-      ctl.commit(page - 1, [...(latest.current.annotations[page - 1] ?? []), element])
+      changes.set(page - 1, [...(latest.current.annotations[page - 1] ?? []), element])
     }
+    ctl.commitPages(changes)
+    // The menu that was clicked is going away; keep the keyboard in the book, so Ctrl+Z works straight after.
+    rootRef.current?.focus({ preventScroll: true })
     window.getSelection()?.removeAllRanges()
     setSelection(null)
   }
@@ -508,7 +578,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
       toast(t('Preparing the annotated copy…'))
       const original = await window.athar.api.readPdf(itemId)
       const bytes = await buildAnnotatedPdf(original, latest.current.annotations)
-      const result = await window.athar.api.saveFile(`${name} (annotated).pdf`, [{ name: 'PDF document', extensions: ['pdf'] }], bytes)
+      const result = await window.athar.api.saveFile(`${t('{name} (annotated)', { name })}.pdf`, [{ name: t('PDF document'), extensions: ['pdf'] }], bytes)
       if (result.ok && result.path) {
         const path = result.path
         toast(t('Annotated copy saved to {path}', { path: path }), 'success', { label: t('Show in folder'), run: () => void window.athar.api.showItemInFolder(path) })
@@ -549,10 +619,10 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
     } else if (event.key === 'Escape') {
       if (searchOpen) setSearchOpen(false)
       else if (annotating) setAnnotateMode(false)
-    } else if (annotating && mod && key === 'z' && !event.shiftKey) {
+    } else if (mod && key === 'z' && !event.shiftKey) {
       event.preventDefault()
       ctl.undo()
-    } else if (annotating && mod && (key === 'y' || (key === 'z' && event.shiftKey))) {
+    } else if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) {
       event.preventDefault()
       ctl.redo()
     } else if (annotating && (event.key === 'Delete' || event.key === 'Backspace')) {
@@ -688,6 +758,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
           className="pdf-scroll"
           ref={scrollRef}
           onScroll={onScroll}
+          onWheel={() => void (heading.current = null)}
           onMouseUp={(event) => event.button === 0 && setTimeout(readSelection, 0)}
           onKeyUp={(event) => event.shiftKey && readSelection()}
           // Right-click opens the menu with Copy: put the highlight bar away so it does not cover the menu.
@@ -780,7 +851,7 @@ function LoadedPdf({ itemId, pdf, initial, firstSize }: { itemId: string; pdf: P
               title={t('Copy a link to this passage (paste it into a note)')}
               onClick={() => {
                 const page = [...selection.byPage.keys()][0]
-                void copyLink({ itemId, page, quote: selection.text.slice(0, 240) }, `${name}, p. ${page}`)
+                void copyLink({ itemId, page, quote: selection.text.slice(0, 240) }, t('{name}, p. {page}', { name, page }))
                 setSelection(null)
               }}
             >
@@ -934,7 +1005,7 @@ function Outline({ pdf, onPick }: { pdf: PDFDocumentProxy; onPick: (page: number
       {nodes === null && <div className="spinner" style={{ margin: 16 }} />}
       {nodes?.length === 0 && <p className="hint" style={{ padding: '4px 12px' }}>{t('This PDF has no table of contents.')}</p>}
       {nodes?.map((node, index) => (
-        <div key={index} className="pdf-list-row" style={{ paddingLeft: 12 + node.depth * 14 }} onClick={() => void open(node)}>
+        <div key={index} className="pdf-list-row" style={{ paddingInlineStart: 12 + node.depth * 14 }} onClick={() => void open(node)}>
           <span className="grow truncate" dir="auto" title={node.title}>
             {node.title}
           </span>

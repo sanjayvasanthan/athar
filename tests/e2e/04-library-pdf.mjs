@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { makeSamplePdf } from './fixtures.mjs'
 import { check, failureCount, launch, outDir, passWelcome, shot, stubOpenDialog, stubSaveDialog } from './harness.mjs'
 
-const samplePdf = await makeSamplePdf(join(outDir, 'sample-book.pdf'), 12, { links: true })
+const samplePdf = await makeSamplePdf(join(outDir, 'books-04', 'sample-book.pdf'), 12, { links: true })
 const originalBytes = readFileSync(samplePdf)
 let { app, page, dataDir } = await launch()
 await passWelcome(page)
@@ -30,7 +30,7 @@ await page.waitForSelector('.note-content')
 await page.locator('.note-content').click()
 await page.keyboard.type('Tawḥīd is the right of Allāh upon His servants.')
 check('nested structure created', JSON.stringify(await rowNames()) === JSON.stringify(['ʿAqīdah', 'Kitāb at-Tawḥīd', 'Lesson 1']), JSON.stringify(await rowNames()))
-const indents = await page.locator('.sidebar .tree-row').evaluateAll((rows) => rows.map((element) => parseInt(element.style.paddingLeft)))
+const indents = await page.locator('.sidebar .tree-row').evaluateAll((rows) => rows.map((element) => parseInt(element.style.paddingInlineStart)))
 check('nesting is shown by indentation', indents[0] < indents[1] && indents[1] < indents[2], indents.join(','))
 
 // ── Import a PDF into the nested folder ──

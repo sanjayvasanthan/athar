@@ -33,7 +33,7 @@ produce clean, paginated notes in Arabic and English.
   can be added under **+ Insert**.
 - Real pages in the Google Docs paper sizes (Letter by default, portrait or landscape) with margins set by
   dragging the ruler or in *File → Page setup*, and blank, lined,
-  dotted or grid paper. Pages are always white, in both interface themes.
+  dotted or grid paper. Pages are white in both interface themes unless you give a note a page colour.
 - Text flows from page to page as you type; long paragraphs split between lines, headings stay with the
   text that follows, and manual page breaks are supported. Pages can be added, moved and deleted.
 - Fonts, sizes, bold / italic / underline / strikethrough, text colour, highlighting, alignment, bulleted and
@@ -44,6 +44,11 @@ produce clean, paginated notes in Arabic and English.
   spelling suggestions, printing, and *Make a copy* for notes and folders.
 - **Footnotes at the bottom of the page** that follow their reference as text reflows, numbered per page
   or continuously.
+
+**Looks and languages**
+- Three looks (Classic, Ripple and Galaxy), light and dark, with a choice of colours or any colour of your own.
+- The interface is available in ten languages: English, Arabic, Urdu, Persian, French, German, Turkish, Indonesian,
+  Malay and Bengali.
 
 **Arabic and English**
 - Right-to-left and left-to-right text, mixed freely in one paragraph. A paragraph that starts with Arabic
@@ -249,8 +254,8 @@ by default.
 
 - **The installers are not code-signed.** The macOS version is built automatically and has not been tested on
   a real Mac.
-- **Interface translations are drafts** and have not been checked by fluent speakers. The methodology statement
-  is always shown in English, word for word.
+- **Interface translations are drafts** and have not been checked by fluent speakers, including the methodology
+  statement, which is shown in the interface language.
 - **Poppins** does not contain the letters ḥ ṣ ḍ ṭ ẓ ʿ ʾ. They are drawn automatically from Inter, which is
   very close but not identical. Choose Inter, Carlito, Noto Serif or EB Garamond as the English font for
   perfectly uniform transliteration.
@@ -273,4 +278,4 @@ by default.
 ## Licence
 
 The Athar application, name and logo are © the author; all rights reserved. Bundled fonts and libraries are
-listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and their licence texts are inside the installed app.

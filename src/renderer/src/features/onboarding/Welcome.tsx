@@ -1,10 +1,10 @@
 import { METHODOLOGY_STATEMENT } from '@shared/defaults'
 import type { AccentName, LookName, ThemeName } from '@shared/types'
-import { BookOpen, FolderTree, Languages, NotebookPen, PenLine } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { ACCENTS, AccentLabel, CustomAccentPopover, WHEEL_GRADIENT, accentColor, accentPreview } from '../../components/Accent'
 import { Logo } from '../../components/Logo'
-import { RippleRings } from '../../components/Ripples'
+import { Backdrop } from '../../components/Backdrop'
+import { StarField } from '../../components/Galaxy'
 import { useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
 
@@ -48,7 +48,8 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
         if (event.key === 'Enter' && !(event.target as Element).closest('select, input')) last ? finish() : go(step + 1)
       }}
     >
-      <RippleRings />
+      <Backdrop intro />
+      <StarField />
       {/* Only a strip along the top moves the window, so nothing on the card can ever act as a title bar. */}
       <div className="ob-drag" />
       <div className="card">
@@ -61,25 +62,8 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
                 أثر
               </div>
               <p>
-                {t('Athar is a digital study environment designed for students of Islamic knowledge — a place to organise your study materials, read and annotate books, write notes in Arabic and English, and keep your references together.')}
+                {t('Athar is a digital study environment designed for students of Islamic knowledge — a place to organise your study materials, read and annotate books, write notes, and keep your references together.')}
               </p>
-              <div className="feature-row">
-                <span className="feature">
-                  <FolderTree size={15} /> {t('Your own folders')}
-                </span>
-                <span className="feature">
-                  <BookOpen size={15} /> {t('PDF books')}
-                </span>
-                <span className="feature">
-                  <NotebookPen size={15} /> {t('Paginated notes')}
-                </span>
-                <span className="feature">
-                  <Languages size={15} /> {t('Arabic & English')}
-                </span>
-                <span className="feature">
-                  <PenLine size={15} /> {t('Handwriting')}
-                </span>
-              </div>
             </>
           )}
           {step === 1 && (
@@ -88,7 +72,7 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
               <div className="eyebrow" style={{ marginTop: 22 }}>
                 {t('Our methodology')}
               </div>
-              <div className="methodology" dir="ltr" lang="en">{METHODOLOGY_STATEMENT}</div>
+              <div className="methodology">{t(METHODOLOGY_STATEMENT)}</div>
             </>
           )}
           {step === 2 && (
@@ -135,12 +119,12 @@ export function Welcome({ onDone }: { onDone: () => void }): ReactNode {
             <>
               <Logo size={64} />
               <h1 style={{ fontSize: 26, marginBottom: 8 }}>{t('Choose your look')}</h1>
-              <p>{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click.')}</p>
+              <p>{t('Classic has clean, defined edges. Ripple blends everything softly, glows around what you choose, and ripples gently where you click. Galaxy sets everything among slowly drifting stars, and a faint ripple of stars spreads where you click.')}</p>
               <div className="theme-choice">
-                {(['classic', 'ripple'] as const).map((name) => (
+                {(['classic', 'ripple', 'galaxy'] as const).map((name) => (
                   <button key={name} className={`theme-card look-card ${look === name ? 'on' : ''}`} onClick={() => updateSettings({ look: name })}>
                     <LookPreview theme={theme} accent={accent} custom={custom} look={name} />
-                    {name === 'ripple' ? t('Ripple') : t('Classic')}
+                    {name === 'galaxy' ? t('Galaxy') : name === 'ripple' ? t('Ripple') : t('Classic')}
                   </button>
                 ))}
               </div>
@@ -182,7 +166,7 @@ function ThemePreview({ theme, accent, custom, wheel }: { theme: ThemeName; acce
   )
 }
 
-/** The same miniature window drawn in a look: Classic's defined edges, or Ripple's blending, glow and ripples. */
+/** The same miniature window drawn in a look: Classic's defined edges, Ripple's blending, glow and ripples, or Galaxy's stars. */
 function LookPreview({ theme, accent, custom, look }: { theme: ThemeName; accent: AccentName; custom: string; look: LookName }): ReactNode {
   const colours = accentPreview(accent, theme, custom)
   return (
@@ -204,6 +188,23 @@ function LookPreview({ theme, accent, custom, look }: { theme: ThemeName; accent
         <span className="ripples" aria-hidden>
           <span />
           <span />
+        </span>
+      )}
+      {look === 'galaxy' && (
+        <span className="stars" aria-hidden>
+          <svg viewBox="0 0 40 40">
+            <circle cx="35.0" cy="20.0" r="0.9" />
+            <circle cx="32.6" cy="30.5" r="0.7" />
+            <circle cx="23.3" cy="37.5" r="0.9" />
+            <circle cx="17.3" cy="39.0" r="0.7" />
+            <circle cx="8.9" cy="30.1" r="0.9" />
+            <circle cx="3.6" cy="20.7" r="0.7" />
+            <circle cx="2.9" cy="15.0" r="0.9" />
+            <circle cx="9.3" cy="4.1" r="0.7" />
+            <circle cx="21.5" cy="5.1" r="0.9" />
+            <circle cx="26.8" cy="5.1" r="0.7" />
+            <circle cx="36.0" cy="12.2" r="0.9" />
+          </svg>
         </span>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { UI_LANGUAGES, fillPlaceholders } from '@shared/uiLanguage'
 import { create } from 'zustand'
 
 /**
@@ -12,27 +13,20 @@ import { create } from 'zustand'
  * The translations are drafts and should be checked by fluent speakers.
  */
 
-export interface UiLanguage {
-  code: string
-  /** The language's name in English. */
-  name: string
-  /** The language's name in itself. */
-  native: string
-  rtl: boolean
+export { UI_LANGUAGES, resolveLanguage, type UiLanguage } from '@shared/uiLanguage'
+
+/** A few words in the script of each interface language not written in Latin letters, to show fonts in it. */
+const SCRIPT_SAMPLES: Record<string, string> = {
+  ar: 'العلم قبل القول',
+  ur: 'علم قول سے پہلے',
+  fa: 'دانش پیش از گفتار',
+  bn: 'বাংলা লেখা'
 }
 
-export const UI_LANGUAGES: UiLanguage[] = [
-  { code: 'en', name: 'English', native: 'English', rtl: false },
-  { code: 'ar', name: 'Arabic', native: 'العربية', rtl: true },
-  { code: 'ur', name: 'Urdu', native: 'اردو', rtl: true },
-  { code: 'fa', name: 'Persian', native: 'فارسی', rtl: true },
-  { code: 'fr', name: 'French', native: 'Français', rtl: false },
-  { code: 'de', name: 'German', native: 'Deutsch', rtl: false },
-  { code: 'tr', name: 'Turkish', native: 'Türkçe', rtl: false },
-  { code: 'id', name: 'Indonesian', native: 'Bahasa Indonesia', rtl: false },
-  { code: 'ms', name: 'Malay', native: 'Bahasa Melayu', rtl: false },
-  { code: 'bn', name: 'Bengali', native: 'বাংলা', rtl: false }
-]
+/** The sample for the current interface language, or null when it is written in Latin letters. */
+export function useScriptSample(): string | null {
+  return useI18n((state) => SCRIPT_SAMPLES[state.code] ?? null)
+}
 
 type Dictionary = Record<string, string>
 
@@ -57,13 +51,6 @@ interface I18nState {
 
 export const useI18n = create<I18nState>(() => ({ code: 'en', dictionary: {}, rtl: false }))
 
-/** Pick the interface language: the user's choice, or the computer's language when set to automatic. */
-export function resolveLanguage(choice: string, locale: string): string {
-  if (choice && choice !== 'auto' && UI_LANGUAGES.some((language) => language.code === choice)) return choice
-  const base = (locale || 'en').toLowerCase().split(/[-_]/)[0]
-  return UI_LANGUAGES.some((language) => language.code === base) ? base : 'en'
-}
-
 export async function setUiLanguage(code: string): Promise<void> {
   const language = UI_LANGUAGES.find((entry) => entry.code === code) ?? UI_LANGUAGES[0]
   let dictionary: Dictionary = {}
@@ -82,14 +69,9 @@ export async function setUiLanguage(code: string): Promise<void> {
   document.documentElement.dir = language.rtl ? 'rtl' : 'ltr'
 }
 
-function format(text: string, vars?: Record<string, string | number>): string {
-  if (!vars) return text
-  return text.replace(/\{(\w+)\}/g, (match, key: string) => (key in vars ? String(vars[key]) : match))
-}
-
 /** Translate a string outside React components (reads the current language). */
 export function t(text: string, vars?: Record<string, string | number>): string {
-  return format(useI18n.getState().dictionary[text] ?? text, vars)
+  return fillPlaceholders(useI18n.getState().dictionary[text] ?? text, vars)
 }
 
 /** Translate inside components; re-renders when the language changes. */
@@ -98,10 +80,26 @@ export function useT(): typeof t {
   return t
 }
 
+/** The computer's own way of writing dates and numbers when it is in the interface language, otherwise that language's. */
+function locale(): string | undefined {
+  const { code } = useI18n.getState()
+  // The same digits as the rest of the interface (page numbers, sizes).
+  return navigator.language.toLowerCase().split('-')[0] === code ? undefined : `${code}-u-nu-latn`
+}
+
+export function formatDate(time: number | Date, options?: Intl.DateTimeFormatOptions): string {
+  return new Date(time).toLocaleString(locale(), options ?? { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+export function formatNumber(value: number): string {
+  return value.toLocaleString(locale())
+}
+
 /** Shortcut labels: ⌘ ⌥ ⇧ on a Mac, Ctrl / Alt / Shift elsewhere. */
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac/i.test(navigator.userAgent)
 
 export function keyLabel(chord: string): string {
+  chord = chord.replace(/Arrow(Left|Right|Up|Down)/g, (_match, way: string) => ({ Left: '←', Right: '→', Up: '↑', Down: '↓' })[way] ?? way)
   if (!IS_MAC) return chord
   return chord
     .replace(/Ctrl\+/g, '⌘')

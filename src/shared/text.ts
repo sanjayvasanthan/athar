@@ -29,41 +29,72 @@ export interface Normalized {
   map: number[]
 }
 
+/** What one character becomes when text is normalised ('' when it is ignored). Worked out once per character. */
+const folded = new Map<string, string>()
+
+function fold(ch: string): string {
+  const known = folded.get(ch)
+  if (known !== undefined) return known
+  let out = ''
+  if (!ARABIC_MARKS.test(ch) && !DROP.test(ch)) {
+    out = ARABIC_MAP[ch] ?? ''
+    // Decompose accented Latin letters and drop the combining marks.
+    if (!out) for (const part of ch.normalize('NFD')) if (!LATIN_MARKS.test(part)) out += part.toLowerCase()
+  }
+  folded.set(ch, out)
+  return out
+}
+
 export function normalizeWithMap(input: string): Normalized {
   let text = ''
   const map: number[] = []
   for (let i = 0; i < input.length; i++) {
-    const ch = input[i]
-    if (ARABIC_MARKS.test(ch) || DROP.test(ch)) continue
-    const mapped = ARABIC_MAP[ch]
-    if (mapped) {
-      text += mapped
-      map.push(i)
-      continue
-    }
-    const code = ch.charCodeAt(0)
-    if (code < 0x80) {
-      text += ch.toLowerCase()
-      map.push(i)
-      continue
-    }
-    // Decompose accented Latin letters and drop the combining marks.
-    const decomposed = ch.normalize('NFD')
-    for (const d of decomposed) {
-      if (LATIN_MARKS.test(d)) continue
-      const lower = d.toLowerCase()
-      for (const l of lower) {
-        text += l
-        map.push(i)
-      }
-    }
+    const out = fold(input[i])
+    text += out
+    for (let n = 0; n < out.length; n++) map.push(i)
   }
   map.push(input.length)
   return { text, map }
 }
 
 export function normalize(input: string): string {
-  return normalizeWithMap(input).text
+  let text = ''
+  for (let i = 0; i < input.length; i++) text += fold(input[i])
+  return text
+}
+
+/** How many times a normalised query appears in normalised text, up to a limit. */
+export function countMatches(plain: string, needle: string, limit = Infinity): number {
+  let count = 0
+  for (let at = plain.indexOf(needle); at >= 0 && count < limit; at = plain.indexOf(needle, at + needle.length)) count++
+  return count
+}
+
+/**
+ * Where the first few matches are in the original text. Reads the original only as far as the last one, which is
+ * much quicker than mapping a whole book when only a handful of results are shown.
+ */
+export function locateMatches(original: string, plain: string, needle: string, limit: number): TextHit[] {
+  const hits: TextHit[] = []
+  let index = 0
+  let reached = 0
+  /** The original position of normalised character `target` (positions are asked for in increasing order). */
+  const positionOf = (target: number): number => {
+    while (index < original.length) {
+      const length = fold(original[index]).length
+      if (reached + length > target) return index
+      reached += length
+      index++
+    }
+    return original.length
+  }
+  for (let at = plain.indexOf(needle); at >= 0 && hits.length < limit; at = plain.indexOf(needle, at + needle.length)) {
+    const start = positionOf(at)
+    let end = positionOf(at + needle.length - 1) + 1
+    while (end < original.length && (ARABIC_MARKS.test(original[end]) || LATIN_MARKS.test(original[end]))) end++
+    hits.push({ start, end })
+  }
+  return hits
 }
 
 export interface TextHit {

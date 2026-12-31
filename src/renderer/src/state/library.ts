@@ -3,6 +3,7 @@ import { compareLibraryOrder, compareNames } from '@shared/libraryOrder'
 import { create } from 'zustand'
 import { reportError, toast } from './ui'
 import { t } from '../i18n'
+import { showLibrary } from './shell'
 
 interface LibraryState {
   items: LibraryItem[]
@@ -107,7 +108,12 @@ export function selectItem(id: string | null): void {
   useLibrary.setState({ selectedId: id })
 }
 
+/** Rename an item in place, bringing it into view first (its folder may be closed, or search results may be showing). */
 export function startRenaming(id: string | null): void {
+  if (id) {
+    showLibrary()
+    revealItem(id)
+  }
   useLibrary.setState({ renamingId: id })
 }
 
@@ -126,13 +132,12 @@ async function run<T>(context: string, job: () => Promise<T>): Promise<T | undef
 }
 
 export async function createFolder(parentId: string | null): Promise<void> {
-  const folder = await run(t('Could not create the folder'), () => api().createFolder(parentId, 'New folder'))
+  const folder = await run(t('Could not create the folder'), () => api().createFolder(parentId, t('New folder')))
   if (!folder) return
-  if (parentId) toggleExpanded(parentId, true)
-  useLibrary.setState({ selectedId: folder.id, renamingId: folder.id })
+  startRenaming(folder.id)
 }
 
-export async function createNote(parentId: string | null, templateId: string | null = null, name = 'Untitled note'): Promise<LibraryItem | undefined> {
+export async function createNote(parentId: string | null, templateId: string | null = null, name = t('Untitled note')): Promise<LibraryItem | undefined> {
   const note = await run(t('Could not create the note'), () => api().createNote(parentId, name, templateId))
   if (!note) return undefined
   if (parentId) toggleExpanded(parentId, true)
@@ -141,7 +146,9 @@ export async function createNote(parentId: string | null, templateId: string | n
 }
 
 export async function importPdfs(parentId: string | null, paths: string[] | null = null): Promise<LibraryItem[]> {
-  const imported = (await run(t('Could not import the PDF'), () => api().importPdfs(parentId, paths))) ?? []
+  const { items: imported, failed } = (await run(t('Could not import the PDF'), () => api().importPdfs(parentId, paths))) ?? { items: [], failed: [] }
+  if (failed.length === 1) toast(t('“{name}” could not be imported: {reason}', { name: failed[0].name, reason: failed[0].reason }), 'error')
+  else if (failed.length) toast(t('{count} files could not be imported: {names}', { count: failed.length, names: failed.map((entry) => `“${entry.name}”`).join(', ') }), 'error')
   if (imported.length) {
     if (parentId) toggleExpanded(parentId, true)
     useLibrary.setState({ selectedId: imported[0].id })

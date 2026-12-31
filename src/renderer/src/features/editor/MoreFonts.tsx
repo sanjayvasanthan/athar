@@ -3,7 +3,7 @@ import { Check, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Dialog } from '../../components/ui'
 import { FONTS, installedFonts } from '../../fonts/fonts'
-import { useT } from '../../i18n'
+import { useScriptSample, useT } from '../../i18n'
 import { updateSettings, useSettings } from '../../state/settings'
 
 /**
@@ -37,7 +37,9 @@ export function MoreFontsDialog({ onClose, onPick }: { onClose: () => void; onPi
     updateSettings({ myFonts: chosen })
     onClose()
   }
-  const previewText = sample || 'Knowledge before speech — العلم قبل القول والعمل'
+  // Urdu, Persian and Bengali interfaces preview their own script; otherwise English with Arabic.
+  const scriptSample = useScriptSample()
+  const previewText = sample || `Knowledge before speech — ${scriptSample && !scriptSample.startsWith('العلم') ? scriptSample : 'العلم قبل القول والعمل'}`
 
   return (
     <Dialog

@@ -53,6 +53,9 @@ Electron release. Search reads plain-text sidecar files that are kept beside eac
 - **Atomic writes** (`atomic.ts`): data is written to a temporary file, flushed, then renamed over the
   target, and the previous version is kept as `.bak`. A crash can lose at most the last autosave interval,
   never corrupt a document. Readers fall back to the `.bak` copy if the main file is unreadable.
+- **Recovery** (`recover.ts`): if `index.json` and its `.bak` are both damaged, the index is rebuilt from whatever
+  entries are still whole plus the note and book files on disk. Damaged files are kept as `.damaged`. A file that
+  exists but cannot be read stops the start with an explanation; it is never treated as empty.
 - **Schema versions** (`migrations.ts`): every file records a `schemaVersion`. To change the format, bump
   `SCHEMA_VERSION` and add a migration step; files are upgraded when read.
 - Ids are UUIDs and are validated before being used in a path.
@@ -70,6 +73,20 @@ The editor is Tiptap (ProseMirror) with custom extensions in `extensions/`:
 | `find.ts` | Find and replace with diacritic-insensitive matching |
 | `docs.ts` | Comment highlights, table of contents, page-number field |
 | `tables.ts` | Table properties, sorting and column commands |
+
+### Saving
+
+`state/autosave.ts` saves every open document (notes, templates and PDF annotations): a short delay after a change,
+one write at a time, and repeated attempts when a write fails. `state/closing.ts` is the one place that saves
+everything before the window closes, reloads or restores a backup, and asks if something could not be saved.
+`shared/plainText.ts` works out the search text from a note's saved content; an end-to-end check compares it with the
+editor's own.
+
+### Undo across text, page setup and drawings
+
+`pageHistory.ts` keeps changes made outside the text (margins, page colour, whole pages) in order with the editor's own
+undo history. Adding, moving or deleting a page is one step that re-numbers the drawings together with the text;
+`pageOps.ts` describes it as a change and its reverse, so drawings made in between are kept.
 
 ### Pagination
 
@@ -136,9 +153,10 @@ between snapshots). The same layer is used over note pages and over PDF pages.
 ## Interface languages (`i18n`)
 
 `t('English text')` looks the text up in the current language. `scripts/i18n-extract.mjs` collects every such
-string into `keys.ts`; each file in `locales/` is a list in exactly that order, where an empty entry keeps the
+string, in the window and in the main process (`src/main/i18n.ts`), into `keys.ts`; each file in `locales/` is a list in exactly that order, where an empty entry keeps the
 English. New strings are appended, so every locale needs an entry added at the end (a unit test checks this).
-Notes are never translated or mirrored, and the methodology statement is always shown as written.
+Notes are never translated or mirrored. The methodology statement is defined once in `shared/defaults.ts`
+and translated like any other string.
 
 ## Version history
 

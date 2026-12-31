@@ -2,7 +2,7 @@ import { generateHTML, type Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { HeaderFooter } from '@shared/types'
 import { Hash, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useLeaveRef } from '../../components/motion'
 import { useT } from '../../i18n'
 import { buildHeaderExtensions } from './extensions'
@@ -74,7 +74,7 @@ interface LayerProps {
 }
 
 /** The header and footer areas of one page. */
-export function HeaderFooterLayer(props: LayerProps): ReactNode {
+export const HeaderFooterLayer = memo(function HeaderFooterLayer(props: LayerProps): ReactNode {
   const { hf, page, pageCount, top, width, height, marginLeft, marginRight, marginTop, marginBottom, editing, readOnly, onStartEdit, onMeasure } = props
   const t = useT()
   const headerRef = useRef<HTMLDivElement>(null)
@@ -134,7 +134,7 @@ export function HeaderFooterLayer(props: LayerProps): ReactNode {
       {zone('footer')}
     </div>
   )
-}
+})
 
 /** The editor shown in place of a header or footer while it is being edited. */
 function HFEditor({ hf, page, kind, content, onChange, onStopEdit, onEditor }: LayerProps & { kind: HFKind; content: unknown | null }): ReactNode {

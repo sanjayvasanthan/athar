@@ -103,14 +103,14 @@ const flush = await page.evaluate(() => {
     sidebarLine: style('.sidebar').borderRightWidth,
     tabsLine: style('.dv-tabs-and-actions-container').borderBottomWidth,
     titleColour: style('.titlebar').backgroundColor,
-    tabBarColour: style('.dv-tabs-and-actions-container').backgroundColor,
-    sidebarTop: getComputedStyle(document.querySelector('.sidebar')).backgroundImage,
+    tabBarColour: style('.dv-tabs-and-actions-container').backgroundImage,
+    sidebarTop: getComputedStyle(document.querySelector('.sidebar'), '::before').backgroundImage,
     lineElement: !!document.querySelector('.titlebar-line')
   }
 })
 check('no line under the title bar', flush.titleLine === '0px' && !flush.lineElement, JSON.stringify(flush))
 check('no line beside the library or under the tabs', flush.sidebarLine === '0px' && flush.tabsLine === '0px', JSON.stringify(flush))
-check('the title bar and the tab bar are one colour', flush.titleColour === flush.tabBarColour, `${flush.titleColour} vs ${flush.tabBarColour}`)
+check('the tab bar eases from clear, beside the library, into the title bar’s colour', flush.tabBarColour.startsWith('linear-gradient(90deg, rgba(0, 0, 0, 0)') && flush.tabBarColour.includes(flush.titleColour), `${flush.titleColour} vs ${flush.tabBarColour}`)
 check('the library starts from that same colour', flush.sidebarTop.startsWith(`linear-gradient(${flush.titleColour}`), flush.sidebarTop)
 
 // ── The chosen file: a blue L-shaped shadow at its bottom-left, no bar ──

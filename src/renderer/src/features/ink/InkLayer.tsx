@@ -1,5 +1,6 @@
 import type { InkElement, InkShape, InkStroke, InkText } from '@shared/types'
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { t } from '../../i18n'
 import { useSettings } from '../../state/settings'
 import type { InkController } from './controller'
 import { drawCursor } from './cursor'
@@ -21,6 +22,9 @@ interface InkLayerProps {
 }
 
 type Handle = 'nw' | 'ne' | 'sw' | 'se'
+
+/** When a pen was last near or on a page. */
+let penSeen = 0
 
 type Gesture =
   | { kind: 'stroke'; points: [number, number, number][] }
@@ -108,9 +112,11 @@ const ElementView = memo(function ElementView({ element }: { element: InkElement
 
 // ───────────────────────── Layer ─────────────────────────
 
-export function InkLayer({ page, elements, width, height, scale, zoom, ctl, active }: InkLayerProps): ReactNode {
+export const InkLayer = memo(function InkLayer({ page, elements, width, height, scale, zoom, ctl, active }: InkLayerProps): ReactNode {
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<Gesture | null>(null)
+  /** The pen, finger or mouse the gesture belongs to: any other that touches the page meanwhile is ignored. */
+  const pointer = useRef<{ id: number; type: string } | null>(null)
   const frame = useRef(0)
   const [, redraw] = useState(0)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -205,6 +211,21 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
     if (!active || event.button !== 0) return
     if (event.pointerType === 'touch' && !ctl.fingerDraws) return
     if ((event.target as HTMLElement).closest('.ink-text-edit')) return
+    if (event.pointerType === 'pen') penSeen = Date.now()
+    if (gesture.current && pointer.current) {
+      // A hand resting on the page while writing: not for drawing. But a pen that follows it takes over.
+      if (event.pointerType !== 'pen' || pointer.current.type !== 'touch') {
+        event.preventDefault()
+        event.stopPropagation()
+        return
+      }
+      gesture.current = null
+    }
+    // The side of the hand often touches the screen just before or after the pen does.
+    if (event.pointerType === 'touch' && Date.now() - penSeen < 700) {
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
     event.stopPropagation()
     const point = toPage(event)
@@ -223,6 +244,7 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
     }
 
     event.currentTarget.setPointerCapture(event.pointerId)
+    pointer.current = { id: event.pointerId, type: event.pointerType }
     if (isDrawTool(tool)) {
       gesture.current = { kind: 'stroke', points: [[point.x, point.y, event.pressure || 0.5]] }
     } else if (isShapeTool(tool)) {
@@ -262,8 +284,9 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    if (event.pointerType === 'pen') penSeen = Date.now()
     const current = gesture.current
-    if (!current) return
+    if (!current || pointer.current?.id !== event.pointerId) return
     const native = event.nativeEvent
     if (current.kind === 'stroke') {
       const samples = typeof native.getCoalescedEvents === 'function' ? native.getCoalescedEvents() : []
@@ -292,8 +315,9 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const current = gesture.current
-    if (!current) return
+    if (!current || pointer.current?.id !== event.pointerId) return
     gesture.current = null
+    pointer.current = null
     try {
       event.currentTarget.releasePointerCapture(event.pointerId)
     } catch {
@@ -401,7 +425,7 @@ export function InkLayer({ page, elements, width, height, scale, zoom, ctl, acti
       )}
     </div>
   )
-}
+})
 
 function TextEditor({ element, onDone }: { element: InkText; onDone: (value: string, height: number) => void }): ReactNode {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -423,7 +447,7 @@ function TextEditor({ element, onDone }: { element: InkText; onDone: (value: str
       ref={ref}
       className="ink-text ink-text-edit"
       dir="auto"
-      placeholder="Type a note…"
+      placeholder={t('Type a note…')}
       value={value}
       style={{ left: element.x, top: element.y, width: element.w, color: element.color, fontSize: element.fontSize }}
       onChange={(event) => {

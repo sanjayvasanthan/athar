@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { PDFDocument, PDFName, PDFString, StandardFonts, rgb } from 'pdf-lib'
 
 /**
@@ -25,6 +26,7 @@ export async function makeSamplePdf(path, pages = 12, { links = false } = {}) {
     const jump = doc.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [298, 106, 390, 124], Border: [0, 0, 0], Dest: [doc.getPage(4).ref, PDFName.of('XYZ'), null, null, null] })
     first.node.set(PDFName.of('Annots'), doc.context.obj([doc.context.register(web), doc.context.register(jump)]))
   }
+  mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, await doc.save())
   return path
 }

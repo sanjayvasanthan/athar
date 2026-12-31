@@ -3,6 +3,7 @@ import { defaultSettings } from '@shared/defaults'
 import type { Settings } from '@shared/types'
 import { create } from 'zustand'
 import { reportError } from './ui'
+import { t } from '../i18n'
 
 interface SettingsState {
   settings: Settings
@@ -65,11 +66,13 @@ export function updateSettings(patch: Partial<Settings> | ((current: Settings) =
   }
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    window.athar.api.saveSettings(useSettings.getState().settings).catch((error) => reportError(error, 'Could not save settings'))
+    window.athar.api.saveSettings(useSettings.getState().settings).catch((error) => reportError(error, t('Could not save settings')))
   }, 250)
 }
 
 export async function flushSettings(): Promise<void> {
   clearTimeout(saveTimer)
+  // Settings that were never read (Athar could not start) are only defaults, and must not replace the real ones.
+  if (!useSettings.getState().loaded) return
   await window.athar.api.saveSettings(useSettings.getState().settings)
 }

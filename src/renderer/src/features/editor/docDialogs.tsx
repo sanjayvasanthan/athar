@@ -7,7 +7,7 @@ import type { NoteDoc, PageSetup, PageSizeName, PageStyle, VersionInfo } from '@
 import { Check, Search } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ColorGrid, Dialog, PAGE_COLORS, Segmented, confirmDialog } from '../../components/ui'
-import { useT, t } from '../../i18n'
+import { formatDate, formatNumber, useT, t } from '../../i18n'
 import { updateSettings } from '../../state/settings'
 import { reportError, toast } from '../../state/ui'
 import { buildExtensions } from './extensions'
@@ -407,8 +407,8 @@ export function WordCountDialog({ editor, pages, onClose }: { editor: Editor; pa
           {rows.map(([label, value, selected]) => (
             <tr key={label}>
               <td>{label}</td>
-              <td>{value.toLocaleString()}</td>
-              {selection && <td>{selected === undefined ? '' : selected.toLocaleString()}</td>}
+              <td>{formatNumber(value)}</td>
+              {selection && <td>{selected === undefined ? '' : formatNumber(selected)}</td>}
             </tr>
           ))}
         </tbody>
@@ -456,7 +456,7 @@ export function VersionHistoryDialog({ itemId, onRestore, onClose }: { itemId: s
 
   const restore = async (): Promise<void> => {
     if (!doc) return
-    const when = new Date(Number(selected)).toLocaleString()
+    const when = formatDate(Number(selected))
     if (!(await confirmDialog({ title: t('Restore this version?'), message: t('The note will go back to how it was on {when}. The current version is kept in the history, so this can be undone.', { when }), confirmLabel: t('Restore') }))) return
     onRestore(doc)
     onClose()
@@ -468,7 +468,7 @@ export function VersionHistoryDialog({ itemId, onRestore, onClose }: { itemId: s
     const yesterday = new Date(Date.now() - 86_400_000)
     if (date.toDateString() === today.toDateString()) return t('Today')
     if (date.toDateString() === yesterday.toDateString()) return t('Yesterday')
-    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+    return formatDate(date, { day: 'numeric', month: 'long', year: 'numeric' })
   }
 
   return (
@@ -499,8 +499,8 @@ export function VersionHistoryDialog({ itemId, onRestore, onClose }: { itemId: s
               <div key={version.id}>
                 {showGroup && <div className="menu-heading">{label}</div>}
                 <button className={`history-item ${selected === version.id ? 'on' : ''}`} onClick={() => setSelected(version.id)}>
-                  <span>{new Date(version.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
-                  <span className="hint">{t('{count} words', { count: version.words.toLocaleString() })}</span>
+                  <span>{formatDate(version.createdAt, { hour: 'numeric', minute: '2-digit' })}</span>
+                  <span className="hint">{t('{count} words', { count: formatNumber(version.words) })}</span>
                   {index === 0 && <span className="tag">{t('Latest')}</span>}
                 </button>
               </div>

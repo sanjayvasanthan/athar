@@ -2,39 +2,41 @@ import type { Editor } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import { MM_TO_PX, SCHEMA_VERSION } from '@shared/defaults'
 import { isRtlLanguage } from '@shared/languages'
+import { notePlainText } from '@shared/plainText'
 import type { HeaderFooter, NoteComment, NoteDoc, NoteFormat, PageSetup } from '@shared/types'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Replace, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Collapse, Dialog, Dropdown, MenuList, confirmDialog, promptDialog } from '../../components/ui'
 import { easeZoom, useLeaveRef } from '../../components/motion'
 import { fontsReady } from '../../fonts/fonts'
-import { keyLabel, t, useT } from '../../i18n'
+import { formatDate, formatNumber, keyLabel, t, useT } from '../../i18n'
 import { folderPath, getItem, renameItem, trashItems } from '../../state/library'
 import { useSettings } from '../../state/settings'
 import { openDialog, reportError, toast, type MenuEntry } from '../../state/ui'
-import { closeItemPanels, listenForNavigation, registerSession } from '../../state/workspace'
+import { flushSession, useAutosave, type SaveState } from '../../state/autosave'
+import { closeItemPanels, listenForNavigation } from '../../state/workspace'
 import { toDocx } from '../export/docx'
 import { toMarkdown, type PMJson } from '../export/markdown'
 import { InkLayer } from '../ink/InkLayer'
-import { useInkController } from '../ink/controller'
+import { useInkController, type InkController } from '../ink/controller'
 import { clearActiveEditor, setActiveEditor } from '../islamic/honorifics'
 import { MakeCopyDialog, MoveDialog, QuickOpenDialog } from '../library/dialogs'
 import { newNoteAndOpen, openTemplates } from '../library/Sidebar'
 import { DocumentSetupDialog } from './dialogs'
 import { LanguageDialog, PageSetupDialog, VersionHistoryDialog, WordCountDialog, countText } from './docDialogs'
 import { buildExtensions } from './extensions'
-import { recordPageChange, redoNote, undoNote } from './pageHistory'
+import { newestLinkedChange, recordLinkedChange, recordPageChange, redoNote, undoNote } from './pageHistory'
 import { commentRanges, goToPosition, headingsOf } from './extensions/docs'
 import { findKey } from './extensions/find'
 import { pageOfPos, type PageInfo, type PaginationStorage } from './extensions/pagination'
 import { HEADER_OFFSET, HeaderFooterLayer, pageNumberContent, type HFEditing } from './HeaderFooter'
 import { PAGE_GAP, noteCssVars, noteDataAttrs, pageMetrics, paginationConfig } from './noteStyle'
-import { addPageAfter, deletePage, movePage } from './pageOps'
+import { addPageAfter, deletePage, movePage, type PageChange } from './pageOps'
 import { sameHeading, setEditorNote } from '../links/links'
 import { Ruler } from './Ruler'
 import { BlockPanel } from './BlockPanel'
 import { CommentsPanel, OutlinePanel } from './SidePanels'
-import { Toolbar, openLinkDialog, useEditorTick, type DocActions, type ExportKind, type SaveState } from './Toolbar'
+import { Toolbar, openLinkDialog, useEditorTick, type DocActions, type ExportKind } from './Toolbar'
 
 /** Where a note's content comes from and goes to (a library note, or a template being edited). */
 export interface DocSource {
@@ -63,8 +65,9 @@ export function NoteEditor({ source, printMode = false, onPrintReady }: NoteEdit
     let cancelled = false
     setDoc(null)
     setError(null)
-    source
-      .load()
+    // If this note was closed a moment ago, let that finish saving first, so what opens is the newest.
+    flushSession(source.key)
+      .then(() => source.load())
       .then((loaded) => !cancelled && setDoc(loaded))
       .catch((reason) => !cancelled && setError(reason instanceof Error ? reason.message : String(reason)))
     return () => {
@@ -115,6 +118,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   const [viewportWidth, setViewportWidth] = useState(0)
   const [currentPage, setCurrentPage] = useState(0)
   const [drawMode, setDrawMode] = useState(false)
+  /** The page whose text note is being written: its layer stays, however far the note is scrolled. */
+  const [typingOn, setTypingOn] = useState<number | null>(null)
   const [findOpen, setFindOpen] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
@@ -149,13 +154,9 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
   const baseMetrics = pageMetrics(page)
 
   // ───────────────────────── Saving ─────────────────────────
-  const dirty = useRef(false)
-  const saveTimer = useRef<ReturnType<typeof setTimeout>>()
-  const saveChain = useRef<Promise<void>>(Promise.resolve())
   const latest = useRef({ page, format, ink: initial.ink, headerFooter, comments, languages })
   Object.assign(latest.current, { page, format, headerFooter, comments, languages })
   const editorRef = useRef<Editor | null>(null)
-  const autosaveDelay = settings.autosaveDelayMs
   /** Change the page setup as a step that Ctrl+Z can take back, as in Google Docs. */
   const changePage = useCallback((kind: string, update: (current: PageSetup) => PageSetup) => {
     const before = latest.current.page
@@ -178,37 +179,33 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     return { schemaVersion: SCHEMA_VERSION, id: initial.id, content: editor.getJSON(), page: value.page, format: value.format, ink: value.ink, headerFooter: value.headerFooter, comments: value.comments, languages: value.languages, updatedAt: Date.now() }
   }, [initial.id])
 
-  const saveNow = useCallback((): Promise<void> => {
-    clearTimeout(saveTimer.current)
-    // Saves are chained so two writes of the same note can never overlap.
-    saveChain.current = saveChain.current.then(async () => {
-      if (!dirty.current) return
-      const editor = editorRef.current
-      const doc = snapshot()
-      if (!editor || !doc) return
-      dirty.current = false
-      setSaveState('saving')
-      try {
+  const autosave = useAutosave(
+    {
+      key: source.key,
+      title: () => source.title,
+      delay: () => useSettings.getState().settings.autosaveDelayMs,
+      write: async () => {
+        const editor = editorRef.current
+        const doc = snapshot()
+        if (!editor || !doc) return
         const text = editor.getText({ blockSeparator: '\n' })
         await source.save(doc, text)
         setWordCount(countText(text).words)
-        if (!dirty.current) setSaveState('saved')
-      } catch (error) {
-        dirty.current = true
-        setSaveState('error')
-        reportError(error, t('Could not save the note'))
-      }
-    })
-    return saveChain.current
-  }, [snapshot, source])
-
+      },
+      failed: () => t('Could not save the note'),
+      onState: setSaveState
+    },
+    !printMode
+  )
   const markDirty = useCallback(() => {
-    if (printMode) return
-    dirty.current = true
-    setSaveState('dirty')
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => void saveNow(), autosaveDelay)
-  }, [printMode, saveNow, autosaveDelay])
+    if (!printMode) autosave.markDirty()
+  }, [printMode, autosave])
+  /** Make sure the file on disk is what is on screen (before printing, exporting or listing versions). */
+  const saveFirst = useCallback(async (): Promise<boolean> => {
+    if (await autosave.saveNow()) return true
+    toast(t('Could not save the note'), 'error')
+    return false
+  }, [autosave])
 
   // Settings-like document state changes are saved like typing.
   const firstRender = useRef(true)
@@ -264,16 +261,6 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     editor?.setEditable(!printMode && !viewing)
   }, [editor, viewing, printMode])
 
-  // Flush pending changes when the tab closes, and let the app ask for a flush before quitting.
-  useEffect(() => {
-    if (printMode) return
-    const unregister = registerSession(source.key, { flush: saveNow })
-    return () => {
-      unregister()
-      void saveNow()
-    }
-  }, [printMode, saveNow, source.key])
-
   // ───────────────────────── Pagination ─────────────────────────
   const stableTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
@@ -281,7 +268,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     const storage = editor.storage.pagination as PaginationStorage
     storage.config = paginationConfig(layoutPage, format, gap, firstMarginTop)
     storage.onLayout = (next) => {
-      setPages(next)
+      // Typing moves the positions pages start at all the time; the screen changes only with their number and their footnotes.
+      setPages((current) => (current.length === next.length && current.every((entry, index) => entry.footnoteTop === next[index].footnoteTop) ? current : next))
       window.dispatchEvent(new Event('athar:layout'))
     }
     // The paginator may already have laid the note out before this listener existed.
@@ -498,12 +486,11 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
             toast(t('Create a note from this template first, then download that note as a PDF.'))
             return
           }
-          dirty.current = true
-          await saveNow()
+          if (!(await saveFirst())) return
           toast(t('Preparing the PDF…'))
           result = await window.athar.api.exportNotePdf(source.itemId, source.title)
         } else if (kind === 'docx') {
-          result = await window.athar.api.saveFile(`${source.title}.docx`, [{ name: 'Word document', extensions: ['docx'] }], await toDocx(doc, source.title))
+          result = await window.athar.api.saveFile(`${source.title}.docx`, [{ name: t('Word document'), extensions: ['docx'] }], await toDocx(doc, source.title))
         } else {
           result = await window.athar.api.saveFile(`${source.title}.md`, [{ name: 'Markdown', extensions: ['md'] }], toMarkdown(doc.content as PMJson, source.title))
         }
@@ -517,7 +504,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
         reportError(error, t('Download failed'))
       }
     },
-    [snapshot, saveNow, source.itemId, source.title]
+    [snapshot, saveFirst, source.itemId, source.title]
   )
 
   const print = useCallback(async () => {
@@ -525,11 +512,10 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
       toast(t('Templates cannot be printed. Create a note from the template first.'))
       return
     }
-    dirty.current = true
-    await saveNow()
+    if (!(await saveFirst())) return
     const result = await window.athar.api.printNote(source.itemId)
     if (result.error) toast(t('Printing failed: {error}', { error: result.error }), 'error')
-  }, [saveNow, source.itemId])
+  }, [saveFirst, source.itemId])
 
   const saveAsTemplate = useCallback(async () => {
     const doc = snapshot()
@@ -548,14 +534,18 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     async (version: NoteDoc) => {
       const current = snapshot()
       if (!current || !source.itemId) return
-      // Keep the version being replaced, so restoring can itself be undone from the history.
-      await window.athar.api.saveNote({ ...current, updatedAt: Date.now() }, editorRef.current?.getText({ blockSeparator: '\n' }) ?? '')
-      dirty.current = false
-      await window.athar.api.saveNote({ ...version, id: initial.id }, '')
-      toast(t('Version restored'), 'success')
-      onReload()
+      try {
+        // Keep the version being replaced, so restoring can itself be undone from the history.
+        await window.athar.api.saveNote({ ...current, updatedAt: Date.now() }, notePlainText(current.content))
+        await window.athar.api.saveNote({ ...version, id: initial.id }, notePlainText(version.content))
+        autosave.discard()
+        toast(t('Version restored'), 'success')
+        onReload()
+      } catch (error) {
+        reportError(error, t('Could not restore that version'))
+      }
     },
-    [snapshot, source.itemId, initial.id, onReload]
+    [snapshot, source.itemId, initial.id, onReload, autosave]
   )
 
   const updateHeadingStyle = useCallback((level: number) => {
@@ -596,13 +586,12 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     move: needsNote(() => openDialog((close) => <MoveDialog item={item!} onClose={close} />)),
     trash: needsNote(async () => {
       if (!(await confirmDialog({ title: t('Move to trash?'), message: t('“{name}” will be moved to the Trash. You can restore it from there.', { name: item!.name }), confirmLabel: t('Move to trash'), danger: true }))) return
-      await saveNow()
+      await autosave.flush()
       closeItemPanels([item!.id])
       await trashItems([item!.id])
     }),
     versionHistory: needsNote(async () => {
-      dirty.current = true
-      await saveNow()
+      await saveFirst()
       openDialog((close) => <VersionHistoryDialog itemId={item!.id} onClose={close} onRestore={(version) => void restoreVersion(version)} />)
     }),
     download: (kind) => void exportAs(kind),
@@ -680,10 +669,10 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
       if (event.key === 'Escape') enterDrawMode(false)
       else if (mod && key === 'z' && !event.shiftKey) {
         event.preventDefault()
-        ink.undo()
+        drawing.undo()
       } else if (mod && (key === 'y' || (key === 'z' && event.shiftKey))) {
         event.preventDefault()
-        ink.redo()
+        drawing.redo()
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         ink.deleteSelection()
@@ -697,40 +686,48 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     }
   }
 
+  /** Pages as last laid out (positions move with every key typed, so they are read when they are needed). */
+  const laidOut = (): PageInfo[] => (editor!.storage.pagination as PaginationStorage).pages
+  /** Change whole pages: the text and the drawings on them move together, and one Ctrl+Z takes both back. */
+  const changePages = (operation: () => PageChange | null): boolean => {
+    if (!editor) return false
+    // Changing the text takes the keyboard there; while drawing, Ctrl+Z should go on undoing the drawing.
+    if (drawMode) setTimeout(() => rootRef.current?.focus(), 0)
+    return recordLinkedChange(editor, () => {
+      const change = operation()
+      if (!change) return null
+      ink.reindex(change.apply)
+      return { undo: () => ink.reindex(change.revert), redo: () => ink.reindex(change.apply) }
+    })
+  }
+  const move = (direction: -1 | 1): void => {
+    if (changePages(() => movePage(editor!, laidOut(), currentPage, direction))) goToPage(currentPage + direction)
+  }
   const pageMenu: MenuEntry[] = editor
     ? [
-        { label: tr('Add a page after this one'), onSelect: () => ink.commitAll(addPageAfter(editor, pages, currentPage, ink.pages)) },
-        { label: tr('Add a page at the end'), onSelect: () => ink.commitAll(addPageAfter(editor, pages, pages.length - 1, ink.pages)) },
+        { label: tr('Add a page after this one'), onSelect: () => void changePages(() => addPageAfter(editor, laidOut(), currentPage)) },
+        { label: tr('Add a page at the end'), onSelect: () => void changePages(() => addPageAfter(editor, laidOut(), pages.length - 1)) },
         { label: tr('Insert page break at cursor'), shortcut: keyLabel('Ctrl+Enter'), onSelect: () => editor.chain().focus().insertPageBreak().run() },
         { separator: true },
-        {
-          label: tr('Move this page up'),
-          disabled: currentPage === 0 || currentPage >= pages.length,
-          onSelect: () => {
-            const next = movePage(editor, pages, currentPage, -1, ink.pages)
-            if (next) {
-              ink.commitAll(next)
-              goToPage(currentPage - 1)
-            }
-          }
-        },
-        {
-          label: tr('Move this page down'),
-          disabled: currentPage >= pages.length - 1,
-          onSelect: () => {
-            const next = movePage(editor, pages, currentPage, 1, ink.pages)
-            if (next) {
-              ink.commitAll(next)
-              goToPage(currentPage + 1)
-            }
-          }
-        },
+        { label: tr('Move this page up'), disabled: currentPage === 0 || currentPage >= pages.length, onSelect: () => move(-1) },
+        { label: tr('Move this page down'), disabled: currentPage >= pages.length - 1, onSelect: () => move(1) },
         { separator: true },
-        { label: tr('Delete this page'), danger: true, onSelect: () => ink.commitAll(deletePage(editor, pages, Math.min(currentPage, pages.length - 1), ink.pages)) },
+        { label: tr('Delete this page'), danger: true, onSelect: () => void changePages(() => deletePage(editor, laidOut(), currentPage)) },
         { separator: true },
         { label: tr('Page setup…'), onSelect: openPageSetup }
       ]
     : []
+
+  // While drawing, undo takes back the newest change to the page, be it a stroke or a page that was added, moved or deleted.
+  const pageUndoNext = !!editor && newestLinkedChange(editor, 'undo') > ink.lastChange
+  const pageRedoNext = !!editor && newestLinkedChange(editor, 'redo') > ink.lastUndo
+  const drawing: InkController = {
+    ...ink,
+    canUndo: ink.canUndo || pageUndoNext,
+    canRedo: ink.canRedo || pageRedoNext,
+    undo: () => (editor && newestLinkedChange(editor, 'undo') > ink.lastChange ? void undoNote(editor) : ink.undo()),
+    redo: () => (editor && newestLinkedChange(editor, 'redo') > ink.lastUndo ? void redoNote(editor) : ink.redo())
+  }
 
   const primaryRtl = isRtlLanguage(primaryLanguage)
   const stackStyle = {
@@ -762,6 +759,10 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
     setHfHeights((current) => (same(current.header, header) && same(current.footer, footer) ? current : { ...current, header, footer }))
   }, [])
 
+  // Headers, footers and drawings are put on the pages in view and a few around them, so a long note stays quick.
+  const reach = Math.ceil((scrollRef.current?.clientHeight || window.innerHeight) / (step * zoom)) + 3
+  const layered = Array.from({ length: sheetCount }, (_, index) => index).filter((index) => printMode || index < 2 || Math.abs(index - currentPage) <= reach || index === hfEditing?.page || index === typingOn)
+
   const stack = (
     <div ref={zoomRef} className="note-zoom" style={{ width: metrics.width * zoom, height: totalHeight * zoom - (printMode ? 0.5 : 0) }}>
       {/* The page stack keeps its own direction: an Arabic interface does not mirror the note. */}
@@ -772,7 +773,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
           </div>
         ))}
         <EditorContent editor={editor} />
-        {Array.from({ length: sheetCount }, (_, index) => (
+        {layered.map((index) => (
           <HeaderFooterLayer
             key={index}
             hf={headerFooter}
@@ -794,8 +795,8 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
             onMeasure={index === 0 ? onFirstMeasure : index === 1 ? onRestMeasure : undefined}
           />
         ))}
-        {Array.from({ length: sheetCount }, (_, index) => (
-          <div key={index} className="ink-page" style={{ top: index * step, height: metrics.height }}>
+        {layered.map((index) => (
+          <div key={index} className="ink-page" style={{ top: index * step, height: metrics.height }} onFocus={() => setTypingOn(index)} onBlur={() => setTypingOn(null)}>
             <InkLayer page={index} elements={ink.pages[index] ?? EMPTY} width={metrics.width} height={metrics.height} scale={1} zoom={zoom} ctl={ink} active={drawMode && !printMode} />
           </div>
         ))}
@@ -823,7 +824,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
         <Toolbar
           editor={activeEditor}
           limited={!!hfEditor}
-          ink={ink}
+          ink={drawing}
           drawMode={drawMode}
           setDrawMode={enterDrawMode}
           saveState={saveState}
@@ -940,7 +941,7 @@ function LoadedNote({ source, initial, printMode, onPrintReady, onReload }: Load
         </span>
         <span className="tb-sep" />
         <button className="icon-btn" title={tr('Word count')} onClick={actions.wordCount}>
-          <span className="label">{tr('{count} words', { count: wordCount.toLocaleString() })}</span>
+          <span className="label">{tr('{count} words', { count: formatNumber(wordCount) })}</span>
         </button>
         <span className="tb-sep" />
         <button className="icon-btn" title={`${tr('Zoom out')} (${keyLabel('Ctrl+−')})`} onClick={() => stepZoom(-1)}>
@@ -1001,7 +1002,7 @@ function FindBar({ editor, query, onQuery, onClose, inputRef, replace, setReplac
         </button>
       </div>
       {replace && (
-        <div className="row" style={{ gap: 4, marginTop: 5, paddingLeft: 32 }}>
+        <div className="row" style={{ gap: 4, marginTop: 5, paddingInlineStart: 32 }}>
           <input
             className="field compact"
             dir="auto"
@@ -1043,13 +1044,13 @@ function DetailsDialog({ editor, pages, itemId, title, onClose }: { editor: Edit
     [tr('Location'), path.length ? path.join(' › ') : tr('Library')],
     ...(item
       ? ([
-          [tr('Created'), new Date(item.createdAt).toLocaleString()],
-          [tr('Modified'), new Date(item.updatedAt).toLocaleString()]
+          [tr('Created'), formatDate(item.createdAt)],
+          [tr('Modified'), formatDate(item.updatedAt)]
         ] as [string, string][])
       : []),
     [tr('Pages'), String(pages)],
-    [tr('Words'), counts.words.toLocaleString()],
-    [tr('Characters'), counts.characters.toLocaleString()],
+    [tr('Words'), formatNumber(counts.words)],
+    [tr('Characters'), formatNumber(counts.characters)],
     [tr('Comments'), String(commentRanges(editor.state.doc).size)]
   ]
   return (

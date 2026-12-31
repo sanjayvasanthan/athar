@@ -2,11 +2,12 @@ import type { FileFilter } from '@shared/ipc'
 import type { ExportResult } from '@shared/types'
 import { BrowserWindow, dialog } from 'electron'
 import { promises as fs } from 'node:fs'
+import { t } from './i18n'
 import { getMainWindow, loadRenderer, lockDownNavigation, preloadPath } from './windows'
 
 /** Characters Windows does not allow in file names. */
 export function safeFileName(name: string): string {
-  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled'
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || t('Untitled')
 }
 
 async function chooseSavePath(suggestedName: string, filters: FileFilter[]): Promise<string | null> {
@@ -47,7 +48,7 @@ export function notifyPrintReady(webContentsId: number, pageCount: number): void
  * Arabic shaping) and handwriting is exported as vector paths.
  */
 export async function exportNotePdf(noteId: string, suggestedName: string): Promise<ExportResult> {
-  const target = await chooseSavePath(`${suggestedName}.pdf`, [{ name: 'PDF document', extensions: ['pdf'] }])
+  const target = await chooseSavePath(`${suggestedName}.pdf`, [{ name: t('PDF document'), extensions: ['pdf'] }])
   if (!target) return { ok: false, canceled: true }
   return renderNote(noteId, async (win) => {
     const pdf = await win.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } })
@@ -87,7 +88,7 @@ async function renderNote(noteId: string, use: (win: BrowserWindow) => Promise<E
   try {
     const ready = new Promise<number>((resolve, reject) => {
       waitingForLayout.set(id, resolve)
-      setTimeout(() => reject(new Error('Timed out while preparing the note for export.')), 90_000)
+      setTimeout(() => reject(new Error(t('Timed out while preparing the note for export.'))), 90_000)
     })
     await loadRenderer(win, { print: noteId })
     await ready

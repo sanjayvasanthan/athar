@@ -47,7 +47,7 @@ await shot(page, '50-intro-custom-colour')
 await page.keyboard.press('Escape')
 await page.click('.onboarding .btn.primary')
 await page.waitForSelector('.look-card')
-check('Classic and Ripple are offered', (await page.locator('.look-card').allInnerTexts()).map((text) => text.trim()).join('|') === 'Classic|Ripple' && (await html.getAttribute('data-look')) === 'classic')
+check('Classic, Ripple and Galaxy are offered', (await page.locator('.look-card').allInnerTexts()).map((text) => text.trim()).join('|') === 'Classic|Ripple|Galaxy' && (await html.getAttribute('data-look')) === 'classic')
 await page.locator('.look-card', { hasText: 'Ripple' }).click()
 check('choosing Ripple applies it', await becomes('look', 'ripple'))
 // The light and rings are drawn on one small canvas, not huge animated layers (which made Chromium drop parts of
@@ -55,15 +55,20 @@ check('choosing Ripple applies it', await becomes('look', 'ripple'))
 const backdrop = () => page.evaluate(() => {
   const canvas = document.querySelector('.onboarding canvas.ripple-rings')
   if (!canvas) return null
-  const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
-  let sum = 0
-  for (let i = 3; i < data.length; i += 4 * 97) sum += data[i]
-  return { width: canvas.width, shown: canvas.clientWidth, sum }
+  // It is drawn by the graphics card: copy it within a frame, just after the app has drawn it.
+  return new Promise((done) => requestAnimationFrame(() => {
+    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d')
+    copy.drawImage(canvas, 0, 0)
+    const data = copy.getImageData(0, 0, canvas.width, canvas.height).data
+    let sum = 0
+    for (let i = 3; i < data.length; i += 4 * 97) sum += data[i]
+    done({ width: canvas.width, shown: Math.round(canvas.getBoundingClientRect().width * devicePixelRatio), sum })
+  }))
 })
 const lightA = await backdrop()
 await page.waitForTimeout(600)
 const lightB = await backdrop()
-check('slow rings and light are drawn behind the introduction', !!lightA && lightA.sum > 0 && lightA.width <= lightA.shown, JSON.stringify(lightA))
+check('slow rings and light are drawn behind the introduction, at the screen’s full resolution', !!lightA && lightA.sum > 0 && lightA.width === lightA.shown, JSON.stringify(lightA))
 check('…and keep moving', !!lightB && lightB.sum !== lightA.sum, JSON.stringify([lightA?.sum, lightB?.sum]))
 check('no huge animated layers behind the introduction', await page.evaluate(() => getComputedStyle(document.querySelector('.onboarding'), '::before').display === 'none'))
 await page.mouse.click(300, 200)
@@ -92,15 +97,22 @@ await shot(page, '52-welcome-ripple-custom')
 // be drawn again before the frame is shown, or blank frames flash. This observer runs after the app's own, just
 // before the frame is shown, so it sees what would be on screen.
 await page.evaluate(() => {
-  const canvas = document.querySelector('.welcome-pane canvas.ripple-rings')
-  window.__ringFrames = { resized: 0, blank: 0 }
-  new ResizeObserver(() => {
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
+  const canvas = document.querySelector('.app-body > canvas.ripple-rings')
+  const copy = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  Object.assign(copy.canvas, { width: 160, height: 100 })
+  window.__ringFrames = { seen: 0, blank: 0 }
+  const look = () => {
+    if (!canvas.isConnected || window.__ringFrames.stop) return
+    requestAnimationFrame(look)
+    copy.clearRect(0, 0, 160, 100)
+    copy.drawImage(canvas, 0, 0, 160, 100)
+    const data = copy.getImageData(0, 0, 160, 100).data
     let sum = 0
     for (let i = 3; i < data.length; i += 4 * 97) sum += data[i]
-    window.__ringFrames.resized++
+    window.__ringFrames.seen++
     if (sum === 0) window.__ringFrames.blank++
-  }).observe(canvas)
+  }
+  requestAnimationFrame(look)
 })
 {
   const edge = await page.locator('.sidebar-resizer').boundingBox()
@@ -112,8 +124,8 @@ await page.evaluate(() => {
   await page.mouse.move(x - 60, y, { steps: 20 })
   await page.mouse.up()
   await page.waitForTimeout(200)
-  const frames = await page.evaluate(() => window.__ringFrames)
-  check('dragging the library edge in Ripple never shows a blank background', frames.resized > 5 && frames.blank === 0, JSON.stringify(frames))
+  const frames = await page.evaluate(() => Object.assign(window.__ringFrames, { stop: true }))
+  check('dragging the library edge in Ripple never shows a blank background', frames.seen > 5 && frames.blank === 0, JSON.stringify(frames))
   await page.locator('.sidebar-resizer').dblclick()
   await page.waitForTimeout(500)
 }
@@ -254,14 +266,15 @@ await page.keyboard.press('Control+z')
 await page.waitForTimeout(250)
 const afterMarginUndo = await marginLeft()
 await page.keyboard.press('Control+z')
-await page.waitForTimeout(250)
+// The colour fades back.
+await page.waitForTimeout(450)
 const afterColourUndo = await pagePaper()
 check('Ctrl+Z undoes the typing first, keeping the margin', afterTextUndo.text === 'Body text.' && afterTextUndo.margin === widerMargin, JSON.stringify(afterTextUndo))
 check('then the margin change', widerMargin > startMargin + 30 && afterMarginUndo === startMargin, `${startMargin} → ${widerMargin} → ${afterMarginUndo}`)
 check('then the page colour', afterColourUndo === 'rgb(255, 255, 255)', afterColourUndo)
 await page.keyboard.press('Control+y')
 await page.keyboard.press('Control+y')
-await page.waitForTimeout(250)
+await page.waitForTimeout(450)
 check('Ctrl+Y redoes them', (await pagePaper()) === 'rgb(251, 247, 238)' && (await marginLeft()) === widerMargin)
 
 // ── Closing a tab: it narrows away and the document fades, then it is gone ──
@@ -291,6 +304,33 @@ await page.waitForTimeout(500)
 await shot(page, '56-classic-red-dark')
 await page.mouse.click(700, 60)
 check('Classic does not ripple', (await page.locator('.click-ripple').count()) === 0)
+
+// ── Choosing another note leaves the name of the one before it perfectly still, in every look ──
+await page.evaluate(async () => {
+  for (const name of ['Still one', 'Still two']) await window.athar.api.createNote(null, name, null)
+})
+for (const look of ['classic', 'ripple', 'galaxy']) {
+  await page.evaluate(async (look) => window.athar.api.saveSettings({ ...(await window.athar.api.getSettings()), look }), look)
+  await page.reload()
+  const row = (name) => page.locator('.tree-row', { hasText: name }).first()
+  await row('Still one').click()
+  await page.waitForTimeout(900)
+  await page.evaluate(() => {
+    const name = [...document.querySelectorAll('.tree-row .name')].find((element) => element.textContent === 'Still one')
+    const places = (window.namePlaces = new Set())
+    const until = performance.now() + 700
+    const watch = () => {
+      const box = name.getBoundingClientRect()
+      places.add(`${box.x.toFixed(1)},${box.y.toFixed(1)}`)
+      if (performance.now() < until) requestAnimationFrame(watch)
+    }
+    watch()
+  })
+  await row('Still two').click()
+  await page.waitForTimeout(800)
+  const places = await page.evaluate(() => [...window.namePlaces])
+  check(`${look}: the name of the note before stays still`, places.length === 1 && (await row('Still two').getAttribute('class')).includes('selected'), places.slice(0, 4).join(' '))
+}
 
 await app.close()
 process.exit(failureCount() ? 1 : 0)

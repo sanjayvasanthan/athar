@@ -1,11 +1,13 @@
+import { defaultSettings } from '@shared/defaults'
 import { BrowserWindow, Menu, app, session } from 'electron'
 import { join } from 'node:path'
 import { runAutoBackupIfDue } from './backup'
+import { useMainLanguage } from './i18n'
 import { registerIpc } from './ipc'
 import { handlePdfRequests, registerPdfScheme } from './pdfProtocol'
 import { ensureDataDirs } from './storage/paths'
 import { getSettings } from './storage/settings'
-import { createMainWindow, getMainWindow } from './windows'
+import { createMainWindow, getMainWindow, setQuitting } from './windows'
 
 app.setName('Athar')
 // Development and automated tests can point Athar at a throw-away data folder.
@@ -21,6 +23,11 @@ registerPdfScheme()
 const iconPath = (): string => {
   const file = process.platform === 'win32' ? 'icon.ico' : 'icon.png'
   return app.isPackaged ? join(process.resourcesPath, file) : join(__dirname, '../../build', file)
+}
+
+async function openWindow(): Promise<void> {
+  const settings = await getSettings()
+  createMainWindow(settings.theme, settings.accent, iconPath(), settings.customAccent)
 }
 
 async function start(): Promise<void> {
@@ -42,7 +49,12 @@ async function start(): Promise<void> {
     Menu.setApplicationMenu(null)
   }
 
-  const settings = await getSettings()
+  // Settings that cannot be read do not stop Athar from opening: the window itself reports it and offers to try again.
+  const settings = await getSettings().catch((error) => {
+    console.error('Could not read the settings', error)
+    return defaultSettings()
+  })
+  await useMainLanguage(settings.uiLanguage)
   session.defaultSession.setSpellCheckerEnabled(settings.spellcheck)
   // The app is fully offline: refuse any permission request from web content.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
@@ -60,6 +72,10 @@ async function start(): Promise<void> {
   }, 15_000)
 }
 
+// Animate at the refresh rate of the screen the window is on. Without this, Chromium on Windows takes its pace from
+// the main screen alone: on a 120 Hz screen beside a 60 Hz main one, everything would move at 60.
+if (process.platform === 'win32') app.commandLine.appendSwitch('enable-features', 'UseCompositorClockVSyncInterval')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
@@ -70,12 +86,17 @@ if (!app.requestSingleInstanceLock()) {
       win.focus()
     }
   })
-  app.whenReady().then(start)
+  const started = app.whenReady().then(start)
+  // Quitting closes the window first, which waits for everything to be saved; it then carries on (windows.ts).
+  app.on('before-quit', () => setQuitting(true))
   app.on('window-all-closed', () => {
     // On macOS, apps conventionally stay open with no windows until the user quits.
     if (process.platform !== 'darwin') app.quit()
   })
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) void start()
+    // Clicking the Dock icon on a Mac after the window was closed: only the window is needed again.
+    void started.then(() => {
+      if (BrowserWindow.getAllWindows().length === 0) return openWindow()
+    })
   })
 }

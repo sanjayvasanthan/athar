@@ -1,5 +1,6 @@
 import { Mark, Node, mergeAttributes, type Editor } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
+import { t } from '../../../i18n'
 import { TextSelection } from '@tiptap/pm/state'
 import { pageOfPos, type PaginationStorage } from './pagination'
 
@@ -165,7 +166,7 @@ export const TableOfContents = Node.create({
         if (!entries.length) {
           const empty = document.createElement('p')
           empty.className = 'toc-empty'
-          empty.textContent = 'Add headings (Format → Title or Heading) and they will appear here.'
+          empty.textContent = t('Add headings (Format → Title or Heading) and they will appear here.')
           dom.appendChild(empty)
           return
         }

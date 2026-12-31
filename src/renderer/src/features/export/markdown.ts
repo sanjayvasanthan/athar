@@ -14,6 +14,9 @@ interface Context {
 
 const escapeText = (text: string): string => text.replace(/([\\`*_[\]<>])/g, '\\$1')
 
+/** Text that merely looks like Markdown at the start of a line ("1. ", "# ", "- ") must not become a list or a heading. */
+const escapeStart = (text: string): string => text.replace(/^([ \t]*)(#{1,6}(?=\s|$)|[-+](?=\s|$)|(?:-{3,}|={3,}|~{3,})(?=\s*$))/gm, '$1\\$2').replace(/^([ \t]*\d{1,9})([.)])(?=\s|$)/gm, '$1\\$2')
+
 function inline(nodes: PMJson[] | undefined, context: Context): string {
   if (!nodes) return ''
   let out = ''
@@ -85,7 +88,7 @@ function block(node: PMJson, context: Context): string {
     case 'ibArabic':
     case 'ibTranslation':
     case 'ibRef':
-      return inline(node.content, context)
+      return escapeStart(inline(node.content, context))
     case 'heading':
       return `${'#'.repeat(Number(node.attrs?.level ?? 1))} ${inline(node.content, context)}`
     case 'bulletList':

@@ -144,6 +144,37 @@ function spacerElement(kind: SpacerKind, height: number): HTMLElement {
   return element
 }
 
+const NO_FOOTNOTES: FootnoteRef[] = []
+/** Whether a block holds a footnote; blocks never change, a changed one is a new block. */
+const footnoteBlocks = new WeakMap<PMNode, boolean>()
+function hasFootnote(node: PMNode): boolean {
+  let found = footnoteBlocks.get(node)
+  if (found === undefined) {
+    found = false
+    node.descendants((child) => {
+      if (child.type.name === 'footnote') found = true
+      return !found
+    })
+    footnoteBlocks.set(node, found)
+  }
+  return found
+}
+
+/**
+ * The element of every top-level block, by position. Asking the editor for them one at a time makes it count from the
+ * start of the note each time, which is slow in a long one; this goes through its list once.
+ */
+function topLevelDom(view: EditorView): Map<number, Node> {
+  const found = new Map<number, Node>()
+  const root = (view as unknown as { docView?: { children?: { node?: PMNode; nodeDOM?: Node | null; size: number }[] } }).docView
+  let pos = 0
+  for (const child of root?.children ?? []) {
+    if (child.node && child.nodeDOM && child.size) found.set(pos, child.nodeDOM)
+    pos += child.size
+  }
+  return found
+}
+
 function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult {
   const root = view.dom as HTMLElement
   const doc = view.state.doc
@@ -167,19 +198,26 @@ function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult
       return { top: localY(rect.top), height: rect.height / scale }
     })
     .sort((a, b) => a.top - b.top)
+  // Height of all spacers before each one, so a long note does not add them up again for every block.
+  const heightBefore = [0]
+  for (const spacer of existing) heightBefore.push(heightBefore[heightBefore.length - 1] + spacer.height)
   const natural = (y: number): number => {
-    let removed = 0
-    for (const spacer of existing) {
-      if (spacer.top < y - 0.01) removed += spacer.height
-      else break
+    let low = 0
+    let high = existing.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (existing[middle].top < y - 0.01) low = middle + 1
+      else high = middle
     }
-    return y - removed
+    return y - heightBefore[low]
   }
+  const blockDom = topLevelDom(view)
 
   // ── 1. Collect the units that may be moved to another page ──
   const units: (Unit | 'break')[] = []
 
   const footnotesIn = (node: PMNode, pos: number): FootnoteRef[] => {
+    if (!hasFootnote(node)) return NO_FOOTNOTES
     const found: FootnoteRef[] = []
     node.descendants((child, offset) => {
       if (child.type.name !== 'footnote') return true
@@ -212,7 +250,7 @@ function computeLayout(view: EditorView, config: PaginationConfig): LayoutResult
       units.push('break')
       return
     }
-    const dom = view.nodeDOM(pos)
+    const dom = blockDom.get(pos) ?? view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return
     if (CONTAINERS.has(name)) {
       node.forEach((child, offset) => visit(child, pos + 1 + offset))

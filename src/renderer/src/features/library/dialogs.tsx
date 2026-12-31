@@ -3,7 +3,7 @@ import { normalize } from '@shared/text'
 import { ChevronDown, ChevronRight, Folder, Library, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Dialog, confirmDialog } from '../../components/ui'
-import { useT, t } from '../../i18n'
+import { formatDate, useT, t } from '../../i18n'
 import { childrenOf, deletePermanently, emptyTrash, folderPath, isLive, makeCopy, moveItems, restoreItems, useLibrary } from '../../state/library'
 import { openItem } from '../../state/workspace'
 import { kindIcon } from './Sidebar'
@@ -15,7 +15,7 @@ function FolderNode({ folder, depth, items, blocked, chosen, onChoose }: { folde
   const children = useMemo(() => childrenOf(folder.id, items).filter((item) => item.kind === 'folder' && !blocked.has(item.id)), [folder.id, items, blocked])
   return (
     <>
-      <div className={`tree-row ${chosen === folder.id ? 'selected' : ''}`} style={{ paddingLeft: 4 + depth * 15 }} onClick={() => onChoose(folder.id)}>
+      <div className={`tree-row ${chosen === folder.id ? 'selected' : ''}`} style={{ paddingInlineStart: 4 + depth * 15 }} onClick={() => onChoose(folder.id)}>
         <span
           className="chevron"
           onClick={(event) => {
@@ -77,7 +77,7 @@ export function MoveDialog({ item, onClose }: { item: LibraryItem; onClose: () =
       }
     >
       <div className="link-list" style={{ height: 300, marginTop: 0 }}>
-        <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingLeft: 8 }} onClick={() => setChosen(null)}>
+        <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingInlineStart: 8 }} onClick={() => setChosen(null)}>
           <Library size={15} className="kind folder" />
           <span className="name">{t('Library (top level)')}</span>
         </div>
@@ -119,7 +119,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
             className="btn danger left"
             disabled={!trashed.length}
             onClick={async () => {
-              if (await confirmDialog({ title: t('Empty the Trash?'), message: t('{count} item{value} and everything inside will be deleted permanently. This cannot be undone.', { count: trashed.length, value: trashed.length === 1 ? '' : 's' }), confirmLabel: t('Delete permanently'), danger: true })) {
+              if (await confirmDialog({ title: t('Empty the Trash?'), message: t('Everything in the Trash ({count}) will be deleted permanently, with whatever is inside it. This cannot be undone.', { count: trashed.length }), confirmLabel: t('Delete permanently'), danger: true })) {
                 await emptyTrash()
               }
             }}
@@ -150,7 +150,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
                 </div>
                 <div className="hint truncate">
                   {path.length ? path.join(' › ') : t('Library')}
-                  {inside ? t(' · contains {inside} item{value}', { inside: inside, value: inside === 1 ? '' : 's' }) : ''} {t('· deleted')} {new Date(item.deletedAt ?? 0).toLocaleDateString()}
+                  {inside ? t(' · items inside: {count}', { count: inside }) : ''} {t('· deleted')} {formatDate(item.deletedAt ?? 0, { dateStyle: 'medium' })}
                 </div>
               </div>
               <button className="btn small" onClick={() => void restoreItems([item.id])}>
@@ -160,7 +160,7 @@ export function TrashDialog({ onClose }: { onClose: () => void }): ReactNode {
                 className="icon-btn"
                 title={t('Delete permanently')}
                 onClick={async () => {
-                  if (await confirmDialog({ title: t('Delete permanently?'), message: t('“{name}”{value} will be deleted permanently. This cannot be undone.', { name: item.name, value: inside ? ` and the ${inside} item${inside === 1 ? '' : 's'} inside it` : '' }), confirmLabel: t('Delete permanently'), danger: true })) {
+                  if (await confirmDialog({ title: t('Delete permanently?'), message: inside ? t('“{name}” and everything inside it ({count}) will be deleted permanently. This cannot be undone.', { name: item.name, count: inside }) : t('“{name}” will be deleted permanently. This cannot be undone.', { name: item.name }), confirmLabel: t('Delete permanently'), danger: true })) {
                     await deletePermanently([item.id])
                   }
                 }}
@@ -184,7 +184,7 @@ function FolderPicker({ chosen, onChoose, blocked = new Set<string>() }: { chose
   const roots = childrenOf(null, items).filter((candidate) => candidate.kind === 'folder' && !blocked.has(candidate.id))
   return (
     <div className="link-list" style={{ height: 220, marginTop: 0 }}>
-      <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingLeft: 8 }} onClick={() => onChoose(null)}>
+      <div className={`tree-row ${chosen === null ? 'selected' : ''}`} style={{ paddingInlineStart: 8 }} onClick={() => onChoose(null)}>
         <Library size={15} className="kind folder" />
         <span className="name">{t('Library (top level)')}</span>
       </div>

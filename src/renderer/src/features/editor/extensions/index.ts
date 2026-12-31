@@ -13,10 +13,13 @@ import { TaskList } from '@tiptap/extension-task-list'
 import { TextAlign } from '@tiptap/extension-text-align'
 import { Underline } from '@tiptap/extension-underline'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
-import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { StarterKit } from '@tiptap/starter-kit'
+import { t } from '../../../i18n'
+import { toast } from '../../../state/ui'
 import { pasteWithAllahMarks } from '../../islamic/arabic'
 import { followLink } from '../../links/links'
+import { insertPicture, pastedPictures, pictureFiles, readImage, withoutRemoteImages } from '../images'
 import { redoNote, undoNote } from '../pageHistory'
 import { Find } from './find'
 import { Footnote } from './footnote'
@@ -26,6 +29,23 @@ import { Callout, IbArabic, IbRef, IbTranslation, IslamicBlock, PageBreak } from
 import { LineCaretExtension } from './lineCaret'
 import { Pagination } from './pagination'
 import { AtharTable, TableCell, TableCommands, TableHeader } from './tables'
+
+async function insertPictures(view: EditorView, files: File[], at?: number): Promise<void> {
+  for (const file of files) {
+    let src: string
+    try {
+      src = await readImage(file)
+    } catch {
+      toast(t('That image could not be read.'), 'error')
+      continue
+    }
+    // The note may have been closed while a large photo was being read.
+    if (view.isDestroyed) return
+    insertPicture(view, src, at)
+    at = undefined
+  }
+  view.focus()
+}
 
 const PLACEHOLDERS: Record<string, string> = {
   ibArabic: 'النص العربي',
@@ -130,7 +150,21 @@ const EditorBehaviour = Extension.create({
             return true
           },
           // Images that point at the web are dropped on paste: Athar works offline and never fetches remote content.
-          transformPastedHTML: (html) => html.replace(/<img\b[^>]*\bsrc=["']?(?!data:)[^>]*>/gi, ''),
+          transformPastedHTML: withoutRemoteImages,
+          // A screenshot or a copied picture, and picture files dropped on the page.
+          handlePaste: (view, event) => {
+            const files = pastedPictures(event.clipboardData)
+            if (!files.length) return false
+            void insertPictures(view, files)
+            return true
+          },
+          handleDrop: (view, event, _slice, moved) => {
+            const files = moved ? [] : pictureFiles(event.dataTransfer)
+            if (!files.length) return false
+            event.preventDefault()
+            void insertPictures(view, files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos)
+            return true
+          },
           // Text copied from Google Docs often has the name of Allah without its marks, which the font there drew by itself.
           transformPasted: (slice) => pasteWithAllahMarks(slice)
         },

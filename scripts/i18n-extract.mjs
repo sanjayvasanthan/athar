@@ -27,7 +27,7 @@ function* files(dir) {
 
 const unescape = (text, quote) => (quote === "'" ? text.replace(/\'/g, "'") : JSON.parse(`"${text}"`))
 const found = new Set()
-for (const path of files(join(root, 'src/renderer/src'))) {
+for (const path of [...files(join(root, 'src/renderer/src')), ...files(join(root, 'src/main'))]) {
   const source = readFileSync(path, 'utf8')
   for (const match of source.matchAll(/\b(?:t|tr)\((['"])((?:\.|(?!\1).)*)\1/g)) found.add(unescape(match[2], match[1]))
 }
